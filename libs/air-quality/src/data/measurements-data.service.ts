@@ -6,7 +6,7 @@ import { map, Observable } from 'rxjs';
   providedIn: 'root',
 })
 export class MeasurementsDataService {
-  private measurementsService = inject(MeasurementsService);
+  private readonly measurementsService = inject(MeasurementsService);
 
   getHourlyMeasurements(sensorId: number, hours: number, to?: string): Observable<HourlyMeasurementDTO[]> {
     return this.measurementsService

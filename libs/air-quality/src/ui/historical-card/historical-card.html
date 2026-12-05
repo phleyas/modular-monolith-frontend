@@ -7,9 +7,10 @@
       <p class="text-xs text-amber-600 dark:text-amber-400">Last reading {{ lastReading() | date: 'medium' }}</p>
       }
     </div>
+    <label for="historical-card-sensor" class="sr-only">Sensor</label>
     <select
+      id="historical-card-sensor"
       class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg p-1.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-      aria-label="Sensor"
       [value]="selectedSensorId()"
       (change)="onSensorChange($event)">
       @for (sensor of sensors(); track sensor.id) {

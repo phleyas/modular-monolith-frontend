@@ -21,7 +21,6 @@ const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
   selector: 'historical-card',
   imports: [Chart, DatePipe],
   templateUrl: './historical-card.html',
-  styleUrl: './historical-card.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HistoricalCard {
