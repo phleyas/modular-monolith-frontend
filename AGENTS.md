@@ -1,0 +1,35 @@
+# AGENTS.md
+
+Nx monorepo with an Angular 21 + Ionic/Capacitor frontend for air-quality data. The backend lives in the sibling repo `../modular-monolith-backend` (.NET API on http://localhost:5000).
+
+## Setup & commands
+
+Tooling is managed by [mise](https://mise.jdx.dev) (`mise.toml`, Node 24); run `mise install` first.
+
+- `mise run install` – `npm ci`
+- `mise run start` – serve the `shell` app (`nx serve shell`)
+- `mise run build` – production build of `shell`
+- `mise run test` – all tests (Vitest via Nx)
+- `mise run lint` – ESLint for all projects (excludes `open-api`)
+- `mise run format` – Prettier (v2) over the repo
+- `mise run openapi` – regenerate `libs/open-api` from `swagger.json`
+- `mise run up` – dev container via docker compose
+
+For a single project use `npx nx test <project>` / `npx nx lint <project>`.
+
+## Layout
+
+- `apps/shell` – main web app; `apps/shell-mobile` – Capacitor/Android wrapper; `*-e2e` – Cypress
+- `libs/air-quality` – air-quality feature (routes, `data`, `state`, `ui`)
+- `libs/repositories` – repositories feature (`data`, `ui`)
+- `libs/shared` – shared UI components and directives
+- `libs/open-api` – **generated** API client; do not edit by hand
+- `tools/ai-migrations` – notes for migrations (e.g. Vitest 4)
+
+## Conventions
+
+- State uses NgRx (store, effects, signals); the API client uses Angular signals. Prefer standalone components and signals.
+- Styling: Tailwind + Flowbite + Ionic.
+- Import across libs via their path aliases from `tsconfig.base.json`, and respect Nx module-boundary lint rules.
+- To update the API client: refresh `swagger.json` from the running backend's Swagger, then `mise run openapi`, and commit the regenerated output.
+- Run `mise run lint` and `mise run test` before finishing a change.
