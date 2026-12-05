@@ -1,4 +1,9 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection } from '@angular/core';
+import {
+  ApplicationConfig,
+  isDevMode,
+  provideBrowserGlobalErrorListeners,
+  provideZonelessChangeDetection,
+} from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { appRoutes } from './app.routes';
 import { provideHttpClient, withFetch } from '@angular/common/http';
@@ -13,7 +18,7 @@ export const appConfig: ApplicationConfig = {
     provideZonelessChangeDetection(),
     provideRouter(appRoutes),
     provideStore(),
-    provideApi({ basePath: API_BASE_URL }),
+    provideApi({ basePath: isDevMode() ? API_BASE_URL_LOCAL : API_BASE_URL }),
     provideStoreDevtools({ maxAge: 25, logOnly: false }),
   ],
 };

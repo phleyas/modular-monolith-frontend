@@ -3,6 +3,7 @@ import { Chart, LoadingSpinner } from '@frontend/shared';
 import { ApexOptions } from 'apexcharts';
 import { FormsModule } from '@angular/forms';
 import { SensorsCard } from '../sensors-card/sensors-card';
+import { HistoricalCard } from '../historical-card/historical-card';
 import { LocationsDropdown } from '../locations-dropdown/locations-dropdown';
 import { Store } from '@ngrx/store';
 import { locationsFeature } from '../../state/locations.reducer';
@@ -12,7 +13,7 @@ import { ChartBuilder } from './chart-builder';
 
 @Component({
   selector: 'dashboard',
-  imports: [FormsModule, Chart, SensorsCard, LocationsDropdown, LoadingSpinner],
+  imports: [FormsModule, Chart, SensorsCard, HistoricalCard, LocationsDropdown, LoadingSpinner],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
