@@ -4,6 +4,7 @@ api.base.service.ts
 api.module.ts
 api/api.ts
 api/locations.service.ts
+api/measurements.service.ts
 api/parameters.service.ts
 api/sensors.service.ts
 configuration.ts
@@ -15,14 +16,17 @@ model/coordinatesDTO.ts
 model/countryDTO.ts
 model/coverageDTO.ts
 model/dateDTO.ts
+model/hourlyMeasurementDTO.ts
 model/idNameDTO.ts
 model/latestDTO.ts
 model/licenceDTO.ts
 model/locationDTO.ts
 model/locationsResponse.ts
+model/measurementsResponse.ts
 model/models.ts
 model/parameterDTO.ts
 model/parametersResponse.ts
+model/periodDTO.ts
 model/sensorDTO.ts
 model/sensorsResponse.ts
 model/summaryDTO.ts

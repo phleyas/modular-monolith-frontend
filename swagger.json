@@ -104,6 +104,52 @@
           }
         }
       }
+    },
+    "/measurements": {
+      "get": {
+        "tags": ["Measurements"],
+        "operationId": "GetMeasurements",
+        "parameters": [
+          {
+            "name": "sensorId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "nullable": true
+            }
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "nullable": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -566,6 +612,79 @@
         }
       },
       "SensorsRequest": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "MeasurementsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "measurements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HourlyMeasurementDTO"
+            }
+          }
+        }
+      },
+      "HourlyMeasurementDTO": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "parameter": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ParameterDTO"
+              }
+            ]
+          },
+          "period": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PeriodDTO"
+              }
+            ]
+          }
+        }
+      },
+      "PeriodDTO": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "interval": {
+            "type": "string",
+            "nullable": true
+          },
+          "datetimeFrom": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DateDTO"
+              }
+            ]
+          },
+          "datetimeTo": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DateDTO"
+              }
+            ]
+          }
+        }
+      },
+      "MeasurementsRequest": {
         "type": "object",
         "additionalProperties": false
       }
