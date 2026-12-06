@@ -5,6 +5,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
 import kotlin.math.pow
 import kotlin.math.round
 import kotlin.time.Clock
@@ -55,7 +56,7 @@ fun fmtDay(s: String?): String {
 // The web canvas fonts lack U+2080..2089, so render them as a normal digit shifted to the subscript baseline.
 fun String.subscripts(): AnnotatedString = buildAnnotatedString {
     for (ch in this@subscripts) {
-        if (ch in '\u2080'..'\u2089') withStyle(SpanStyle(baselineShift = BaselineShift.Subscript)) { append('0' + (ch - '\u2080')) }
+        if (ch in '\u2080'..'\u2089') withStyle(SpanStyle(fontSize = 0.7.em, baselineShift = BaselineShift(-0.08f))) { append('0' + (ch - '\u2080')) }
         else append(ch)
     }
 }
