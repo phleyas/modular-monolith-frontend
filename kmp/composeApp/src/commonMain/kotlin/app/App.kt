@@ -312,7 +312,15 @@ private fun HistoricalCard(s: AirQualityState) {
                 if (stale) Text("Last reading ${fmtDate(last, true)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFD97706))
             }
             Box {
-                SharedButton(name, onClick = { menu = true }, chevron = true)
+                Row(
+                    Modifier.clip(RoundedCornerShape(8.dp)).background(if (isSystemInDarkTheme()) Color(0xFF374151) else Color(0xFFF9FAFB))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp)).clickable { menu = true }.padding(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(name.subscripts(), fontSize = 14.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Glyph.Chevron, null, Modifier.size(10.dp))
+                }
                 DropdownMenu(menu, { menu = false }) {
                     s.sensors.forEach { sn ->
                         DropdownMenuItem({ Text((sn.parameter?.displayName ?: sn.parameter?.name ?: "").subscripts()) }, { picked = sn.id; menu = false })
