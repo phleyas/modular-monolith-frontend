@@ -5,5 +5,5 @@ import kotlinx.browser.document
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-    ComposeViewport(document.body!!) { App("https://api.ignaciokoestner.de") }
+    ComposeViewport(document.body!!) { App("https://api.ignaciokoestner.de") { document.title = it } }
 }

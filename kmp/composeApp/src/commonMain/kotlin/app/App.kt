@@ -40,8 +40,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-enum class Route(val label: String) {
-    Home("Home"), Repos("Trending repositories"), Dashboard("Dashboard"), Sensors("Sensors"), Locations("Locations")
+enum class Route(val label: String, val title: String) {
+    Home("Home", "Ignacio Köstner - Home"),
+    Repos("Trending repositories", "Köstner - Trending GitHub Repositories"),
+    Dashboard("Dashboard", "Köstner - Air quality - Dashboard"),
+    Sensors("Sensors", "Köstner - Air quality - Sensors"),
+    Locations("Locations", "Köstner - Air quality - Locations"),
 }
 
 private val HEALTHY = mapOf(
@@ -75,12 +79,13 @@ private fun NavLink(label: String, active: Boolean, onClick: () -> Unit) = Text(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(baseUrl: String) {
+fun App(baseUrl: String, setTitle: (String) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val state = remember { AirQualityState(baseUrl, scope) }
     var route by remember { mutableStateOf(Route.Dashboard) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     LaunchedEffect(Unit) { state.reload() }
+    LaunchedEffect(route) { setTitle(route.title) }
 
     Theme {
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
