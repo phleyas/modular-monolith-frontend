@@ -2,9 +2,9 @@
 
 Port of the Angular app (https://ignaciokoestner.de). Run from the repo root with JDK 21 (`mise install`).
 
-- `mise run kmp-web` – dev server on http://localhost:4200 (Kotlin/JS + Compose HTML, Tailwind classes via CDN, ApexCharts via CDN)
-- `mise run kmp-android` – debug APK (needs an Android SDK; not verified)
+- `mise run kmp-web` – dev server on http://localhost:4200 (Kotlin/JS, Compose Multiplatform)
+- `mise run kmp-android` – debug APK
 
-Layout: `commonMain` = API client + state (shared), `jsMain` = web UI (`web/`), `androidMain` = Compose UI.
+Layout: `commonMain` = API client, state and the whole Compose UI (`App.kt`, `Charts.kt`), `jsMain` = web entry point, `androidMain` = Android entry point.
 
-Known gaps vs Angular: Flowbite JS is replaced by hand-written toggles, Tailwind comes from the CDN (no build), Android only has a minimal screen.
+Known gaps vs the old Angular app: charts are simple Compose Canvas drawings, not ApexCharts; no per-page URLs on the web.

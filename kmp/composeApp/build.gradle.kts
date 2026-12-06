@@ -22,19 +22,20 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(compose.runtime)
+            implementation(compose.foundation)
+            implementation(compose.material3)
+            implementation(compose.ui)
+            implementation(libs.datetime)
             implementation(libs.ktor.core)
             implementation(libs.ktor.negotiation)
             implementation(libs.ktor.json)
             implementation(libs.coroutines.core)
         }
         androidMain.dependencies {
-            implementation(compose.foundation)
-            implementation(compose.material3)
             implementation(libs.activity.compose)
             implementation(libs.ktor.okhttp)
         }
         jsMain.dependencies {
-            implementation(compose.html.core)
             implementation(libs.ktor.js)
         }
     }

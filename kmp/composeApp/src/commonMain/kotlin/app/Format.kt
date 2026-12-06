@@ -1,0 +1,40 @@
+package app
+
+import kotlin.math.pow
+import kotlin.math.round
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+
+fun fmtNumber(v: Double?, maxFraction: Int): String {
+    if (v == null) return ""
+    val f = 10.0.pow(maxFraction)
+    return (round(v * f) / f).toString().removeSuffix(".0")
+}
+
+@OptIn(ExperimentalTime::class)
+fun parseMillis(s: String?): Long? = s?.let { runCatching { Instant.parse(it).toEpochMilliseconds() }.getOrNull() }
+
+@OptIn(ExperimentalTime::class)
+fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
+
+@OptIn(ExperimentalTime::class)
+fun fmtDate(s: String?, seconds: Boolean = false): String {
+    val ms = parseMillis(s) ?: return ""
+    val t = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.currentSystemDefault())
+    fun p(n: Int) = n.toString().padStart(2, '0')
+    val h = if (t.hour % 12 == 0) 12 else t.hour % 12
+    return "${t.monthNumber}/${t.dayOfMonth}/${p(t.year % 100)}, $h:${p(t.minute)}${if (seconds) ":" + p(t.second) else ""} ${if (t.hour < 12) "AM" else "PM"}"
+}
+
+@OptIn(ExperimentalTime::class)
+fun fmtHour(ms: Long): String {
+    val t = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.currentSystemDefault())
+    return "${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
+}
+
+@OptIn(ExperimentalTime::class)
+fun lastYear(): String =
+    Instant.fromEpochMilliseconds(nowMillis() - 365L * 24 * 3600 * 1000).toLocalDateTime(TimeZone.UTC).date.toString()
