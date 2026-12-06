@@ -76,7 +76,7 @@ fun App(baseUrl: String) {
     LaunchedEffect(Unit) { state.reload() }
 
     Theme {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val wide = maxWidth >= 640.dp
             val twoCol = maxWidth >= 768.dp
             val content: @Composable (PaddingValues) -> Unit = { pad ->
