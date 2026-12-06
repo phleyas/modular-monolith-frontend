@@ -1,6 +1,8 @@
 package app
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,6 +16,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -33,10 +38,26 @@ private val LETTERS = Regex("^[A-Za-zÄÖÜäöüß ]*$")
 @Composable
 private fun Theme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val scheme = if (dark) darkColorScheme(background = Color(0xFF111827), surface = Color(0xFF1F2937), primary = Color(0xFF3B82F6))
-    else lightColorScheme(background = Color(0xFFF4F2EE), surface = Color.White, primary = Color(0xFF1D4ED8))
+    val scheme = if (dark) darkColorScheme(
+        background = Color(0xFF111827), surface = Color(0xFF1F2937), primary = Color(0xFF3B82F6), onSurfaceVariant = Color(0xFF9CA3AF),
+        outlineVariant = Color(0xFF374151), surfaceVariant = Color(0xFF374151),
+    ) else lightColorScheme(
+        background = Color(0xFFF4F2EE), surface = Color.White, primary = Color(0xFF1D4ED8), onBackground = Color(0xFF111827),
+        onSurface = Color(0xFF111827), onSurfaceVariant = Color(0xFF6B7280), outlineVariant = Color(0xFFE5E7EB), surfaceVariant = Color(0xFFF3F4F6),
+    )
     MaterialTheme(colorScheme = scheme) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, content = content) }
 }
+
+private val TOP = listOf(Route.Home, Route.Repos, Route.Dashboard)
+private val SIDE = listOf(Route.Dashboard, Route.Sensors, Route.Locations)
+private fun Route.isAir() = this == Route.Dashboard || this == Route.Sensors || this == Route.Locations
+
+@Composable
+private fun NavLink(label: String, active: Boolean, onClick: () -> Unit) = Text(
+    label, Modifier.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+    textDecoration = if (active) TextDecoration.Underline else null,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,49 +69,68 @@ fun App(baseUrl: String) {
     LaunchedEffect(Unit) { state.reload() }
 
     Theme {
-        ModalNavigationDrawer(
-            drawerState = drawer,
-            drawerContent = {
-                ModalDrawerSheet {
-                    Spacer(Modifier.height(48.dp))
-                    Route.entries.forEach { r ->
-                        NavigationDrawerItem(
-                            label = { Text(r.label) }, selected = r == route,
-                            onClick = { route = r; scope.launch { drawer.close() } },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= 640.dp
+            val twoCol = maxWidth >= 768.dp
+            val content: @Composable (PaddingValues) -> Unit = { pad ->
+                Row(Modifier.padding(pad).fillMaxSize()) {
+                    if (wide && route.isAir()) {
+                        Column(
+                            Modifier.width(256.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surface).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SIDE.forEach { r ->
+                                NavigationDrawerItem({ Text(r.label) }, r == route, { route = r }, shape = RoundedCornerShape(8.dp))
+                            }
+                        }
+                        VerticalDivider()
                     }
-                }
-            },
-        ) {
-            Scaffold(
-                containerColor = Color.Transparent,
-                topBar = {
-                    TopAppBar(
-                        title = { Text(route.label) },
-                        navigationIcon = { TextButton({ scope.launch { drawer.open() } }) { Text("☰", style = MaterialTheme.typography.titleLarge) } },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                    )
-                },
-            ) { pad ->
-                Box(Modifier.padding(pad).fillMaxSize()) {
-                    when (route) {
-                        Route.Home -> HomePage { route = Route.Dashboard }
-                        Route.Repos -> RepositoriesPage()
-                        Route.Dashboard -> DashboardPage(state)
-                        Route.Sensors -> SensorsPage(state)
-                        Route.Locations -> LocationsPage(state)
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        when (route) {
+                            Route.Home -> HomePage { route = Route.Dashboard }
+                            Route.Repos -> RepositoriesPage()
+                            Route.Dashboard -> DashboardPage(state, twoCol)
+                            Route.Sensors -> SensorsPage(state)
+                            Route.Locations -> LocationsPage(state)
+                        }
                     }
                 }
             }
+            val bar: @Composable () -> Unit = {
+                TopAppBar(
+                    title = {
+                        if (wide) Row { TOP.forEach { r -> NavLink(if (r == Route.Dashboard) "Air quality" else r.label, r == route || (r == Route.Dashboard && route.isAir())) { route = r } } }
+                        else Text(route.label)
+                    },
+                    navigationIcon = { if (!wide) TextButton({ scope.launch { drawer.open() } }) { Text("☰", style = MaterialTheme.typography.titleLarge) } },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.drawBehind { drawLine(Color(0x1A000000), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) },
+                )
+            }
+            if (wide) Scaffold(containerColor = Color.Transparent, topBar = bar, content = content)
+            else ModalNavigationDrawer(
+                drawerState = drawer,
+                drawerContent = {
+                    ModalDrawerSheet {
+                        Spacer(Modifier.height(48.dp))
+                        Route.entries.forEach { r ->
+                            NavigationDrawerItem(
+                                { Text(r.label) }, r == route, { route = r; scope.launch { drawer.close() } },
+                                Modifier.padding(horizontal = 12.dp),
+                            )
+                        }
+                    }
+                },
+            ) { Scaffold(containerColor = Color.Transparent, topBar = bar, content = content) }
         }
     }
 }
 
 @Composable
-private fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = ElevatedCard(
+private fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = OutlinedCard(
     modifier.fillMaxWidth(),
-    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     shape = RoundedCornerShape(8.dp),
 ) { Column(Modifier.padding(12.dp), content = content) }
 
@@ -126,17 +166,19 @@ private fun SharedInput(label: String, value: String, onValue: (String) -> Unit,
     )
 
 @Composable
-private fun LocationPicker(s: AirQualityState) {
+private fun LocationPicker(s: AirQualityState, twoCol: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     val items = s.locations.filter { it.id != 0 }.map { l ->
         val parts = listOfNotNull(l.name, l.locality, l.country?.name).filter { it.isNotEmpty() }
         l to "${parts.joinToString(", ")} [${l.sensors?.size ?: 0}]"
     }
     val disabled = s.loading || s.city.isBlank() || s.country.isBlank() || items.isEmpty()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SharedInput("Country", s.country, s::updateCountry, modifier = Modifier.fillMaxWidth())
-        SharedInput("City", s.city, s::updateCity, s::reload, Modifier.fillMaxWidth())
-        Box {
+    val inputs: @Composable (Modifier) -> Unit = { m ->
+        SharedInput("Country", s.country, s::updateCountry, modifier = m)
+        SharedInput("City", s.city, s::updateCity, s::reload, m)
+    }
+    val picker: @Composable (Modifier) -> Unit = { m ->
+        Box(m) {
             OutlinedButton({ open = true }, Modifier.fillMaxWidth(), enabled = !disabled, shape = RoundedCornerShape(8.dp)) {
                 Text(items.firstOrNull { it.first.id == s.selected?.id }?.second ?: "Select location", Modifier.weight(1f), maxLines = 1)
                 Text("▾")
@@ -146,20 +188,24 @@ private fun LocationPicker(s: AirQualityState) {
             }
         }
     }
+    if (twoCol) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) { inputs(Modifier.weight(1f)) }
+        picker(Modifier.weight(1f).align(Alignment.CenterVertically))
+    } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { inputs(Modifier.fillMaxWidth()); picker(Modifier.fillMaxWidth()) }
 }
 
 @Composable
-private fun DashboardPage(s: AirQualityState) = LazyColumn(
-    Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+private fun DashboardPage(s: AirQualityState, twoCol: Boolean) = LazyColumn(
+    Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
 ) {
-    item { LocationPicker(s) }
+    item { LocationPicker(s, twoCol) }
     s.error?.let { e -> item { Text(e, color = MaterialTheme.colorScheme.error) } }
     if (s.sensors.isNotEmpty()) {
-        item { Card { RadialChart(s.sensors) } }
-        item {
-            Card {
+        val chart: @Composable (Modifier) -> Unit = { m -> Card(m) { RadialChart(s.sensors) } }
+        val table: @Composable (Modifier) -> Unit = { m ->
+            Card(m) {
                 s.sensors.forEachIndexed { i, sensor ->
-                    if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     Row(Modifier.fillMaxWidth()) {
                         Field("Name", sensor.parameter?.displayName ?: "", Modifier.weight(1f))
                         Field("Latest", fmtNumber(sensor.latest?.value, 2), Modifier.weight(1f))
@@ -168,6 +214,11 @@ private fun DashboardPage(s: AirQualityState) = LazyColumn(
                 }
             }
         }
+        if (twoCol) item {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                chart(Modifier.weight(1f).fillMaxHeight()); table(Modifier.weight(1f).fillMaxHeight())
+            }
+        } else { item { chart(Modifier) }; item { table(Modifier) } }
         item { HistoricalCard(s) }
     }
     if (s.loading) item { Loading() }
@@ -224,7 +275,10 @@ private fun HistoricalCard(s: AirQualityState) {
             History.Failed -> Text("Could not load historical data.", Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
             is History.Loaded ->
                 if (h.points.isEmpty()) Text("No readings in this $HOURS hour window.", Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)
-                else AreaChart("$name (${selected?.parameter?.units.orEmpty()})", h.points)
+                else {
+                    Text(selected?.parameter?.units.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AreaChart(h.points)
+                }
         }
     }
 }
