@@ -5,14 +5,12 @@ import {
   IonContent,
   IonFooter,
   IonHeader,
-  IonIcon,
   IonLabel,
-  IonTabBar,
-  IonTabButton,
+  IonSegment,
+  IonSegmentButton,
   IonTitle,
   IonToolbar,
 } from '@ionic/react';
-import { playCircle, radio } from 'ionicons/icons';
 import { useState } from 'react';
 
 type Tab = 'trending-repositories' | 'air-quality';
@@ -39,16 +37,14 @@ export function App() {
         )}
       </IonContent>
       <IonFooter>
-        <IonTabBar slot="bottom" selectedTab={tab} onIonTabsDidChange={e => setTab(e.detail.tab as Tab)}>
-          <IonTabButton tab="trending-repositories" onClick={() => setTab('trending-repositories')}>
-            <IonIcon icon={playCircle} />
+        <IonSegment value={tab} onIonChange={e => setTab(e.detail.value as Tab)}>
+          <IonSegmentButton value="trending-repositories">
             <IonLabel>Repos</IonLabel>
-          </IonTabButton>
-          <IonTabButton tab="air-quality" onClick={() => setTab('air-quality')}>
-            <IonIcon icon={radio} />
+          </IonSegmentButton>
+          <IonSegmentButton value="air-quality">
             <IonLabel>Air Quality</IonLabel>
-          </IonTabButton>
-        </IonTabBar>
+          </IonSegmentButton>
+        </IonSegment>
       </IonFooter>
     </IonApp>
   );
