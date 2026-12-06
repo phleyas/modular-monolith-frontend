@@ -45,7 +45,7 @@ export function Dropdown<T>({
       <div
         className={`${
           open ? '' : 'hidden'
-        } absolute left-0 right-0 top-full mt-1 z-10 bg-white divide-y divide-gray-100 rounded-lg shadow-sm w-full dark:bg-gray-700`}>
+        } absolute left-0 right-0 top-full mt-1 z-50 max-h-60 overflow-y-auto bg-white divide-y divide-gray-100 rounded-lg shadow-lg border border-gray-200 w-full dark:bg-gray-700 dark:border-gray-600`}>
         <ul className="py-2 text-sm text-gray-700 dark:text-gray-200">
           {payload.map((item, i) => (
             <li key={i}>

@@ -39,14 +39,16 @@ export function App() {
           )}
         </IonContent>
         <IonFooter>
-          <IonSegment value={tab} onIonChange={e => setTab(e.detail.value as Tab)}>
-            <IonSegmentButton value="trending-repositories">
-              <IonLabel>Repos</IonLabel>
-            </IonSegmentButton>
-            <IonSegmentButton value="air-quality">
-              <IonLabel>Air Quality</IonLabel>
-            </IonSegmentButton>
-          </IonSegment>
+          <IonToolbar>
+            <IonSegment value={tab} onIonChange={e => setTab(e.detail.value as Tab)}>
+              <IonSegmentButton value="trending-repositories">
+                <IonLabel>Repos</IonLabel>
+              </IonSegmentButton>
+              <IonSegmentButton value="air-quality">
+                <IonLabel>Air Quality</IonLabel>
+              </IonSegmentButton>
+            </IonSegment>
+          </IonToolbar>
         </IonFooter>
       </IonPage>
     </IonApp>

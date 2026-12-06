@@ -105,7 +105,7 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
             </p>
           )}
         </div>
-        <div className="w-40">
+        <div className="w-40 shrink-0">
           <Dropdown
             label={sensorName(selectedSensor)}
             payload={sensors}
