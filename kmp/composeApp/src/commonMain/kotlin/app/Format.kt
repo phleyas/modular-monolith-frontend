@@ -38,3 +38,11 @@ fun fmtHour(ms: Long): String {
 @OptIn(ExperimentalTime::class)
 fun lastYear(): String =
     Instant.fromEpochMilliseconds(nowMillis() - 365L * 24 * 3600 * 1000).toLocalDateTime(TimeZone.UTC).date.toString()
+
+@OptIn(ExperimentalTime::class)
+fun fmtDay(s: String?): String {
+    val ms = parseMillis(s) ?: return ""
+    val t = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.currentSystemDefault())
+    fun p(n: Int) = n.toString().padStart(2, '0')
+    return "${p(t.dayOfMonth)}/${p(t.monthNumber)}/${t.year}"
+}

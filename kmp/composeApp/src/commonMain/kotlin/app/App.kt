@@ -13,7 +13,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +28,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import coil3.compose.AsyncImage
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.style.TextDecoration
@@ -61,8 +68,8 @@ private fun Route.isAir() = this == Route.Dashboard || this == Route.Sensors || 
 
 @Composable
 private fun NavLink(label: String, active: Boolean, onClick: () -> Unit) = Text(
-    label, Modifier.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
-    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+    label, Modifier.clickable(onClick = onClick),
+    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontSize = 16.sp,
     textDecoration = if (active) TextDecoration.Underline else null,
 )
 
@@ -83,11 +90,16 @@ fun App(baseUrl: String) {
                 Row(Modifier.padding(pad).fillMaxSize()) {
                     if (wide && route.isAir()) {
                         Column(
-                            Modifier.width(256.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surface).padding(12.dp),
+                            Modifier.width(256.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surface).padding(start = 12.dp, end = 13.dp, top = 40.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             SIDE.forEach { r ->
-                                NavigationDrawerItem({ Text(r.label) }, r == route, { route = r }, shape = RoundedCornerShape(8.dp))
+                                Box(
+                                    Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(8.dp))
+                                        .background(if (r == route) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                                        .clickable { route = r }.padding(start = 20.dp),
+                                    Alignment.CenterStart,
+                                ) { Text(r.label, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
                             }
                         }
                         VerticalDivider()
@@ -97,7 +109,7 @@ fun App(baseUrl: String) {
                             Route.Home -> HomePage { route = Route.Dashboard }
                             Route.Repos -> RepositoriesPage()
                             Route.Dashboard -> DashboardPage(state, twoCol)
-                            Route.Sensors -> SensorsPage(state)
+                            Route.Sensors -> SensorsPage(state, twoCol)
                             Route.Locations -> LocationsPage(state)
                         }
                     }
@@ -105,14 +117,14 @@ fun App(baseUrl: String) {
             }
             val bar: @Composable () -> Unit = {
                 Row(
-                    Modifier.fillMaxWidth().height(56.dp).background(MaterialTheme.colorScheme.surface)
+                    Modifier.fillMaxWidth().height(48.dp).background(MaterialTheme.colorScheme.surface)
                         .drawBehind { drawLine(Color(0x1A000000), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (wide) TOP.forEach { r -> NavLink(if (r == Route.Dashboard) "Air quality" else r.label, r == route || (r == Route.Dashboard && route.isAir())) { route = r } }
+                    if (wide) Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) { TOP.forEach { r -> NavLink(if (r == Route.Dashboard) "Air quality" else r.label, r == route || (r == Route.Dashboard && route.isAir())) { route = r } } }
                     else {
-                        Icon(Glyph.Menu, null, Modifier.clickable { scope.launch { drawer.open() } }.padding(8.dp).size(40.dp))
+                        Icon(Glyph.Menu, null, Modifier.size(40.dp).clickable { scope.launch { drawer.open() } }.padding(8.dp))
                         Text(route.label, Modifier.padding(start = 8.dp), fontWeight = FontWeight.Medium)
                     }
                 }
@@ -142,29 +154,37 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope
     colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     shape = RoundedCornerShape(8.dp),
-) { Column(Modifier.padding(12.dp), content = content) }
+) { Column(Modifier.padding(8.dp), content = content) }
 
 @Composable
 private fun Field(label: String, value: String, modifier: Modifier = Modifier) = Column(modifier) {
-    Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(value, fontWeight = FontWeight.SemiBold)
+    Text(label, fontSize = 16.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(value, Modifier.padding(top = 4.dp), fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
 private fun Loading() = Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) { CircularProgressIndicator() }
 
 @Composable
-private fun HomePage(onStart: () -> Unit) = Column(
-    Modifier.fillMaxSize().padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally,
-) {
-    Text("Visualize Real-Time Air Quality", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(16.dp))
-    Text(
-        "Explore air quality data in your area with just a few clicks. Select a location to view live measurements for pollutants like O₃, PM10, PM2.5, and NO₂. Stay informed with our easy-to-understand visualizations and explore data from sensors around the world.",
-        textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Spacer(Modifier.height(24.dp))
-    Button(onStart, shape = RoundedCornerShape(8.dp)) { Text("Get started"); Spacer(Modifier.width(8.dp)); Icon(Glyph.Arrow, null, Modifier.size(16.dp)) }
+private fun HomePage(onStart: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    val w = maxWidth
+    val lg = w >= 1024.dp
+    val title = if (lg) 60.sp else if (w >= 768.dp) 48.sp else 36.sp
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = if (lg) 72.dp else 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("Visualize Real-Time Air Quality", fontSize = title, lineHeight = title, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            "Explore air quality data in your area with just a few clicks. Select a location to view live measurements for pollutants like O₃, PM10, PM2.5, and NO₂. Stay informed with our easy-to-understand visualizations and explore data from sensors around the world.",
+            Modifier.padding(top = 16.dp, bottom = 32.dp, start = if (lg) 192.dp else if ((w >= 640.dp)) 64.dp else 0.dp, end = if (lg) 192.dp else if ((w >= 640.dp)) 64.dp else 0.dp),
+            fontSize = if (lg) 20.sp else 18.sp, lineHeight = 28.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(
+            onStart, if ((w >= 640.dp)) Modifier.height(48.dp) else Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(8.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        ) { Text("Get started", fontSize = 16.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.width(8.dp)); Icon(Glyph.Arrow, null, Modifier.size(14.dp)) }
+    }
 }
 
 @Composable
@@ -181,8 +201,8 @@ private fun SharedInput(label: String, value: String, onValue: (String) -> Unit,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onDone() }),
         )
         Text(
-            label, Modifier.offset(y = if (up) (-20).dp else 0.dp).background(if (up) c.surface else Color.Transparent).padding(horizontal = if (up) 4.dp else 0.dp),
-            color = if (focused) c.primary else c.onSurfaceVariant, fontSize = if (up) 12.sp else 14.sp,
+            label, Modifier.offset(x = if (up) (-4).dp else 0.dp, y = if (up) (-25).dp else 0.dp),
+            color = if (focused) c.primary else c.onSurfaceVariant, fontSize = if (up) 10.5.sp else 14.sp,
         )
     }
 }
@@ -226,7 +246,7 @@ private fun LocationPicker(s: AirQualityState, twoCol: Boolean = false) {
 
 @Composable
 private fun DashboardPage(s: AirQualityState, twoCol: Boolean) = LazyColumn(
-    Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+    Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
 ) {
     item { LocationPicker(s, twoCol) }
     s.error?.let { e -> item { Text(e, color = MaterialTheme.colorScheme.error) } }
@@ -235,8 +255,8 @@ private fun DashboardPage(s: AirQualityState, twoCol: Boolean) = LazyColumn(
         val table: @Composable (Modifier) -> Unit = { m ->
             Card(m) {
                 s.sensors.forEachIndexed { i, sensor ->
-                    if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(Modifier.fillMaxWidth()) {
+                    if (i > 0) HorizontalDivider(Modifier.padding(vertical = 12.dp).widthIn(max = 448.dp).align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(Modifier.widthIn(max = 448.dp).fillMaxWidth().align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(if (twoCol) 32.dp else 0.dp)) {
                         Field("Name", sensor.parameter?.displayName ?: "", Modifier.weight(1f))
                         Field("Latest", fmtNumber(sensor.latest?.value, 2), Modifier.weight(1f))
                         Field("Healthy range", HEALTHY[sensor.parameter?.name?.lowercase()] ?: "n/a", Modifier.weight(1f))
@@ -313,65 +333,106 @@ private fun HistoricalCard(s: AirQualityState) {
     }
 }
 
+private class Col(val title: String, val width: Int)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SensorsPage(s: AirQualityState) = LazyColumn(
-    Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+private fun DataTable(
+    cols: List<Col>, rows: Int, modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(),
+    cell: @Composable (row: Int, col: Int) -> Unit,
 ) {
-    item { LocationPicker(s) }
-    items(s.sensors.size) { i ->
-        val r = s.sensors[i]
-        Card {
-            Text(r.name ?: "", fontWeight = FontWeight.Bold)
-            Text(r.parameter?.description ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Field("Parameter", r.parameter?.displayName ?: "", Modifier.weight(1f))
-                Field("Latest", fmtNumber(r.latest?.value, 3), Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Field("First", fmtDate(r.datetimeFirst?.local), Modifier.weight(1f))
-                Field("Last", fmtDate(r.datetimeLast?.local), Modifier.weight(1f))
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(8.dp)
+    BoxWithConstraints(modifier.shadow(4.dp, shape).clip(shape).background(c.surface)) {
+        val base = cols.sumOf { it.width }
+        val scale = maxOf(1f, maxWidth.value / base)
+        Box(Modifier.horizontalScroll(rememberScrollState())) {
+            LazyColumn(Modifier.width((base * scale).dp), state) {
+                stickyHeader {
+                    Row(Modifier.fillMaxWidth().background(if (isSystemInDarkTheme()) Color(0xFF374151) else Color(0xFFF9FAFB))) {
+                        cols.forEach { col ->
+                            Text(
+                                col.title.uppercase(), Modifier.width((col.width * scale).dp).padding(horizontal = 24.dp, vertical = 12.dp),
+                                fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, color = if (isSystemInDarkTheme()) Color(0xFF9CA3AF) else Color(0xFF374151),
+                            )
+                        }
+                    }
+                }
+                items(rows) { r ->
+                    Row(Modifier.fillMaxWidth().background(c.surface).drawBehind { drawLine(c.outlineVariant, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }) {
+                        cols.indices.forEach { i -> Box(Modifier.width((cols[i].width * scale).dp).padding(horizontal = 24.dp, vertical = 16.dp)) { cell(r, i) } }
+                    }
+                }
             }
         }
     }
-    if (s.loading) item { Loading() }
 }
 
 @Composable
-private fun LocationsPage(s: AirQualityState) = LazyColumn(
-    Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-) {
-    item {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun CellText(text: String?, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
+    Text(text ?: "", fontSize = 14.sp, lineHeight = 20.sp, color = color)
+
+@Composable
+private fun SensorsPage(s: AirQualityState, twoCol: Boolean) = Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)) {
+    LocationPicker(s, twoCol)
+    Spacer(Modifier.height(16.dp))
+    if (s.sensors.isNotEmpty()) DataTable(
+        listOf(Col("Name", 89), Col("First Datetime", 108), Col("Last Datetime", 110), Col("Latest", 92), Col("Description", 129), Col("Parameter", 119)),
+        s.sensors.size, Modifier.weight(1f, fill = false),
+    ) { r, c ->
+        val x = s.sensors[r]
+        when (c) {
+            0 -> CellText(x.name)
+            1 -> CellText(fmtDate(x.datetimeFirst?.local))
+            2 -> CellText(fmtDate(x.datetimeLast?.local))
+            3 -> CellText(fmtNumber(x.latest?.value, 3))
+            4 -> CellText(x.parameter?.description)
+            else -> CellText(x.parameter?.displayName)
+        }
+    }
+    if (s.loading) Loading()
+}
+
+@Composable
+private fun LocationsPage(s: AirQualityState) = Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)) {
+    BoxWithConstraints {
+        val row = maxWidth >= 768.dp
+        val go = !(s.loading || s.city.isBlank() || s.country.isBlank())
+        if (row) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            SharedInput("Country", s.country, s::updateCountry, modifier = Modifier.width(224.dp))
+            SharedInput("City", s.city, s::updateCity, s::reload, Modifier.width(224.dp))
+            SharedButton("Search", go, onClick = s::reload)
+        } else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             SharedInput("Country", s.country, s::updateCountry, modifier = Modifier.fillMaxWidth())
             SharedInput("City", s.city, s::updateCity, s::reload, Modifier.fillMaxWidth())
-            SharedButton("Search", !(s.loading || s.city.isBlank() || s.country.isBlank()), onClick = s::reload)
+            SharedButton("Search", go, onClick = s::reload)
         }
     }
-    s.error?.let { e -> item { Text(e, color = MaterialTheme.colorScheme.error) } }
-    items(s.locations.size) { i ->
-        val r = s.locations[i]
-        Card {
-            Text(r.name ?: "", fontWeight = FontWeight.Bold)
-            Text(listOfNotNull(r.locality, r.country?.name).joinToString(", "), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Field("Latitude", r.coordinates?.latitude?.toString() ?: "", Modifier.weight(1f))
-                Field("Longitude", r.coordinates?.longitude?.toString() ?: "", Modifier.weight(1f))
-                Field("Sensors", r.sensors?.size?.toString() ?: "", Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(8.dp))
-            Field("Last measurement", r.datetimeLast?.local ?: "")
-        }
+    s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    Spacer(Modifier.height(24.dp))
+    if (s.locations.isNotEmpty()) DataTable(
+        listOf(Col("Name", 153), Col("Locality", 120), Col("Country", 109), Col("Latitude", 188), Col("Longitude", 188), Col("Last measurement", 139), Col("Sensors", 102)),
+        s.locations.size, Modifier.weight(1f, fill = false),
+    ) { r, c ->
+        val x = s.locations[r]
+        CellText(
+            when (c) {
+                0 -> x.name; 1 -> x.locality; 2 -> x.country?.name
+                3 -> x.coordinates?.latitude?.toString(); 4 -> x.coordinates?.longitude?.toString()
+                5 -> x.datetimeLast?.utc; else -> x.sensors?.size?.toString()
+            },
+        )
     }
-    if (s.loading) item { Loading() }
+    if (s.loading) Loading()
 }
 
 @Composable
-private fun Avatar(login: String) = Box(
-    Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape), Alignment.Center,
-) { Text(login.take(1).uppercase(), fontWeight = FontWeight.Bold) }
+private fun Avatar(owner: Owner) = Box(
+    Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center,
+) {
+    Text(owner.login.take(1).uppercase(), fontWeight = FontWeight.Bold)
+    if (owner.avatar_url.isNotEmpty()) AsyncImage(owner.avatar_url, null, Modifier.fillMaxSize())
+}
 
 @Composable
 private fun RepositoriesPage() {
@@ -386,7 +447,7 @@ private fun RepositoriesPage() {
         if (loading) return
         scope.launch {
             loading = true
-            try { repos += trendingRepos(page).map { it.copy(created_at = fmtDate(it.created_at), updated_at = fmtDate(it.updated_at)) }; page++ }
+            try { repos += trendingRepos(page).map { it.copy(created_at = fmtDay(it.created_at), updated_at = fmtDay(it.updated_at)) }; page++ }
             catch (_: Exception) {} finally { loading = false }
         }
     }
@@ -394,24 +455,28 @@ private fun RepositoriesPage() {
     val nearEnd by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= repos.size - 5 } == true } }
     LaunchedEffect(nearEnd) { if (nearEnd && repos.isNotEmpty()) load() }
 
-    LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(repos, key = { _, r -> r.id }) { _, r ->
-            Card(Modifier) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(r.owner.login)
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)) {
+        if (repos.isNotEmpty()) DataTable(
+            listOf(Col("Name", 266), Col("Description", 548), Col("Stars", 96), Col("Open issues", 93), Col("Created at", 122), Col("Updated at", 123)),
+            repos.size, Modifier.weight(1f, fill = false), list,
+        ) { r, c ->
+            val x = repos[r]
+            when (c) {
+                0 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(x.owner)
                     Column(Modifier.padding(start = 12.dp)) {
-                        TextButton({ details = r }, contentPadding = PaddingValues(0.dp)) { Text(r.name, fontWeight = FontWeight.SemiBold) }
-                        Text(r.owner.login, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(x.name, Modifier.clickable { details = x }, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        CellText(x.owner.login)
                     }
                 }
-                Text(r.description ?: "", Modifier.padding(vertical = 8.dp), maxLines = 3)
-                Row(Modifier.fillMaxWidth()) {
-                    Field("Stars", r.stargazers_count.toString(), Modifier.weight(1f))
-                    Field("Open issues", r.open_issues_count.toString(), Modifier.weight(1f))
-                }
+                1 -> CellText(x.description)
+                2 -> CellText(x.stargazers_count.toString())
+                3 -> CellText(x.open_issues_count.toString())
+                4 -> CellText(x.created_at)
+                else -> CellText(x.updated_at)
             }
         }
-        if (loading) item { Loading() }
+        if (loading) Loading()
     }
     details?.let { d ->
         AlertDialog(
@@ -419,7 +484,7 @@ private fun RepositoriesPage() {
             title = { Text("Repository Details") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Avatar(d.owner.login)
+                    Avatar(d.owner)
                     Field("Owner", d.owner.login); Field("Repository Name", d.name)
                     Field("Stargazers", d.stargazers_count.toString()); Field("Open issues", d.open_issues_count.toString())
                     Field("Updated at", d.updated_at); Field("Created at", d.created_at)

@@ -26,6 +26,8 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.ui)
             implementation(libs.datetime)
+            implementation(libs.coil)
+            implementation(libs.coil.ktor)
             implementation(libs.ktor.core)
             implementation(libs.ktor.negotiation)
             implementation(libs.ktor.json)
