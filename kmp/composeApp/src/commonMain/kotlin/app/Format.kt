@@ -1,5 +1,10 @@
 package app
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.BaselineShift
+import androidx.compose.ui.text.withStyle
 import kotlin.math.pow
 import kotlin.math.round
 import kotlin.time.Clock
@@ -45,4 +50,12 @@ fun fmtDay(s: String?): String {
     val t = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.currentSystemDefault())
     fun p(n: Int) = n.toString().padStart(2, '0')
     return "${p(t.dayOfMonth)}/${p(t.monthNumber)}/${t.year}"
+}
+
+// The web canvas fonts lack U+2080..2089, so render them as a normal digit shifted to the subscript baseline.
+fun String.subscripts(): AnnotatedString = buildAnnotatedString {
+    for (ch in this@subscripts) {
+        if (ch in '\u2080'..'\u2089') withStyle(SpanStyle(baselineShift = BaselineShift.Subscript)) { append('0' + (ch - '\u2080')) }
+        else append(ch)
+    }
 }

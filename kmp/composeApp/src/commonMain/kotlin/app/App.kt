@@ -159,7 +159,7 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope
 @Composable
 private fun Field(label: String, value: String, modifier: Modifier = Modifier) = Column(modifier) {
     Text(label, fontSize = 16.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(value, Modifier.padding(top = 4.dp), fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+    Text(value.subscripts(), Modifier.padding(top = 4.dp), fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
@@ -176,7 +176,7 @@ private fun HomePage(onStart: () -> Unit) = BoxWithConstraints(Modifier.fillMaxS
     ) {
         Text("Visualize Real-Time Air Quality", fontSize = title, lineHeight = title, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)
         Text(
-            "Explore air quality data in your area with just a few clicks. Select a location to view live measurements for pollutants like O₃, PM10, PM2.5, and NO₂. Stay informed with our easy-to-understand visualizations and explore data from sensors around the world.",
+            """Explore air quality data in your area with just a few clicks. Select a location to view live measurements for pollutants like O₃, PM10, PM2.5, and NO₂. Stay informed with our easy-to-understand visualizations and explore data from sensors around the world.""".subscripts(),
             Modifier.padding(top = 16.dp, bottom = 32.dp, start = if (lg) 192.dp else if ((w >= 640.dp)) 64.dp else 0.dp, end = if (lg) 192.dp else if ((w >= 640.dp)) 64.dp else 0.dp),
             fontSize = if (lg) 20.sp else 18.sp, lineHeight = 28.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -214,7 +214,7 @@ private fun SharedButton(text: String, enabled: Boolean = true, modifier: Modifi
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
 ) {
-    Text(text, Modifier.weight(1f, fill = chevron), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    Text(text.subscripts(), Modifier.weight(1f, fill = chevron), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     if (chevron) Icon(Glyph.Chevron, null, Modifier.size(12.dp))
 }
 
@@ -315,7 +315,7 @@ private fun HistoricalCard(s: AirQualityState) {
                 SharedButton(name, onClick = { menu = true }, chevron = true)
                 DropdownMenu(menu, { menu = false }) {
                     s.sensors.forEach { sn ->
-                        DropdownMenuItem({ Text(sn.parameter?.displayName ?: sn.parameter?.name ?: "") }, { picked = sn.id; menu = false })
+                        DropdownMenuItem({ Text((sn.parameter?.displayName ?: sn.parameter?.name ?: "").subscripts()) }, { picked = sn.id; menu = false })
                     }
                 }
             }
@@ -370,7 +370,7 @@ private fun DataTable(
 
 @Composable
 private fun CellText(text: String?, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
-    Text(text ?: "", fontSize = 14.sp, lineHeight = 20.sp, color = color)
+    Text((text ?: "").subscripts(), fontSize = 14.sp, lineHeight = 20.sp, color = color)
 
 @Composable
 private fun SensorsPage(s: AirQualityState, twoCol: Boolean) = Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)) {
