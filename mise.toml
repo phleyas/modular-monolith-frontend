@@ -1,5 +1,8 @@
 [tools]
 node = "24"
+java = "temurin-21"
+android-cli = "latest"
+android-sdk = "latest"
 
 [tasks.install]
 description = "Install npm dependencies"
@@ -34,3 +37,13 @@ run = "npm run openapi:generator"
 [tasks.up]
 description = "Start the dev container with watch"
 run = "docker compose up --build --watch angular-dev"
+
+[tasks.kmp-web]
+description = "Serve the Kotlin/JS web app"
+dir = "kmp"
+run = "./gradlew :composeApp:jsBrowserDevelopmentRun"
+
+[tasks.kmp-android]
+description = "Build the Android debug APK"
+dir = "kmp"
+run = "./gradlew :composeApp:assembleDebug"
