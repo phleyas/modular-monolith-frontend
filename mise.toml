@@ -17,3 +17,11 @@ run = "./gradlew :composeApp:jsBrowserDevelopmentRun"
 description = "Build the Android debug APK"
 dir = "kmp"
 run = "./gradlew :composeApp:assembleDebug"
+
+[tasks.kmp-device]
+description = "Build, install and launch the Android app on a connected device"
+dir = "kmp"
+run = """
+./gradlew :composeApp:installDebug
+$ANDROID_HOME/platform-tools/adb shell am start -n de.koestner.airquality/app.MainActivity
+"""
