@@ -2,7 +2,14 @@ package app
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,10 +47,10 @@ private fun Theme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val scheme = if (dark) darkColorScheme(
         background = Color(0xFF111827), surface = Color(0xFF1F2937), primary = Color(0xFF3B82F6), onSurfaceVariant = Color(0xFF9CA3AF),
-        outlineVariant = Color(0xFF374151), surfaceVariant = Color(0xFF374151),
+        outlineVariant = Color(0xFF374151), surfaceVariant = Color(0xFF374151), outline = Color(0xFF4B5563),
     ) else lightColorScheme(
         background = Color(0xFFF4F2EE), surface = Color.White, primary = Color(0xFF1D4ED8), onBackground = Color(0xFF111827),
-        onSurface = Color(0xFF111827), onSurfaceVariant = Color(0xFF6B7280), outlineVariant = Color(0xFFE5E7EB), surfaceVariant = Color(0xFFF3F4F6),
+        onSurface = Color(0xFF111827), onSurfaceVariant = Color(0xFF6B7280), outlineVariant = Color(0xFFE5E7EB), surfaceVariant = Color(0xFFF3F4F6), outline = Color(0xFFD1D5DB),
     )
     MaterialTheme(colorScheme = scheme) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, content = content) }
 }
@@ -97,15 +104,18 @@ fun App(baseUrl: String) {
                 }
             }
             val bar: @Composable () -> Unit = {
-                TopAppBar(
-                    title = {
-                        if (wide) Row { TOP.forEach { r -> NavLink(if (r == Route.Dashboard) "Air quality" else r.label, r == route || (r == Route.Dashboard && route.isAir())) { route = r } } }
-                        else Text(route.label)
-                    },
-                    navigationIcon = { if (!wide) TextButton({ scope.launch { drawer.open() } }) { Text("☰", style = MaterialTheme.typography.titleLarge) } },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.drawBehind { drawLine(Color(0x1A000000), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) },
-                )
+                Row(
+                    Modifier.fillMaxWidth().height(56.dp).background(MaterialTheme.colorScheme.surface)
+                        .drawBehind { drawLine(Color(0x1A000000), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (wide) TOP.forEach { r -> NavLink(if (r == Route.Dashboard) "Air quality" else r.label, r == route || (r == Route.Dashboard && route.isAir())) { route = r } }
+                    else {
+                        Text("☰", Modifier.clickable { scope.launch { drawer.open() } }.padding(8.dp), style = MaterialTheme.typography.titleLarge)
+                        Text(route.label, Modifier.padding(start = 8.dp), fontWeight = FontWeight.Medium)
+                    }
+                }
             }
             if (wide) Scaffold(containerColor = Color.Transparent, topBar = bar, content = content)
             else ModalNavigationDrawer(
@@ -158,12 +168,35 @@ private fun HomePage(onStart: () -> Unit) = Column(
 }
 
 @Composable
-private fun SharedInput(label: String, value: String, onValue: (String) -> Unit, onDone: () -> Unit = {}, modifier: Modifier = Modifier) =
-    OutlinedTextField(
-        value, { if (LETTERS.matches(it)) onValue(it) }, modifier, label = { Text(label) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onDone() }),
-        shape = RoundedCornerShape(8.dp),
-    )
+private fun SharedInput(label: String, value: String, onValue: (String) -> Unit, onDone: () -> Unit = {}, modifier: Modifier = Modifier) {
+    val focus = remember { MutableInteractionSource() }
+    val focused by focus.collectIsFocusedAsState()
+    val up = focused || value.isNotEmpty()
+    val c = MaterialTheme.colorScheme
+    Box(modifier.height(40.dp).background(c.surface, RoundedCornerShape(8.dp))
+        .border(1.dp, if (focused) c.primary else c.outline, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), Alignment.CenterStart) {
+        BasicTextField(
+            value, { if (LETTERS.matches(it)) onValue(it) }, Modifier.fillMaxWidth().padding(top = 4.dp), singleLine = true,
+            textStyle = TextStyle(color = c.onSurface, fontSize = 14.sp), cursorBrush = SolidColor(c.primary), interactionSource = focus,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onDone() }),
+        )
+        Text(
+            label, Modifier.offset(y = if (up) (-20).dp else 0.dp).background(if (up) c.surface else Color.Transparent).padding(horizontal = if (up) 4.dp else 0.dp),
+            color = if (focused) c.primary else c.onSurfaceVariant, fontSize = if (up) 12.sp else 14.sp,
+        )
+    }
+}
+
+@Composable
+private fun SharedButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit, trailing: String = "") = OutlinedButton(
+    onClick, modifier, enabled = enabled, shape = RoundedCornerShape(8.dp),
+    colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+) {
+    Text(text, Modifier.weight(1f, fill = trailing.isNotEmpty()), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    if (trailing.isNotEmpty()) Text(trailing)
+}
 
 @Composable
 private fun LocationPicker(s: AirQualityState, twoCol: Boolean = false) {
@@ -179,10 +212,7 @@ private fun LocationPicker(s: AirQualityState, twoCol: Boolean = false) {
     }
     val picker: @Composable (Modifier) -> Unit = { m ->
         Box(m) {
-            OutlinedButton({ open = true }, Modifier.fillMaxWidth(), enabled = !disabled, shape = RoundedCornerShape(8.dp)) {
-                Text(items.firstOrNull { it.first.id == s.selected?.id }?.second ?: "Select location", Modifier.weight(1f), maxLines = 1)
-                Text("▾")
-            }
+            SharedButton(items.firstOrNull { it.first.id == s.selected?.id }?.second ?: "Select location", !disabled, Modifier.fillMaxWidth(), { open = true }, "▾")
             DropdownMenu(open, { open = false }) {
                 items.forEach { (l, text) -> DropdownMenuItem({ Text(text) }, { open = false; s.select(l) }) }
             }
@@ -191,7 +221,7 @@ private fun LocationPicker(s: AirQualityState, twoCol: Boolean = false) {
     if (twoCol) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) { inputs(Modifier.weight(1f)) }
         picker(Modifier.weight(1f).align(Alignment.CenterVertically))
-    } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { inputs(Modifier.fillMaxWidth()); picker(Modifier.fillMaxWidth()) }
+    } else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { inputs(Modifier.fillMaxWidth()); picker(Modifier.fillMaxWidth()) }
 }
 
 @Composable
@@ -262,7 +292,7 @@ private fun HistoricalCard(s: AirQualityState) {
                 if (stale) Text("Last reading ${fmtDate(last, true)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFD97706))
             }
             Box {
-                OutlinedButton({ menu = true }, shape = RoundedCornerShape(8.dp)) { Text("$name ▾") }
+                SharedButton(name, onClick = { menu = true }, trailing = "▾")
                 DropdownMenu(menu, { menu = false }) {
                     s.sensors.forEach { sn ->
                         DropdownMenuItem({ Text(sn.parameter?.displayName ?: sn.parameter?.name ?: "") }, { picked = sn.id; menu = false })
@@ -316,7 +346,7 @@ private fun LocationsPage(s: AirQualityState) = LazyColumn(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SharedInput("Country", s.country, s::updateCountry, modifier = Modifier.fillMaxWidth())
             SharedInput("City", s.city, s::updateCity, s::reload, Modifier.fillMaxWidth())
-            OutlinedButton(s::reload, enabled = !(s.loading || s.city.isBlank() || s.country.isBlank()), shape = RoundedCornerShape(8.dp)) { Text("Search") }
+            SharedButton("Search", !(s.loading || s.city.isBlank() || s.country.isBlank()), onClick = s::reload)
         }
     }
     s.error?.let { e -> item { Text(e, color = MaterialTheme.colorScheme.error) } }
