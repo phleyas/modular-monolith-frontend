@@ -112,7 +112,7 @@ fun App(baseUrl: String) {
                 ) {
                     if (wide) TOP.forEach { r -> NavLink(if (r == Route.Dashboard) "Air quality" else r.label, r == route || (r == Route.Dashboard && route.isAir())) { route = r } }
                     else {
-                        Text("☰", Modifier.clickable { scope.launch { drawer.open() } }.padding(8.dp), style = MaterialTheme.typography.titleLarge)
+                        Icon(Glyph.Menu, null, Modifier.clickable { scope.launch { drawer.open() } }.padding(8.dp).size(40.dp))
                         Text(route.label, Modifier.padding(start = 8.dp), fontWeight = FontWeight.Medium)
                     }
                 }
@@ -164,7 +164,7 @@ private fun HomePage(onStart: () -> Unit) = Column(
         textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(24.dp))
-    Button(onStart, shape = RoundedCornerShape(8.dp)) { Text("Get started  →") }
+    Button(onStart, shape = RoundedCornerShape(8.dp)) { Text("Get started"); Spacer(Modifier.width(8.dp)); Icon(Glyph.Arrow, null, Modifier.size(16.dp)) }
 }
 
 @Composable
@@ -188,14 +188,14 @@ private fun SharedInput(label: String, value: String, onValue: (String) -> Unit,
 }
 
 @Composable
-private fun SharedButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit, trailing: String = "") = OutlinedButton(
+private fun SharedButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit, chevron: Boolean = false) = OutlinedButton(
     onClick, modifier, enabled = enabled, shape = RoundedCornerShape(8.dp),
     colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface),
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
 ) {
-    Text(text, Modifier.weight(1f, fill = trailing.isNotEmpty()), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-    if (trailing.isNotEmpty()) Text(trailing)
+    Text(text, Modifier.weight(1f, fill = chevron), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    if (chevron) Icon(Glyph.Chevron, null, Modifier.size(12.dp))
 }
 
 @Composable
@@ -212,7 +212,7 @@ private fun LocationPicker(s: AirQualityState, twoCol: Boolean = false) {
     }
     val picker: @Composable (Modifier) -> Unit = { m ->
         Box(m) {
-            SharedButton(items.firstOrNull { it.first.id == s.selected?.id }?.second ?: "Select location", !disabled, Modifier.fillMaxWidth(), { open = true }, "▾")
+            SharedButton(items.firstOrNull { it.first.id == s.selected?.id }?.second ?: "Select location", !disabled, Modifier.fillMaxWidth(), { open = true }, true)
             DropdownMenu(open, { open = false }) {
                 items.forEach { (l, text) -> DropdownMenuItem({ Text(text) }, { open = false; s.select(l) }) }
             }
@@ -292,7 +292,7 @@ private fun HistoricalCard(s: AirQualityState) {
                 if (stale) Text("Last reading ${fmtDate(last, true)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFD97706))
             }
             Box {
-                SharedButton(name, onClick = { menu = true }, trailing = "▾")
+                SharedButton(name, onClick = { menu = true }, chevron = true)
                 DropdownMenu(menu, { menu = false }) {
                     s.sensors.forEach { sn ->
                         DropdownMenuItem({ Text(sn.parameter?.displayName ?: sn.parameter?.name ?: "") }, { picked = sn.id; menu = false })
