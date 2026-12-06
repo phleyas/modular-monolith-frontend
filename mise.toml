@@ -1,5 +1,7 @@
 [tools]
 node = "24"
+java = "temurin-21"
+android-sdk = "latest"
 
 [tasks.install]
 description = "Install npm dependencies"
