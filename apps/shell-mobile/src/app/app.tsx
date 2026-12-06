@@ -6,6 +6,7 @@ import {
   IonFooter,
   IonHeader,
   IonLabel,
+  IonPage,
   IonSegment,
   IonSegmentButton,
   IonTitle,
@@ -22,30 +23,32 @@ export function App() {
 
   return (
     <IonApp>
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>{TITLES[tab]}</IonTitle>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent className="ion-padding">
-        {tab === 'trending-repositories' ? (
-          <RepositoriesTable />
-        ) : (
-          <AirQualityProvider>
-            <Dashboard />
-          </AirQualityProvider>
-        )}
-      </IonContent>
-      <IonFooter>
-        <IonSegment value={tab} onIonChange={e => setTab(e.detail.value as Tab)}>
-          <IonSegmentButton value="trending-repositories">
-            <IonLabel>Repos</IonLabel>
-          </IonSegmentButton>
-          <IonSegmentButton value="air-quality">
-            <IonLabel>Air Quality</IonLabel>
-          </IonSegmentButton>
-        </IonSegment>
-      </IonFooter>
+      <IonPage>
+        <IonHeader>
+          <IonToolbar>
+            <IonTitle>{TITLES[tab]}</IonTitle>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className="ion-padding">
+          {tab === 'trending-repositories' ? (
+            <RepositoriesTable />
+          ) : (
+            <AirQualityProvider>
+              <Dashboard />
+            </AirQualityProvider>
+          )}
+        </IonContent>
+        <IonFooter>
+          <IonSegment value={tab} onIonChange={e => setTab(e.detail.value as Tab)}>
+            <IonSegmentButton value="trending-repositories">
+              <IonLabel>Repos</IonLabel>
+            </IonSegmentButton>
+            <IonSegmentButton value="air-quality">
+              <IonLabel>Air Quality</IonLabel>
+            </IonSegmentButton>
+          </IonSegment>
+        </IonFooter>
+      </IonPage>
     </IonApp>
   );
 }

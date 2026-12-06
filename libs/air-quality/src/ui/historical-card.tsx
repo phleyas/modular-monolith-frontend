@@ -1,4 +1,4 @@
-import { Chart } from '@frontend/shared';
+import { Chart, Dropdown } from '@frontend/shared';
 import { HourlyMeasurementDTO, SensorDTO } from '@frontend/open-api';
 import { ApexOptions } from 'apexcharts';
 import { useEffect, useMemo, useState } from 'react';
@@ -10,6 +10,8 @@ interface HistoryState {
   error: boolean;
   measurements: HourlyMeasurementDTO[];
 }
+
+const sensorName = (s?: SensorDTO) => s?.parameter?.displayName ?? s?.parameter?.name ?? '';
 
 const HOURS = 8;
 const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
@@ -103,20 +105,14 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
             </p>
           )}
         </div>
-        <label htmlFor="historical-card-sensor" className="sr-only">
-          Sensor
-        </label>
-        <select
-          id="historical-card-sensor"
-          className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg p-1.5 pr-8 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-          value={selectedSensorId ?? ''}
-          onChange={e => setPickedSensorId(Number(e.target.value))}>
-          {sensors.map(sensor => (
-            <option key={sensor.id} value={sensor.id ?? ''}>
-              {sensor.parameter?.displayName ?? sensor.parameter?.name}
-            </option>
-          ))}
-        </select>
+        <div className="w-40">
+          <Dropdown
+            label={sensorName(selectedSensor)}
+            payload={sensors}
+            labelFn={sensorName}
+            onSelect={(sensor: SensorDTO) => setPickedSensorId(sensor.id ?? undefined)}
+          />
+        </div>
       </div>
       {body}
     </div>
