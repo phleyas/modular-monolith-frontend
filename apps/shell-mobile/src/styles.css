@@ -1,10 +1,29 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@plugin "@tailwindcss/forms";
+@plugin "flowbite/plugin" {
+  forms: false;
+}
+@source "../../../node_modules/flowbite";
+@source "../../../libs";
 
-@plugin "flowbite/plugin";
-@source "../node_modules/flowbite";
+@import '@ionic/react/css/core.css';
+@import '@ionic/react/css/normalize.css';
+@import '@ionic/react/css/structure.css';
+@import '@ionic/react/css/typography.css';
+@import '@ionic/react/css/display.css';
+@import '@ionic/react/css/padding.css';
+@import '@ionic/react/css/float-elements.css';
+@import '@ionic/react/css/text-alignment.css';
+@import '@ionic/react/css/text-transformation.css';
+@import '@ionic/react/css/flex-utils.css';
+@import '@ionic/react/css/palettes/dark.system.css';
 
-@custom-variant dark (&:where(.dark, .dark *));
+.apexcharts-legend-text {
+  color: var(--ion-text-color) !important;
+  padding-left: 15px !important;
+}
 
-/* You can add global styles to this file, and also import other style files */
+/* Tailwind 4 emits oklch() in the forms plugin's arrow SVG, which browsers don't render inside data URIs. */
+select:not([multiple]):not([size]) {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+}

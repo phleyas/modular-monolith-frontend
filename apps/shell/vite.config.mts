@@ -1,17 +1,21 @@
 /// <reference types='vitest' />
 import { defineConfig } from 'vite';
-import angular from '@analogjs/vite-plugin-angular';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
-import { nxCopyAssetsPlugin } from '@nx/vite/plugins/nx-copy-assets.plugin';
 
 export default defineConfig(() => ({
   root: __dirname,
   cacheDir: '../../node_modules/.vite/apps/shell',
-  plugins: [angular(), nxViteTsPaths(), nxCopyAssetsPlugin(['*.md'])],
-  // Uncomment this if you are using workers.
-  // worker: {
-  //  plugins: [ nxViteTsPaths() ],
-  // },
+  server: { port: 4200, host: 'localhost' },
+  preview: { port: 4300, host: 'localhost' },
+  plugins: [react(), tailwindcss(), nxViteTsPaths()],
+  build: {
+    outDir: '../../dist/apps/shell',
+    emptyOutDir: true,
+    reportCompressedSize: true,
+    commonjsOptions: { transformMixedEsModules: true },
+  },
   test: {
     name: 'shell',
     watch: false,
@@ -20,9 +24,6 @@ export default defineConfig(() => ({
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     setupFiles: ['src/test-setup.ts'],
     reporters: ['default'],
-    coverage: {
-      reportsDirectory: '../../coverage/apps/shell',
-      provider: 'v8' as const,
-    },
+    coverage: { reportsDirectory: '../../coverage/apps/shell', provider: 'v8' as const },
   },
 }));

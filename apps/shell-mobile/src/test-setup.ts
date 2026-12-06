@@ -1,7 +1,4 @@
-import '@angular/compiler';
-import '@analogjs/vitest-angular/setup-zone';
+import { afterEach } from 'vitest';
+import { cleanup } from '@testing-library/react';
 
-import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { getTestBed } from '@angular/core/testing';
-
-getTestBed().initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+afterEach(cleanup);

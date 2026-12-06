@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Nx monorepo with an Angular 21 + Ionic/Capacitor frontend for air-quality data. The backend lives in the sibling repo `../modular-monolith-backend` (.NET API on http://localhost:5000).
+Nx monorepo with an React + Ionic React/Capacitor frontend for air-quality data. The backend lives in the sibling repo `../modular-monolith-backend` (.NET API on http://localhost:5000).
 
 ## Setup & commands
 
@@ -28,8 +28,8 @@ For a single project use `npx nx test <project>` / `npx nx lint <project>`.
 
 ## Conventions
 
-- State uses NgRx (store, effects, signals); the API client uses Angular signals. Prefer standalone components and signals.
-- Styling: Tailwind + Flowbite + Ionic.
+- State lives in React hooks/context (`libs/air-quality/src/state`); the API client is `typescript-fetch`. Prefer function components and hooks.
+- Styling: Tailwind 4 + Flowbite + Ionic React.
 - Import across libs via their path aliases from `tsconfig.base.json`, and respect Nx module-boundary lint rules.
 - To update the API client: refresh `swagger.json` from the running backend's Swagger, then `mise run openapi`, and commit the regenerated output.
 - Run `mise run lint` and `mise run test` before finishing a change.

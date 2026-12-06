@@ -28,6 +28,6 @@ sudo docker ps
 
 sudo docker kill [container-id]
 
-sudo docker compose build angular-prod
+sudo docker compose build react-prod
 
 sudo docker run -d -p 4200:8080 shell
