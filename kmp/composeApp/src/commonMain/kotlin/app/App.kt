@@ -214,10 +214,10 @@ private fun SharedInput(label: String, value: String, onValue: (String) -> Unit,
 
 @Composable
 private fun SharedButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit, chevron: Boolean = false) = OutlinedButton(
-    onClick, modifier, enabled = enabled, shape = RoundedCornerShape(8.dp),
+    onClick, modifier.height(40.dp), enabled = enabled, shape = RoundedCornerShape(8.dp),
     colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface),
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
 ) {
     Text(text.subscripts(), Modifier.weight(1f, fill = chevron), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     if (chevron) Icon(Glyph.Chevron, null, Modifier.size(12.dp))
@@ -245,7 +245,7 @@ private fun LocationPicker(s: AirQualityState, twoCol: Boolean = false) {
     }
     if (twoCol) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) { inputs(Modifier.weight(1f)) }
-        picker(Modifier.weight(1f).align(Alignment.CenterVertically))
+        picker(Modifier.weight(1f))
     } else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { inputs(Modifier.fillMaxWidth()); picker(Modifier.fillMaxWidth()) }
 }
 
