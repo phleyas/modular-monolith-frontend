@@ -34,3 +34,26 @@ run = "npm run openapi:generator"
 [tasks.up]
 description = "Start the dev container with watch"
 run = "docker compose up --build --watch react-dev"
+
+[tasks."mobile:build"]
+description = "Production build of the shell-mobile app"
+depends = ["install"]
+run = "npx nx build shell-mobile"
+
+[tasks."android:sync"]
+description = "Build shell-mobile and sync it into the Android project"
+depends = ["mobile:build"]
+dir = "apps/shell-mobile"
+run = "npx cap sync android"
+
+[tasks."android:run"]
+description = "Build, sync and run the Android app (needs the Android SDK and a device/emulator)"
+depends = ["android:sync"]
+dir = "apps/shell-mobile"
+run = "npx cap run android"
+
+[tasks."android:open"]
+description = "Open the Android project in Android Studio"
+depends = ["android:sync"]
+dir = "apps/shell-mobile"
+run = "npx cap open android"

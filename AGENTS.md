@@ -13,6 +13,7 @@ Tooling is managed by [mise](https://mise.jdx.dev) (`mise.toml`, Node 24); run `
 - `mise run lint` – ESLint for all projects (excludes `open-api`)
 - `mise run format` – Prettier (v2) over the repo
 - `mise run openapi` – regenerate `libs/open-api` from `swagger.json`
+- `mise run mobile:build` / `android:sync` / `android:run` / `android:open` – mobile build and Android (needs the Android SDK)
 - `mise run up` – dev container via docker compose
 
 For a single project use `npx nx test <project>` / `npx nx lint <project>`.
