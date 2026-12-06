@@ -40,8 +40,8 @@ private fun LocationsDropdown(s: AirQualityState) {
     val label = items.firstOrNull { it.first == s.selected?.id }?.second ?: "Select location"
     Div({ classes(*cls("grid grid-cols-1 md:grid-cols-2 gap-4 pb-4")) }) {
         Div({ classes(*cls("grid grid-cols-1 md:grid-cols-2 gap-4")) }) {
-            SharedInput("country", s.country, "Country", LETTERS, onValue = s::setCountry)
-            SharedInput("city", s.city, "City", LETTERS, onValue = s::setCity, onEnter = s::reload, onFocusOut = s::reload)
+            SharedInput("country", s.country, "Country", LETTERS, onValue = s::updateCountry)
+            SharedInput("city", s.city, "City", LETTERS, onValue = s::updateCity, onEnter = s::reload, onFocusOut = s::reload)
         }
         Div { SharedDropdown(label, disabled, items) { id -> s.locations.firstOrNull { it.id == id }?.let(s::select) } }
     }
@@ -107,8 +107,8 @@ fun SensorsPage(s: AirQualityState) {
 fun LocationsPage(s: AirQualityState) {
     val disabled = s.loading || s.city.isBlank() || s.country.isBlank()
     Div({ classes(*cls("flex flex-col md:flex-row gap-4 pb-2")) }) {
-        SharedInput("country", s.country, "Country", LETTERS, onValue = s::setCountry)
-        SharedInput("city", s.city, "City", LETTERS, onValue = s::setCity, onEnter = s::reload)
+        SharedInput("country", s.country, "Country", LETTERS, onValue = s::updateCountry)
+        SharedInput("city", s.city, "City", LETTERS, onValue = s::updateCity, onEnter = s::reload)
         SharedButton("Search", disabled, s::reload)
     }
     SharedTable(s.locations.isNotEmpty(), header = {

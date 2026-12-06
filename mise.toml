@@ -1,42 +1,12 @@
 [tools]
-node = "24"
 java = "temurin-21"
 android-cli = "latest"
 android-sdk = "latest"
-
-[tasks.install]
-description = "Install npm dependencies"
-run = "npm ci"
-
-[tasks.start]
-description = "Serve the shell app"
-depends = ["install"]
-run = "npm run start:shell"
-
-[tasks.build]
-description = "Production build of the shell app"
-depends = ["install"]
-run = "npm run build:shell"
-
-[tasks.test]
-description = "Run all tests"
-run = "npm test"
-
-[tasks.lint]
-description = "Lint all projects"
-run = "npm run lint"
-
-[tasks.format]
-description = "Format with prettier"
-run = "npm run prettier"
-
-[tasks.openapi]
-description = "Regenerate the OpenAPI client"
-run = "npm run openapi:generator"
+docker-cli = "latest"
 
 [tasks.up]
-description = "Start the dev container with watch"
-run = "docker compose up --build --watch angular-dev"
+description = "Build and run the production container"
+run = "docker compose up --build"
 
 [tasks.kmp-web]
 description = "Serve the Kotlin/JS web app"

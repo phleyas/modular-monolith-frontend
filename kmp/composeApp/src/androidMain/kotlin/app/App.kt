@@ -16,10 +16,10 @@ fun App(baseUrl: String) {
     LaunchedEffect(Unit) { state.reload() }
 
     MaterialTheme {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Air quality", style = MaterialTheme.typography.headlineMedium)
-            OutlinedTextField(state.country, state::setCountry, label = { Text("Country") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(state.city, state::setCity, label = { Text("City") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(state.country, state::updateCountry, label = { Text("Country") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(state.city, state::updateCity, label = { Text("City") }, modifier = Modifier.fillMaxWidth())
             Button(onClick = { state.reload() }, enabled = !state.loading) { Text("Load locations") }
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

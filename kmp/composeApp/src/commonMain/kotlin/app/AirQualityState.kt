@@ -42,11 +42,11 @@ class AirQualityState(baseUrl: String, private val scope: CoroutineScope) {
         sensors = first?.let { api.sensors(it.id) } ?: emptyList()
     }
 
-    fun setCity(value: String) {
+    fun updateCity(value: String) {
         city = value; selected = null; locations = emptyList(); sensors = emptyList()
     }
 
-    fun setCountry(value: String) {
-        setCity(""); country = value
+    fun updateCountry(value: String) {
+        updateCity(""); country = value
     }
 }
