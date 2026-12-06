@@ -23,5 +23,6 @@ description = "Build, install and launch the Android app on a connected device"
 dir = "kmp"
 run = """
 ./gradlew :composeApp:installDebug
-$ANDROID_HOME/platform-tools/adb shell am start -n de.koestner.airquality/app.MainActivity
+SDK=$(sed -n 's/^sdk.dir=//p' local.properties 2>/dev/null)
+"${SDK:-$ANDROID_HOME}/platform-tools/adb" shell am start -n de.koestner.airquality/app.MainActivity
 """
