@@ -31,6 +31,10 @@ run = "npm run build:shell"
 description = "Run all tests"
 run = "npm test"
 
+[tasks."test:nocache"]
+description = "Run all tests without cache"
+run = "npm test -- --skip-nx-cache"
+
 [tasks.lint]
 description = "Lint all projects"
 run = "npm run lint"
