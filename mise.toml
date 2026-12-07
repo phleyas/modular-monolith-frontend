@@ -12,6 +12,16 @@ description = "Serve the shell app"
 depends = ["install"]
 run = "npm run start:shell"
 
+[tasks."start:local"]
+description = "Serve the shell app against the local backend (localhost:5000)"
+env = { VITE_API_BASE_URL = "http://localhost:5000" }
+run = "npm run start:shell"
+
+[tasks."start:remote"]
+description = "Serve the shell app against the hosted backend (api.ignaciokoestner.de)"
+env = { VITE_API_BASE_URL = "https://api.ignaciokoestner.de" }
+run = "npm run start:shell"
+
 [tasks.build]
 description = "Production build of the shell app"
 depends = ["install"]

@@ -2,7 +2,7 @@ import { Chart, Dropdown } from '@frontend/shared';
 import { HourlyMeasurementDTO, SensorDTO } from '@frontend/open-api';
 import { ApexOptions } from 'apexcharts';
 import { useEffect, useMemo, useState } from 'react';
-import { getHourlyMeasurements } from '../data/data';
+import { getHourlyMeasurements } from '../data/air-quality-data';
 import { ChartBuilder } from './chart-builder';
 
 interface HistoryState {

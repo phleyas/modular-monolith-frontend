@@ -8,6 +8,7 @@ Tooling is managed by [mise](https://mise.jdx.dev) (`mise.toml`, Node 24); run `
 
 - `mise run install` – `npm ci`
 - `mise run start` – serve the `shell` app (`nx serve shell`)
+- `mise run start:local` / `start:remote` – serve `shell` against `localhost:5000` or `api.ignaciokoestner.de` (sets `VITE_API_BASE_URL`; plain `start` defaults to local in dev)
 - `mise run build` – production build of `shell`
 - `mise run test` – all tests (Vitest via Nx)
 - `mise run lint` – ESLint for all projects (excludes `open-api`)

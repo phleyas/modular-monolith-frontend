@@ -1,6 +1,6 @@
 import { LocationDTO, SensorDTO } from '@frontend/open-api';
 import { createContext, Dispatch, ReactNode, useContext, useEffect, useReducer } from 'react';
-import { getLocations, getSensors } from '../data/data';
+import { getLocations, getSensors } from '../data/air-quality-data';
 
 export interface AirQualityState {
   locations: LocationDTO[];
