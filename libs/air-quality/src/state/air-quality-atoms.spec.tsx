@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import fc from 'fast-check';
 import { ReactNode } from 'react';
 import { Effect, Layer } from 'effect';
-import { AirQualityData } from '../data/air-quality-data';
+import { AirQualityApiError, AirQualityData } from '../data/air-quality-data';
 import { runtime, useAirQuality } from './air-quality-atoms';
 
 // The service is provided as a layer of fakes; each fake wraps a vi.fn that returns a promise.
@@ -12,8 +12,16 @@ const getSensors = vi.fn();
 const FakeLayer = Layer.succeed(
   AirQualityData,
   AirQualityData.of({
-    getLocations: (city, country) => Effect.tryPromise(() => getLocations(city, country)),
-    getSensors: id => Effect.tryPromise(() => getSensors(id)),
+    getLocations: (city, country) =>
+      Effect.tryPromise({
+        try: () => getLocations(city, country),
+        catch: cause => new AirQualityApiError({ operation: 'getLocations', cause }),
+      }),
+    getSensors: id =>
+      Effect.tryPromise({
+        try: () => getSensors(id),
+        catch: cause => new AirQualityApiError({ operation: 'getSensors', cause }),
+      }),
     getHourlyMeasurements: () => Effect.succeed([]),
   })
 );

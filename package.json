@@ -8,7 +8,8 @@
     "test": "npx nx run-many --target=test --all",
     "lint": "npx nx run-many --target=lint --all --exclude=open-api --verbose",
     "prettier": "npx prettier . --write",
-    "openapi:generator": "npx openapi-generator-cli generate && npm run prettier"
+    "openapi:generator": "npx openapi-generator-cli generate && npm run prettier",
+    "prepare": "effect-language-service patch"
   },
   "private": true,
   "dependencies": {
@@ -28,6 +29,8 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.11",
+    "@effect/language-service": "^0.87.5",
+    "@effect/vitest": "4.2.1",
     "@eslint/js": "9.8.0",
     "@nx/cypress": "22.7.12",
     "@nx/docker": "22.7.12",
@@ -45,13 +48,13 @@
     "@tailwindcss/forms": "0.5.11",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.14",
-    "@types/node": "20.19.9",
+    "@types/node": "^24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@typescript-eslint/utils": "8.40.0",
     "@vitejs/plugin-react": "6.3.1",
-    "@vitest/coverage-v8": "4.1.12",
-    "@vitest/ui": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vitest/ui": "5.1.2",
     "cypress": "15.8.0",
     "eslint": "9.8.0",
     "eslint-config-prettier": "10.0.0",
@@ -72,9 +75,15 @@
     "typescript": "5.9.3",
     "typescript-eslint": "8.56.1",
     "vite": "8.4.1",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   },
   "overrides": {
+    "@nx/vite": {
+      "vitest": "$vitest"
+    },
+    "@nx/vitest": {
+      "vitest": "$vitest"
+    },
     "html-react-parser": "6.1.10"
   }
 }

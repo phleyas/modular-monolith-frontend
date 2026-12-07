@@ -27,7 +27,10 @@ export function Chart({ options }: Readonly<{ options: ApexOptions }>) {
           void created.render();
           return yield* Effect.never;
         })
-      ).pipe(Effect.tapError(error => Effect.logError('Failed to load apexcharts', error)))
+      ).pipe(
+        Effect.withSpan('Chart.mount'),
+        Effect.tapError(error => Effect.logError('Failed to load apexcharts', error))
+      )
     );
     return () => fiber.interruptUnsafe();
   }, []);

@@ -1,4 +1,5 @@
 {
+  "$schema": "https://raw.githubusercontent.com/Effect-TS/language-service/refs/heads/main/schema.json",
   "compileOnSave": false,
   "compilerOptions": {
     "rootDir": ".",
@@ -11,6 +12,8 @@
     "lib": ["es2020", "dom"],
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
+    "plugins": [{ "name": "@effect/language-service" }],
+    "moduleDetection": "force",
     "baseUrl": ".",
     "paths": {
       "@frontend/air-quality": ["libs/air-quality/src/index.ts"],
