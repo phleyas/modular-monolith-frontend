@@ -1,5 +1,6 @@
 import { AvatarPlaceholder, LoadingSpinner, Table } from '@frontend/shared';
 import { useAtom } from '@effect/atom-react';
+import { Option } from 'effect';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
 import { useMemo, useState } from 'react';
 import { GithubRepository } from '../data/github-api-response';
@@ -10,7 +11,8 @@ const HEADERS = ['Name', 'Description', 'Stars', 'Open issues', 'Created at', 'U
 
 export function RepositoriesTable() {
   const [result, load] = useAtom(repositoriesAtom);
-  const repositories = AsyncResult.isSuccess(result) ? result.value.items : [];
+  // A failed page load keeps the items loaded so far.
+  const repositories = Option.match(AsyncResult.value(result), { onNone: () => [], onSome: v => v.items });
   const isLoading = result.waiting;
   const [selected, setSelected] = useState<GithubRepository>();
 

@@ -38,8 +38,12 @@ const noHistoryAtom = Atom.make(AsyncResult.success<HourlyMeasurementDTO[]>([]))
 // Keyed by a string: family atoms are memoized per key, and objects would never repeat.
 const historyFamily = Atom.family((key: string) => {
   const [sensorId, to] = key.split('|');
-  return runtime.atom(
-    AirQualityData.use(d => d.getHourlyMeasurements(Number(sensorId), HOURS, to ? new Date(Number(to)) : undefined))
+  // Idle TTL: a sensor's history survives leaving the page, but is not kept forever.
+  return Atom.setIdleTTL(
+    runtime.atom(
+      AirQualityData.use(d => d.getHourlyMeasurements(Number(sensorId), HOURS, to ? new Date(Number(to)) : undefined))
+    ),
+    '5 minutes'
   );
 });
 

@@ -4,7 +4,8 @@ import fc from 'fast-check';
 import { ReactNode } from 'react';
 import { Effect, Layer } from 'effect';
 import { AirQualityApiError, AirQualityData } from '../data/air-quality-data';
-import { runtime, useAirQuality } from './air-quality-atoms';
+import { AtomRegistry } from 'effect/reactivity';
+import { historyAtom, runtime, useAirQuality } from './air-quality-atoms';
 
 // The service is provided as a layer of fakes; each fake wraps a vi.fn that returns a promise.
 const getLocations = vi.fn();
@@ -114,5 +115,27 @@ describe('useAirQuality (properties)', () => {
     expect(result.current.locations).toEqual([]);
     act(() => result.current.reload());
     await waitFor(() => expect(result.current.locations).toEqual([{ id: 3 }]));
+  });
+});
+
+describe('historyAtom', () => {
+  it('is not fetched again after leaving and returning', async () => {
+    const getHourlyMeasurements = vi.fn(() => Effect.succeed([]));
+    const layer = Layer.succeed(
+      AirQualityData,
+      AirQualityData.of({
+        getLocations: () => Effect.succeed([]),
+        getSensors: () => Effect.succeed([]),
+        getHourlyMeasurements,
+      })
+    );
+    const registry = AtomRegistry.make({ initialValues: [[runtime.layer, layer]] });
+    const atom = historyAtom(1, 1000);
+    for (let i = 0; i < 2; i++) {
+      const unsubscribe = registry.subscribe(atom, () => undefined, { immediate: true });
+      await waitFor(() => expect(getHourlyMeasurements).toHaveBeenCalled());
+      unsubscribe();
+    }
+    expect(getHourlyMeasurements).toHaveBeenCalledTimes(1);
   });
 });
