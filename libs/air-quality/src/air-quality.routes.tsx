@@ -1,46 +1,44 @@
 import { usePageTitle } from '@frontend/shared';
+import { ComponentType } from 'react';
 import { Navigate, Outlet, RouteObject } from 'react-router-dom';
-import { AirQualityProvider } from './state/air-quality-state';
-import { Dashboard } from './ui/dashboard';
-import { LocationsTable } from './ui/locations-table';
-import { SensorsTable } from './ui/sensors-table';
 
-function Titled({ title, children }: Readonly<{ title: string; children: React.ReactNode }>) {
-  usePageTitle(title);
-  return children;
-}
+const titled = (title: string, load: () => Promise<ComponentType>) => async () => {
+  const Page = await load();
+  return {
+    Component: () => {
+      usePageTitle(title);
+      return <Page />;
+    },
+  };
+};
 
 export const airQualityRoutes: RouteObject[] = [
   {
-    element: (
-      <AirQualityProvider>
-        <Outlet />
-      </AirQualityProvider>
-    ),
+    lazy: async () => {
+      const { AirQualityProvider } = await import('./state/air-quality-state');
+      return {
+        Component: () => (
+          <AirQualityProvider>
+            <Outlet />
+          </AirQualityProvider>
+        ),
+      };
+    },
     children: [
       { index: true, element: <Navigate to="dashboard" replace /> },
       {
         path: 'dashboard',
-        element: (
-          <Titled title="Köstner - Air quality - Dashboard">
-            <Dashboard />
-          </Titled>
-        ),
+        lazy: titled('Köstner - Air quality - Dashboard', async () => (await import('./ui/dashboard')).Dashboard),
       },
       {
         path: 'sensors',
-        element: (
-          <Titled title="Köstner - Air quality - Sensors">
-            <SensorsTable />
-          </Titled>
-        ),
+        lazy: titled('Köstner - Air quality - Sensors', async () => (await import('./ui/sensors-table')).SensorsTable),
       },
       {
         path: 'locations',
-        element: (
-          <Titled title="Köstner - Air quality - Locations">
-            <LocationsTable />
-          </Titled>
+        lazy: titled(
+          'Köstner - Air quality - Locations',
+          async () => (await import('./ui/locations-table')).LocationsTable
         ),
       },
     ],

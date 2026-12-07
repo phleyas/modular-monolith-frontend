@@ -1,5 +1,4 @@
 import { airQualityRoutes } from '@frontend/air-quality';
-import { RepositoriesTable } from '@frontend/repositories';
 import { usePageTitle } from '@frontend/shared';
 import { Navigate, RouteObject } from 'react-router-dom';
 import { Home } from '../ui/home';
@@ -24,11 +23,16 @@ export const appRoutes: RouteObject[] = [
       },
       {
         path: 'trending-repositories',
-        element: (
-          <Titled title="Köstner - Trending GitHub Repositories">
-            <RepositoriesTable />
-          </Titled>
-        ),
+        lazy: async () => {
+          const { RepositoriesTable } = await import('@frontend/repositories');
+          return {
+            Component: () => (
+              <Titled title="Köstner - Trending GitHub Repositories">
+                <RepositoriesTable />
+              </Titled>
+            ),
+          };
+        },
       },
       { path: 'air-quality', children: airQualityRoutes },
       { index: true, element: <Navigate to="/air-quality" replace /> },

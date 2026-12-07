@@ -1,17 +1,28 @@
-import ApexCharts, { ApexOptions } from 'apexcharts';
+import type ApexCharts from 'apexcharts';
+import type { ApexOptions } from 'apexcharts';
 import { useEffect, useRef } from 'react';
 
 export function Chart({ options }: Readonly<{ options: ApexOptions }>) {
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<ApexCharts>(undefined);
+  const latest = useRef(options);
 
   useEffect(() => {
+    latest.current = options;
     if (chart.current) {
       chart.current.updateOptions(options, false, true);
-    } else if (host.current) {
-      chart.current = new ApexCharts(host.current, options);
-      chart.current.render();
+      return;
     }
+    let cancelled = false;
+    // Loaded on demand so apexcharts stays out of the initial bundle.
+    import('apexcharts').then(({ default: ApexChartsCtor }) => {
+      if (cancelled || chart.current || !host.current) return;
+      chart.current = new ApexChartsCtor(host.current, latest.current);
+      chart.current.render();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [options]);
 
   useEffect(
