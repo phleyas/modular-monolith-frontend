@@ -1,4 +1,4 @@
-import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react';
+import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from '@effect/atom-react';
 import { LocationDTO, SensorDTO } from '@frontend/open-api';
 import { Effect } from 'effect';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
@@ -32,7 +32,14 @@ const sensorsFamily = Atom.family((locationId: number) =>
 
 const sensorsAtom = Atom.make(get => {
   const id = get(chosenLocationIdAtom);
-  return id === undefined ? AsyncResult.success<SensorDTO[]>([]) : get(sensorsFamily(id));
+  if (id === undefined) return AsyncResult.success<SensorDTO[]>([]);
+  const result = get(sensorsFamily(id));
+  // Failures are not kept: leaving this location re-arms its request, as the old cache did.
+  if (AsyncResult.isFailure(result)) {
+    const { registry } = get;
+    get.addFinalizer(() => queueMicrotask(() => registry.refresh(sensorsFamily(id))));
+  }
+  return result;
 });
 
 export function useAirQuality() {
@@ -44,6 +51,7 @@ export function useAirQuality() {
   const setCountry = useAtomSet(countryAtom);
   const [query, setQuery] = useAtom(queryAtom);
   const chooseLocation = useAtomSet(pickedLocationIdAtom);
+  const refreshLocations = useAtomRefresh(locationsAtom);
 
   return {
     city,
@@ -59,7 +67,10 @@ export function useAirQuality() {
       setCity('');
     },
     chooseLocation,
-    // Unchanged query is a no-op, as the old request cache made it.
-    reload: () => (city !== query.city || country !== query.country) && setQuery({ city, country }),
+    // An unchanged query only re-fetches after a failure, as the old request cache did.
+    reload: () => {
+      if (city !== query.city || country !== query.country) setQuery({ city, country });
+      else if (AsyncResult.isFailure(locationsResult)) refreshLocations();
+    },
   };
 }
