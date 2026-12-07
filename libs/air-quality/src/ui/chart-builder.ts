@@ -22,6 +22,12 @@ export class ChartBuilder {
   private options: ApexOptions = {};
   setTheme(dark: boolean): this {
     this.options.theme = { mode: dark ? 'dark' : 'light' };
+    // ApexCharts' theme mode only recolours text; grid and radial track keep light defaults.
+    this.options.grid = { borderColor: dark ? '#374151' : '#e5e7eb' };
+    this.options.plotOptions = {
+      ...this.options.plotOptions,
+      radialBar: { ...this.options.plotOptions?.radialBar, track: { background: dark ? '#374151' : '#f2f2f2' } },
+    };
     return this;
   }
   setPlotOptions(units: string[]): this {
