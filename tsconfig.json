@@ -1,0 +1,27 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitReturns": true,
+    "isolatedModules": true,
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "types": ["vite/client"],
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@frontend/air-quality": ["libs/air-quality/src/index.ts"],
+      "@frontend/open-api": ["libs/open-api/src/index.ts"],
+      "@frontend/repositories": ["libs/repositories/src/index.ts"],
+      "@frontend/shared": ["libs/shared/src/index.ts"]
+    }
+  },
+  "include": ["apps/shell/src", "apps/shell-mobile/src", "libs/*/src", "vite.config.shared.mts"],
+  "exclude": ["node_modules", "tmp", "libs/open-api"]
+}

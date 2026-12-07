@@ -1,1 +1,2 @@
-export * from './ui/repositories-table/repositories-table';
+export * from './github';
+export * from './repositories-table';

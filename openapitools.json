@@ -5,14 +5,12 @@
     "version": "7.15.0",
     "generators": {
       "v2.0": {
-        "generatorName": "typescript-angular",
+        "generatorName": "typescript-fetch",
         "output": "#{cwd}/libs/open-api/src",
         "glob": "swagger.json",
         "additionalProperties": {
-          "ngVersion": "20.3.0",
           "supportsES6": "true",
-          "npmVersion": "11.6.0",
-          "signals": true
+          "importFileExtension": ""
         }
       }
     }

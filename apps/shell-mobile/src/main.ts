@@ -1,5 +1,16 @@
-import { bootstrapApplication } from '@angular/platform-browser';
-import { appConfig } from './app/app.config';
-import { App } from './app/app';
+import './styles.css';
+import { Router } from '@effect/ui';
+import { BrowserHost, BrowserRouter } from '@effect/ui/html';
+import { AirQualityApi } from '@frontend/air-quality';
+import { Effect, Layer } from 'effect';
+import { FetchHttpClient } from 'effect/http';
+import { App } from './app';
+import { AppRoute } from './routes';
 
-bootstrapApplication(App, appConfig).catch(err => console.error(err));
+declare const API_BASE_URL: string;
+
+const host = BrowserHost.mount(App, Router.props(AppRoute), document.getElementById('app') as HTMLElement).pipe(
+  Layer.provide([BrowserRouter.layer({ routes: AppRoute }), FetchHttpClient.layer, AirQualityApi.layer(API_BASE_URL)])
+);
+
+Effect.runFork(Layer.launch(host));

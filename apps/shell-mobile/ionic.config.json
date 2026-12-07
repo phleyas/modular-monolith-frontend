@@ -1,7 +1,0 @@
-{
-  "name": "shell-mobile",
-  "integrations": {
-    "capacitor": {}
-  },
-  "type": "angular"
-}
