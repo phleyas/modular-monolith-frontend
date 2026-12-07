@@ -3,7 +3,7 @@ import { useAtom } from '@effect/atom-react';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
 import { useMemo, useState } from 'react';
 import { GithubRepository } from '../data/github-api-response';
-import { repositoriesAtom } from '../repositories-atom';
+import { repositoriesAtom } from '../data/repositories-atom';
 import { RepositoriesDetailsDialog } from './repositories-details-dialog';
 
 const HEADERS = ['Name', 'Description', 'Stars', 'Open issues', 'Created at', 'Updated at'];

@@ -1,6 +1,6 @@
 import { Effect, Option, Stream } from 'effect';
 import * as Atom from 'effect/reactivity/Atom';
-import { getMostStarredRepositories } from './data/github-api';
+import { getMostStarredRepositories } from './github-api';
 
 const lastYearDate = (() => {
   const date = new Date();
