@@ -9,34 +9,33 @@ export function Chart({ options }: Readonly<{ options: ApexOptions }>) {
   const latest = useRef(options);
 
   useEffect(() => {
-    latest.current = options;
-    if (chart.current) {
-      chart.current.updateOptions(options, false, true);
-      return;
-    }
     // Loaded on demand so apexcharts stays out of the initial bundle.
+    // Interrupting the fiber on unmount releases the scope, which destroys the chart.
     const fiber = Effect.runFork(
-      Effect.tryPromise(() => import('apexcharts')).pipe(
-        Effect.tap(({ default: ApexChartsCtor }) =>
-          Effect.sync(() => {
-            if (chart.current || !host.current) return;
-            chart.current = new ApexChartsCtor(host.current, latest.current);
-            void chart.current.render();
-          })
-        ),
-        Effect.tapError(error => Effect.logError('Failed to load apexcharts', error))
-      )
+      Effect.scoped(
+        Effect.gen(function* () {
+          const { default: ApexChartsCtor } = yield* Effect.tryPromise(() => import('apexcharts'));
+          const created = yield* Effect.acquireRelease(
+            Effect.sync(() => new ApexChartsCtor(host.current as HTMLDivElement, latest.current)),
+            instance =>
+              Effect.sync(() => {
+                instance.destroy();
+                chart.current = undefined;
+              })
+          );
+          chart.current = created;
+          void created.render();
+          return yield* Effect.never;
+        })
+      ).pipe(Effect.tapError(error => Effect.logError('Failed to load apexcharts', error)))
     );
     return () => fiber.interruptUnsafe();
-  }, [options]);
+  }, []);
 
-  useEffect(
-    () => () => {
-      chart.current?.destroy();
-      chart.current = undefined;
-    },
-    []
-  );
+  useEffect(() => {
+    latest.current = options;
+    chart.current?.updateOptions(options, false, true);
+  }, [options]);
 
   return <div ref={host} />;
 }
