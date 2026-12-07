@@ -13,7 +13,6 @@
   "private": true,
   "dependencies": {
     "@capacitor/android": "^7.4.3",
-    "@capacitor/cli": "^7.4.3",
     "@capacitor/core": "^7.4.3",
     "@ionic/react": "9.0.15",
     "@tailwindcss/vite": "4.3.5",
@@ -28,6 +27,7 @@
     "tsyringe": "4.10.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@eslint/js": "9.8.0",
     "@nx/cypress": "22.5.3",
     "@nx/docker": "22.5.3",
