@@ -1,8 +1,10 @@
+import { useAtomValue } from '@effect/atom-react';
 import { ChartLazy, Dropdown, usePrefersDark } from '@frontend/shared';
 import { HourlyMeasurementDTO, SensorDTO } from '@frontend/open-api';
 import { ApexOptions } from 'apexcharts';
-import { useEffect, useMemo, useState } from 'react';
-import { getHourlyMeasurements } from '../data/air-quality-data';
+import * as AsyncResult from 'effect/reactivity/AsyncResult';
+import { useMemo, useState } from 'react';
+import { historyAtom, HOURS } from '../state/air-quality-atoms';
 import { ChartBuilder } from './chart-builder';
 
 interface HistoryState {
@@ -13,9 +15,7 @@ interface HistoryState {
 
 const sensorName = (s?: SensorDTO) => s?.parameter?.displayName ?? s?.parameter?.name ?? '';
 
-const HOURS = 8;
 const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
-const EMPTY: HistoryState = { loading: false, error: false, measurements: [] };
 
 export function HistoricalCard({ sensors, className }: Readonly<{ sensors: SensorDTO[]; className?: string }>) {
   const [pickedSensorId, setPickedSensorId] = useState<number>();
@@ -28,30 +28,12 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
   const [mountedAt] = useState(Date.now);
   const isStale = lastReadingMs !== undefined && mountedAt - lastReadingMs > STALE_AFTER_MS;
 
-  const requestKey = selectedSensorId == null ? undefined : `${selectedSensorId}|${lastReadingMs}`;
-  const [result, setResult] = useState<{ key: string; error: boolean; measurements: HourlyMeasurementDTO[] }>();
-
-  useEffect(() => {
-    if (selectedSensorId == null || requestKey === undefined) return;
-    let stale = false;
-    getHourlyMeasurements(
-      selectedSensorId,
-      HOURS,
-      lastReadingMs === undefined ? undefined : new Date(lastReadingMs)
-    ).then(
-      measurements => !stale && setResult({ key: requestKey, error: false, measurements }),
-      () => !stale && setResult({ key: requestKey, error: true, measurements: [] })
-    );
-    return () => {
-      stale = true;
-    };
-  }, [selectedSensorId, lastReadingMs, requestKey]);
-
-  // A result for another request means the current one is still in flight.
-  let state: HistoryState = { loading: true, error: false, measurements: [] };
-  if (requestKey === undefined) state = EMPTY;
-  else if (result?.key === requestKey)
-    state = { loading: false, error: result.error, measurements: result.measurements };
+  const result = useAtomValue(historyAtom(selectedSensorId ?? undefined, lastReadingMs));
+  const state: HistoryState = {
+    loading: !AsyncResult.isNotInitial(result),
+    error: AsyncResult.isFailure(result),
+    measurements: AsyncResult.getOrElse(result, (): HourlyMeasurementDTO[] => []),
+  };
 
   const dark = usePrefersDark();
   const chartOptions = useMemo<ApexOptions>(() => {
