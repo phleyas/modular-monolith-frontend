@@ -1,5 +1,5 @@
 import nx from '@nx/eslint-plugin';
-import angular from 'angular-eslint';
+import reactHooks from 'eslint-plugin-react-hooks';
 import sonarjs from 'eslint-plugin-sonarjs';
 import tseslint from 'typescript-eslint';
 
@@ -7,9 +7,16 @@ export default [
   ...nx.configs['flat/base'],
   ...nx.configs['flat/typescript'],
   ...nx.configs['flat/javascript'],
-  ...angular.configs.tsRecommended,
+  ...nx.configs['flat/react'],
+  reactHooks.configs.flat.recommended,
   {
-    ignores: ['**/dist', '**/vite.config.*.timestamp*', '**/vitest.config.*.timestamp*'],
+    ignores: [
+      '**/dist',
+      'libs/open-api/src/**',
+      '**/android',
+      '**/vite.config.*.timestamp*',
+      '**/vitest.config.*.timestamp*',
+    ],
   },
   ...tseslint.configs.recommended.map(cfg => ({
     files: ['**/*.ts', '**/*.tsx'],

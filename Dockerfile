@@ -1,5 +1,5 @@
 # =========================================
-# Stage 1: Build the Angular Application
+# Stage 1: Build the React Application
 # =========================================
 ARG NODE_VERSION=24-alpine
 ARG NGINX_VERSION=alpine3.21
@@ -20,7 +20,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 # Copy the rest of the application source code into the container
 COPY . .
 
-# Build the Angular application
+# Build the React application
 RUN npm run build:shell
 
 # =========================================
@@ -36,7 +36,7 @@ USER nginx
 COPY nginx.conf /etc/nginx/nginx.conf
 
 # Copy the static build output from the build stage to Nginx's default HTML serving directory
-COPY --chown=nginx:nginx --from=builder /app/dist/apps/shell/browser /usr/share/nginx/html
+COPY --chown=nginx:nginx --from=builder /app/dist/apps/shell /usr/share/nginx/html
 
 # Expose port 8080 to allow HTTP traffic
 # Note: The default NGINX container now listens on port 8080 instead of 80

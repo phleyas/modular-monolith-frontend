@@ -1,5 +1,7 @@
 [tools]
 node = "24"
+java = "temurin-21"
+android-sdk = "latest"
 
 [tasks.install]
 description = "Install npm dependencies"
@@ -10,6 +12,16 @@ description = "Serve the shell app"
 depends = ["install"]
 run = "npm run start:shell"
 
+[tasks."start:local"]
+description = "Serve the shell app against the local backend (localhost:5000)"
+env = { VITE_API_BASE_URL = "http://localhost:5000" }
+run = "npm run start:shell"
+
+[tasks."start:remote"]
+description = "Serve the shell app against the hosted backend (api.ignaciokoestner.de)"
+env = { VITE_API_BASE_URL = "https://api.ignaciokoestner.de" }
+run = "npm run start:shell"
+
 [tasks.build]
 description = "Production build of the shell app"
 depends = ["install"]
@@ -18,6 +30,10 @@ run = "npm run build:shell"
 [tasks.test]
 description = "Run all tests"
 run = "npm test"
+
+[tasks."test:nocache"]
+description = "Run all tests without cache"
+run = "npm test -- --skip-nx-cache"
 
 [tasks.lint]
 description = "Lint all projects"
@@ -33,4 +49,31 @@ run = "npm run openapi:generator"
 
 [tasks.up]
 description = "Start the dev container with watch"
-run = "docker compose up --build --watch angular-dev"
+run = "docker compose up --build --watch react-dev"
+
+[tasks."android:setup"]
+description = "Install the Android SDK packages the project needs"
+run = "yes | sdkmanager --licenses >/dev/null 2>&1; sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'"
+
+[tasks."mobile:build"]
+description = "Production build of the shell-mobile app"
+depends = ["install"]
+run = "npx nx build shell-mobile"
+
+[tasks."android:sync"]
+description = "Build shell-mobile and sync it into the Android project"
+depends = ["mobile:build"]
+dir = "apps/shell-mobile"
+run = "npx cap sync android"
+
+[tasks."android:run"]
+description = "Build, sync and run the Android app (needs the Android SDK and a device/emulator)"
+depends = ["android:setup", "android:sync"]
+dir = "apps/shell-mobile"
+run = "npx cap run android"
+
+[tasks."android:open"]
+description = "Open the Android project in Android Studio"
+depends = ["android:sync"]
+dir = "apps/shell-mobile"
+run = "npx cap open android"

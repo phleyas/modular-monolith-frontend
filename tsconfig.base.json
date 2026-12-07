@@ -1,21 +1,23 @@
 {
+  "$schema": "https://raw.githubusercontent.com/Effect-TS/language-service/refs/heads/main/schema.json",
   "compileOnSave": false,
   "compilerOptions": {
     "rootDir": ".",
     "sourceMap": true,
     "declaration": false,
     "moduleResolution": "node",
-    "emitDecoratorMetadata": true,
-    "experimentalDecorators": true,
     "importHelpers": true,
     "target": "es2015",
     "module": "esnext",
     "lib": ["es2020", "dom"],
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
+    "plugins": [{ "name": "@effect/language-service" }],
+    "moduleDetection": "force",
     "baseUrl": ".",
     "paths": {
       "@frontend/air-quality": ["libs/air-quality/src/index.ts"],
+      "@frontend/air-quality/dashboard": ["libs/air-quality/src/ui/dashboard.tsx"],
       "@frontend/open-api": ["libs/open-api/src/index.ts"],
       "@frontend/repositories": ["libs/repositories/src/index.ts"],
       "@frontend/shared": ["libs/shared/src/index.ts"]

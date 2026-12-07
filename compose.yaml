@@ -1,5 +1,5 @@
 services:
-  angular-dev:
+  react-dev:
     build:
       context: .
       dockerfile: Dockerfile.dev
@@ -11,7 +11,7 @@ services:
           path: .
           target: /app
 
-  angular-prod:
+  react-prod:
     build:
       context: .
       dockerfile: Dockerfile
@@ -19,7 +19,7 @@ services:
     ports:
       - '8080:8080'
 
-  angular-test:
+  react-test:
     build:
       context: .
       dockerfile: Dockerfile.dev

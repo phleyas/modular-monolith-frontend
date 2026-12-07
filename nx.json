@@ -17,11 +17,6 @@
     "sharedGlobals": []
   },
   "targetDefaults": {
-    "@angular/build:application": {
-      "cache": true,
-      "dependsOn": ["^build"],
-      "inputs": ["production", "^production"]
-    },
     "@nx/eslint:lint": {
       "cache": true,
       "inputs": [
@@ -30,11 +25,6 @@
         "{workspaceRoot}/.eslintignore",
         "{workspaceRoot}/eslint.config.mjs"
       ]
-    },
-    "@nx/angular:ng-packagr-lite": {
-      "cache": true,
-      "dependsOn": ["^build"],
-      "inputs": ["production", "^production"]
     },
     "@nx/vitest:test": {
       "cache": true,
@@ -66,19 +56,18 @@
     }
   ],
   "generators": {
-    "@nx/angular:application": {
-      "e2eTestRunner": "cypress",
-      "linter": "eslint",
+    "@nx/react:application": {
       "style": "css",
-      "unitTestRunner": "vitest-analog"
-    },
-    "@nx/angular:library": {
       "linter": "eslint",
-      "unitTestRunner": "vitest-analog"
+      "bundler": "vite",
+      "unitTestRunner": "vitest",
+      "e2eTestRunner": "cypress"
     },
-    "@nx/angular:component": {
+    "@nx/react:library": {
       "style": "css",
-      "changeDetection": "OnPush"
+      "linter": "eslint",
+      "unitTestRunner": "vitest"
     }
-  }
+  },
+  "analytics": false
 }
