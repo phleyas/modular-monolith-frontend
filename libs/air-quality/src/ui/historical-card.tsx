@@ -1,4 +1,4 @@
-import { Chart, Dropdown, usePrefersDark } from '@frontend/shared';
+import { ChartLazy, Dropdown, usePrefersDark } from '@frontend/shared';
 import { HourlyMeasurementDTO, SensorDTO } from '@frontend/open-api';
 import { ApexOptions } from 'apexcharts';
 import { useEffect, useMemo, useState } from 'react';
@@ -87,7 +87,7 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
   } else if (state.measurements.length === 0) {
     body = <p className="p-6 text-center text-gray-500 dark:text-gray-400">No readings in this {HOURS} hour window.</p>;
   } else {
-    body = <Chart options={chartOptions} />;
+    body = <ChartLazy options={chartOptions} />;
   }
 
   return (
