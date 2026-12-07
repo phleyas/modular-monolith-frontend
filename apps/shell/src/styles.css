@@ -6,6 +6,13 @@
 @source "../../../node_modules/flowbite";
 @source "../../../libs";
 
+/* Tailwind 4 defaults buttons to cursor: default; restore the pointer (per the v4 upgrade guide). */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 /* Tailwind 4 emits oklch() in the forms plugin's arrow SVG, which browsers don't render inside data URIs. */
 select:not([multiple]):not([size]) {
