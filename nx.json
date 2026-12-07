@@ -68,5 +68,6 @@
       "linter": "eslint",
       "unitTestRunner": "vitest"
     }
-  }
+  },
+  "analytics": false
 }
