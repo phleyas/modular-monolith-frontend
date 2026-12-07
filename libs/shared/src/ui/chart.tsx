@@ -1,5 +1,6 @@
 import type ApexCharts from 'apexcharts';
 import type { ApexOptions } from 'apexcharts';
+import { Effect } from 'effect';
 import { useEffect, useRef } from 'react';
 
 export function Chart({ options }: Readonly<{ options: ApexOptions }>) {
@@ -13,16 +14,20 @@ export function Chart({ options }: Readonly<{ options: ApexOptions }>) {
       chart.current.updateOptions(options, false, true);
       return;
     }
-    let cancelled = false;
     // Loaded on demand so apexcharts stays out of the initial bundle.
-    void import('apexcharts').then(({ default: ApexChartsCtor }) => {
-      if (cancelled || chart.current || !host.current) return;
-      chart.current = new ApexChartsCtor(host.current, latest.current);
-      chart.current.render();
-    });
-    return () => {
-      cancelled = true;
-    };
+    const fiber = Effect.runFork(
+      Effect.tryPromise(() => import('apexcharts')).pipe(
+        Effect.tap(({ default: ApexChartsCtor }) =>
+          Effect.sync(() => {
+            if (chart.current || !host.current) return;
+            chart.current = new ApexChartsCtor(host.current, latest.current);
+            void chart.current.render();
+          })
+        ),
+        Effect.tapError(error => Effect.logError('Failed to load apexcharts', error))
+      )
+    );
+    return () => fiber.interruptUnsafe();
   }, [options]);
 
   useEffect(
