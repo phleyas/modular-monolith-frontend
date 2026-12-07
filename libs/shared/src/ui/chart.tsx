@@ -15,7 +15,7 @@ export function Chart({ options }: Readonly<{ options: ApexOptions }>) {
     }
     let cancelled = false;
     // Loaded on demand so apexcharts stays out of the initial bundle.
-    import('apexcharts').then(({ default: ApexChartsCtor }) => {
+    void import('apexcharts').then(({ default: ApexChartsCtor }) => {
       if (cancelled || chart.current || !host.current) return;
       chart.current = new ApexChartsCtor(host.current, latest.current);
       chart.current.render();
