@@ -1,4 +1,4 @@
-import { Dashboard } from '@frontend/air-quality';
+import { Dashboard } from '@frontend/air-quality/dashboard';
 import { RepositoriesTable } from '@frontend/repositories';
 import {
   IonApp,

@@ -1,6 +1,6 @@
 import type { Mock } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
-import { Chart } from './chart';
+import { ChartImpl as Chart } from './chart-impl';
 
 const instances: { render: Mock; updateOptions: Mock; destroy: Mock }[] = [];
 vi.mock('apexcharts', () => ({

@@ -1,41 +1,13 @@
-import type ApexCharts from 'apexcharts';
 import type { ApexOptions } from 'apexcharts';
-import { Effect } from 'effect';
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense } from 'react';
+
+// Split out so Effect and apexcharts stay out of the entry chunk until a chart renders.
+const LazyChart = lazy(() => import('./chart-impl').then(m => ({ default: m.ChartImpl })));
 
 export function Chart({ options }: Readonly<{ options: ApexOptions }>) {
-  const host = useRef<HTMLDivElement>(null);
-  const chart = useRef<ApexCharts>(undefined);
-  const latest = useRef(options);
-
-  useEffect(() => {
-    // Loaded on demand so apexcharts stays out of the initial bundle.
-    // Interrupting the fiber on unmount releases the scope, which destroys the chart.
-    const fiber = Effect.runFork(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const { default: ApexChartsCtor } = yield* Effect.tryPromise(() => import('apexcharts'));
-          const created = yield* Effect.acquireRelease(
-            Effect.sync(() => new ApexChartsCtor(host.current as HTMLDivElement, latest.current)),
-            instance =>
-              Effect.sync(() => {
-                instance.destroy();
-                chart.current = undefined;
-              })
-          );
-          chart.current = created;
-          void created.render();
-          return yield* Effect.never;
-        })
-      ).pipe(Effect.tapError(error => Effect.logError('Failed to load apexcharts', error)))
-    );
-    return () => fiber.interruptUnsafe();
-  }, []);
-
-  useEffect(() => {
-    latest.current = options;
-    chart.current?.updateOptions(options, false, true);
-  }, [options]);
-
-  return <div ref={host} />;
+  return (
+    <Suspense fallback={null}>
+      <LazyChart options={options} />
+    </Suspense>
+  );
 }
