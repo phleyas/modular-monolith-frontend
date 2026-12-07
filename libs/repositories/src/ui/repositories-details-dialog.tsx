@@ -23,16 +23,19 @@ export function RepositoriesDetailsDialog({
   }, [onClose]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50"
-      onClick={onClose}
-      role="presentation">
-      <div
-        className="relative p-4 w-full max-w-2xl max-h-full"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Repository Details"
-        onClick={e => e.stopPropagation()}>
+    <dialog
+      open
+      aria-modal="true"
+      aria-label="Repository Details"
+      className="fixed inset-0 z-50 m-0 p-0 w-full h-full max-w-none max-h-none flex items-center justify-center bg-transparent">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Close dialog"
+        className="absolute inset-0 bg-gray-900/50 cursor-default"
+        onClick={onClose}
+      />
+      <div className="relative p-4 w-full max-w-2xl max-h-full">
         <div className="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
           <div className="flex items-center justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600 border-gray-200">
             <h3 className="text-xl font-semibold text-gray-900 dark:text-white">Repository Details</h3>
@@ -82,6 +85,6 @@ export function RepositoriesDetailsDialog({
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

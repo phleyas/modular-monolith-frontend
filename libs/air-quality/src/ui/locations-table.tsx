@@ -29,6 +29,7 @@ export function LocationsTable() {
       </div>
 
       <Table
+        rowKey={row => row.id ?? ''}
         data={locations}
         header={
           <>
@@ -39,7 +40,7 @@ export function LocationsTable() {
             ))}
           </>
         }
-        row={row => (
+        renderRow={row => (
           <>
             <td className={TD}>{row.name}</td>
             <td className={TD}>{row.locality}</td>

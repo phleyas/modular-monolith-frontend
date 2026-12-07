@@ -1,9 +1,10 @@
-import { ReactNode } from 'react';
+import { Key, ReactNode } from 'react';
 
 interface TableProps<T extends object> {
   data: T[];
+  rowKey: (item: T) => Key;
   header?: ReactNode;
-  row?: (item: T) => ReactNode;
+  renderRow?: (item: T) => ReactNode;
   /** Makes the table scroll within `maxHeight` and fires when scrolled within `threshold` px of the end. */
   onNearEnd?: () => void;
   maxHeight?: string;
@@ -12,8 +13,9 @@ interface TableProps<T extends object> {
 
 export function Table<T extends object>({
   data,
+  rowKey,
   header,
-  row,
+  renderRow,
   onNearEnd,
   maxHeight = '70vh',
   threshold = 100,
@@ -41,12 +43,12 @@ export function Table<T extends object>({
           </tr>
         </thead>
         <tbody>
-          {data.map((item, i) => (
+          {data.map(item => (
             <tr
-              key={i}
+              key={rowKey(item)}
               className="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600">
-              {row
-                ? row(item)
+              {renderRow
+                ? renderRow(item)
                 : Object.entries(item).map(([key, value]) => (
                     <td key={key} className="px-6 py-4">
                       {String(value)}

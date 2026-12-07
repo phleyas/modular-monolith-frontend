@@ -27,6 +27,7 @@ export function SensorsTable() {
       />
 
       <Table
+        rowKey={row => row.id ?? ''}
         data={sensors}
         header={
           <>
@@ -37,7 +38,7 @@ export function SensorsTable() {
             ))}
           </>
         }
-        row={row => (
+        renderRow={row => (
           <>
             <td className={TD}>
               <button onClick={() => console.log('Sensor clicked:', row)} className="w-full text-left">

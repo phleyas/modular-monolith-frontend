@@ -48,12 +48,10 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
   }, [selectedSensorId, lastReadingMs, requestKey]);
 
   // A result for another request means the current one is still in flight.
-  const state: HistoryState =
-    requestKey === undefined
-      ? EMPTY
-      : result?.key === requestKey
-      ? { loading: false, error: result.error, measurements: result.measurements }
-      : { loading: true, error: false, measurements: [] };
+  let state: HistoryState = { loading: true, error: false, measurements: [] };
+  if (requestKey === undefined) state = EMPTY;
+  else if (result?.key === requestKey)
+    state = { loading: false, error: result.error, measurements: result.measurements };
 
   const chartOptions = useMemo<ApexOptions>(() => {
     const points = state.measurements
@@ -110,6 +108,7 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
             label={sensorName(selectedSensor)}
             payload={sensors}
             labelFn={sensorName}
+            keyFn={(sensor: SensorDTO) => sensor.id ?? ''}
             onSelect={(sensor: SensorDTO) => setPickedSensorId(sensor.id ?? undefined)}
           />
         </div>

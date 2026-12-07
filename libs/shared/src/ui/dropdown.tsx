@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Key, useState } from 'react';
 
 interface DropdownProps<T> {
   label?: string;
@@ -6,6 +6,7 @@ interface DropdownProps<T> {
   payload?: T[];
   onSelect: (item: T) => void;
   labelFn?: (item: T) => string;
+  keyFn?: (item: T) => Key;
 }
 
 const defaultLabel = (item: unknown) => (item as { label?: string })?.label ?? String(item);
@@ -16,6 +17,7 @@ export function Dropdown<T>({
   payload = [],
   onSelect,
   labelFn = defaultLabel,
+  keyFn = labelFn,
 }: Readonly<DropdownProps<T>>) {
   const [open, setOpen] = useState(false);
   const state = disabled
@@ -47,8 +49,8 @@ export function Dropdown<T>({
           open ? '' : 'hidden'
         } absolute left-0 right-0 top-full mt-1 z-50 max-h-60 overflow-y-auto bg-white divide-y divide-gray-100 rounded-lg shadow-lg border border-gray-200 w-full dark:bg-gray-700 dark:border-gray-600`}>
         <ul className="py-2 text-sm text-gray-700 dark:text-gray-200">
-          {payload.map((item, i) => (
-            <li key={i}>
+          {payload.map(item => (
+            <li key={keyFn(item)}>
               <button
                 type="button"
                 onClick={() => {

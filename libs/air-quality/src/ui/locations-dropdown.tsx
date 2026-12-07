@@ -57,6 +57,7 @@ export function LocationsDropdown(props: Readonly<Props>) {
           disabled={isDisabled}
           payload={items}
           labelFn={(i: Item) => i.label}
+          keyFn={(i: Item) => i.id}
           onSelect={(i: Item) => props.onLocationChange(i.id)}
         />
       </div>

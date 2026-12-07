@@ -19,6 +19,7 @@ export function RepositoriesTable() {
   return (
     <>
       <Table
+        rowKey={row => row.id ?? ''}
         data={repositories}
         onNearEnd={onNearEnd}
         header={
@@ -30,7 +31,7 @@ export function RepositoriesTable() {
             ))}
           </>
         }
-        row={row => (
+        renderRow={row => (
           <>
             <td className="flex items-center px-6 py-4 text-gray-900 whitespace-nowrap dark:text-white">
               {row.owner.avatar_url ? (
