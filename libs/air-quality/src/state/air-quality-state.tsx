@@ -40,9 +40,24 @@ export function reducer(state: AirQualityState, action: AirQualityAction): AirQu
     case 'loadLocations':
       return { ...state, loadingLocations: true, locationsRequest: state.locationsRequest + 1 };
     case 'setCity':
-      return { ...state, city: action.city, chosenLocationId: undefined, locations: [], sensors: [] };
+      return {
+        ...state,
+        city: action.city,
+        chosenLocationId: undefined,
+        locations: [],
+        sensors: [],
+        loadingSensors: false,
+      };
     case 'setCountry':
-      return { ...state, country: action.country, city: '', chosenLocationId: undefined, locations: [], sensors: [] };
+      return {
+        ...state,
+        country: action.country,
+        city: '',
+        chosenLocationId: undefined,
+        locations: [],
+        sensors: [],
+        loadingSensors: false,
+      };
     case 'chooseLocation':
       if (action.locationId === state.chosenLocationId) return state;
       return {
