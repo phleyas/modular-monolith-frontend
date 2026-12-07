@@ -6,3 +6,4 @@ export * from './ui/button';
 export * from './ui/dropdown';
 export * from './ui/chart';
 export * from './use-page-title';
+export * from './use-prefers-dark';

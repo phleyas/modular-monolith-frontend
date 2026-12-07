@@ -1,4 +1,4 @@
-import { Chart, LoadingSpinner } from '@frontend/shared';
+import { Chart, LoadingSpinner, usePrefersDark } from '@frontend/shared';
 import { ApexOptions } from 'apexcharts';
 import { useMemo } from 'react';
 import { useAirQuality, useAirQualityDispatch } from '../state/air-quality-state';
@@ -12,6 +12,7 @@ export function Dashboard() {
   const dispatch = useAirQualityDispatch();
   const isLoading = loadingLocations || loadingSensors;
 
+  const dark = usePrefersDark();
   const chartOptions = useMemo<ApexOptions>(() => {
     const series = sensors
       .map(sensor => sensor.latest?.value)
@@ -24,10 +25,10 @@ export function Dashboard() {
       .setSeries(series)
       .setPlotOptions(units)
       .setResponsive()
-      .setTheme()
+      .setTheme(dark)
       .setLabels(labels)
       .build();
-  }, [sensors]);
+  }, [sensors, dark]);
 
   return (
     <>

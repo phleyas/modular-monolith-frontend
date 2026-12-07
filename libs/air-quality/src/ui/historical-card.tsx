@@ -1,4 +1,4 @@
-import { Chart, Dropdown } from '@frontend/shared';
+import { Chart, Dropdown, usePrefersDark } from '@frontend/shared';
 import { HourlyMeasurementDTO, SensorDTO } from '@frontend/open-api';
 import { ApexOptions } from 'apexcharts';
 import { useEffect, useMemo, useState } from 'react';
@@ -53,6 +53,7 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
   else if (result?.key === requestKey)
     state = { loading: false, error: result.error, measurements: result.measurements };
 
+  const dark = usePrefersDark();
   const chartOptions = useMemo<ApexOptions>(() => {
     const points = state.measurements
       .filter(m => typeof m.value === 'number' && m.period?.datetimeTo?.utc)
@@ -64,7 +65,7 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
       .setSeries([
         { name: selectedSensor?.parameter?.displayName ?? selectedSensor?.parameter?.name ?? '', data: points },
       ])
-      .setTheme()
+      .setTheme(dark)
       .build();
 
     return {
@@ -76,7 +77,7 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
       yaxis: { labels: { formatter: (v: number) => v.toFixed(1) }, title: { text: units } },
       tooltip: { x: { format: 'HH:mm' } },
     };
-  }, [state.measurements, selectedSensor]);
+  }, [state.measurements, selectedSensor, dark]);
 
   let body;
   if (state.loading) {

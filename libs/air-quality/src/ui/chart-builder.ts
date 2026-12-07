@@ -20,14 +20,8 @@ export type ChartType =
 
 export class ChartBuilder {
   private options: ApexOptions = {};
-  setTheme(): this {
-    this.options.theme = {
-      mode:
-        localStorage?.getItem('color-theme') === 'dark' ||
-        (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)
-          ? 'dark'
-          : 'light',
-    };
+  setTheme(dark: boolean): this {
+    this.options.theme = { mode: dark ? 'dark' : 'light' };
     return this;
   }
   setPlotOptions(units: string[]): this {
