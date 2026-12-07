@@ -14,17 +14,17 @@
   "dependencies": {
     "@capacitor/android": "^7.4.3",
     "@capacitor/core": "^7.4.3",
+    "@effect/atom-react": "^4.2.1",
     "@ionic/react": "9.0.15",
     "@tailwindcss/vite": "4.3.5",
     "apexcharts": "5.3.5",
+    "effect": "^4.2.1",
     "flowbite": "3.1.2",
     "ionicons": "8.1.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router-dom": "7.18.7",
-    "reflect-metadata": "0.2.2",
-    "tailwindcss": "4.3.5",
-    "tsyringe": "4.10.0"
+    "tailwindcss": "4.3.5"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.11",

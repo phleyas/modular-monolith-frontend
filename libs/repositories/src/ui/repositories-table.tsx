@@ -1,20 +1,20 @@
 import { AvatarPlaceholder, LoadingSpinner, Table } from '@frontend/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useAtom } from '@effect/atom-react';
+import * as AsyncResult from 'effect/reactivity/AsyncResult';
+import { useMemo, useState } from 'react';
 import { GithubRepository } from '../data/github-api-response';
-import { useRepositories } from '../use-repositories';
+import { repositoriesAtom } from '../repositories-atom';
 import { RepositoriesDetailsDialog } from './repositories-details-dialog';
 
 const HEADERS = ['Name', 'Description', 'Stars', 'Open issues', 'Created at', 'Updated at'];
 
 export function RepositoriesTable() {
-  const { repositories, isLoading, load } = useRepositories();
+  const [result, load] = useAtom(repositoriesAtom);
+  const repositories = AsyncResult.isSuccess(result) ? result.value.items : [];
+  const isLoading = result.waiting;
   const [selected, setSelected] = useState<GithubRepository>();
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const onNearEnd = useMemo(() => debounce(load, 300), [load]);
+  const onNearEnd = useMemo(() => debounce(() => load(), 300), [load]);
 
   return (
     <>

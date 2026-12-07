@@ -1,46 +1,17 @@
-import 'reflect-metadata';
-import {
-  HourlyMeasurementDTO,
-  LocationDTO,
-  LocationsApi,
-  MeasurementsApi,
-  SensorDTO,
-  SensorsApi,
-} from '@frontend/open-api';
-import { container, inject, injectable } from 'tsyringe';
-import { cached } from './cached';
+import { Configuration, LocationsApi, MeasurementsApi, SensorsApi } from '@frontend/open-api';
 
-@injectable()
-export class AirQualityData {
-  constructor(
-    @inject(LocationsApi) private readonly locationsApi: LocationsApi,
-    @inject(SensorsApi) private readonly sensorsApi: SensorsApi,
-    @inject(MeasurementsApi) private readonly measurementsApi: MeasurementsApi
-  ) {}
+const basePath: string =
+  import.meta.env['VITE_API_BASE_URL'] ??
+  (import.meta.env.DEV ? 'http://localhost:5000' : 'https://api.ignaciokoestner.de');
+const configuration = new Configuration({ basePath });
+const locationsApi = new LocationsApi(configuration);
+const sensorsApi = new SensorsApi(configuration);
+const measurementsApi = new MeasurementsApi(configuration);
 
-  getLocations(city: string, country: string): Promise<LocationDTO[]> {
-    return cached(
-      'locations',
-      `${city}|${country}`,
-      async () => (await this.locationsApi.getLocations({ city, country })).locations ?? []
-    );
-  }
+export const getLocations = async (city: string, country: string) =>
+  (await locationsApi.getLocations({ city, country })).locations ?? [];
 
-  getSensors(locationId: number): Promise<SensorDTO[]> {
-    return cached(
-      'sensors',
-      String(locationId),
-      async () => (await this.sensorsApi.getSensors({ locationId })).sensors ?? []
-    );
-  }
+export const getSensors = async (locationId: number) => (await sensorsApi.getSensors({ locationId })).sensors ?? [];
 
-  async getHourlyMeasurements(sensorId: number, hours: number, to?: Date): Promise<HourlyMeasurementDTO[]> {
-    return (await this.measurementsApi.getMeasurements({ sensorId, hours, to })).measurements ?? [];
-  }
-}
-
-const data = () => container.resolve(AirQualityData);
-export const getLocations: AirQualityData['getLocations'] = (...args) => data().getLocations(...args);
-export const getSensors: AirQualityData['getSensors'] = (...args) => data().getSensors(...args);
-export const getHourlyMeasurements: AirQualityData['getHourlyMeasurements'] = (...args) =>
-  data().getHourlyMeasurements(...args);
+export const getHourlyMeasurements = async (sensorId: number, hours: number, to?: Date) =>
+  (await measurementsApi.getMeasurements({ sensorId, hours, to })).measurements ?? [];

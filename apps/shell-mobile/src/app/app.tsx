@@ -1,4 +1,4 @@
-import { AirQualityProvider, Dashboard } from '@frontend/air-quality';
+import { Dashboard } from '@frontend/air-quality';
 import { RepositoriesTable } from '@frontend/repositories';
 import {
   IonApp,
@@ -30,13 +30,7 @@ export function App() {
           </IonToolbar>
         </IonHeader>
         <IonContent className="ion-padding">
-          {tab === 'trending-repositories' ? (
-            <RepositoriesTable />
-          ) : (
-            <AirQualityProvider>
-              <Dashboard />
-            </AirQualityProvider>
-          )}
+          {tab === 'trending-repositories' ? <RepositoriesTable /> : <Dashboard />}
         </IonContent>
         <IonFooter>
           <IonToolbar>

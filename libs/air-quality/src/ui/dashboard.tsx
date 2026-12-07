@@ -1,15 +1,15 @@
 import { Chart, LoadingSpinner, usePrefersDark } from '@frontend/shared';
 import { ApexOptions } from 'apexcharts';
 import { useMemo } from 'react';
-import { useAirQuality, useAirQualityDispatch } from '../state/air-quality-state';
+import { useAirQuality } from '../state/air-quality-atoms';
 import { ChartBuilder } from './chart-builder';
 import { HistoricalCard } from './historical-card';
 import { LocationsDropdown } from './locations-dropdown';
 import { SensorsCard } from './sensors-card';
 
 export function Dashboard() {
-  const { city, country, locations, sensors, chosenLocationId, loadingLocations, loadingSensors } = useAirQuality();
-  const dispatch = useAirQualityDispatch();
+  const { city, country, locations, sensors, chosenLocationId, loadingLocations, loadingSensors, ...actions } =
+    useAirQuality();
   const isLoading = loadingLocations || loadingSensors;
 
   const dark = usePrefersDark();
@@ -38,10 +38,10 @@ export function Dashboard() {
         country={country}
         locations={locations}
         selectedLocationId={chosenLocationId}
-        onCityChange={city => dispatch({ type: 'setCity', city })}
-        onCountryChange={country => dispatch({ type: 'setCountry', country })}
-        onLocationChange={locationId => dispatch({ type: 'chooseLocation', locationId })}
-        onReload={() => dispatch({ type: 'loadLocations' })}
+        onCityChange={actions.setCity}
+        onCountryChange={actions.setCountry}
+        onLocationChange={actions.chooseLocation}
+        onReload={actions.reload}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">

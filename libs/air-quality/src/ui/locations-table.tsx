@@ -1,30 +1,17 @@
 import { Button, Input, LoadingSpinner, Table } from '@frontend/shared';
-import { useAirQuality, useAirQualityDispatch } from '../state/air-quality-state';
+import { useAirQuality } from '../state/air-quality-atoms';
 import { LOCATION_PATTERN } from './locations-dropdown';
 
 const TD = 'px-6 py-4';
 
 export function LocationsTable() {
-  const { city, country, locations, loadingLocations } = useAirQuality();
-  const dispatch = useAirQualityDispatch();
-  const search = () => dispatch({ type: 'loadLocations' });
+  const { city, country, locations, loadingLocations, setCity, setCountry, reload: search } = useAirQuality();
 
   return (
     <>
       <div className="flex flex-col md:flex-row gap-4 pb-2">
-        <Input
-          value={country}
-          onChange={country => dispatch({ type: 'setCountry', country })}
-          placeholder="Country"
-          pattern={LOCATION_PATTERN}
-        />
-        <Input
-          value={city}
-          onChange={city => dispatch({ type: 'setCity', city })}
-          placeholder="City"
-          onEnter={search}
-          pattern={LOCATION_PATTERN}
-        />
+        <Input value={country} onChange={setCountry} placeholder="Country" pattern={LOCATION_PATTERN} />
+        <Input value={city} onChange={setCity} placeholder="City" onEnter={search} pattern={LOCATION_PATTERN} />
         <Button disabled={loadingLocations || !city.trim() || !country.trim()} onClick={search} label="Search" />
       </div>
 

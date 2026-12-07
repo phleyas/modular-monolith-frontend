@@ -1,5 +1,5 @@
 import { LoadingSpinner, Table } from '@frontend/shared';
-import { useAirQuality, useAirQualityDispatch } from '../state/air-quality-state';
+import { useAirQuality } from '../state/air-quality-atoms';
 import { LocationsDropdown } from './locations-dropdown';
 import { formatNumber } from './sensors-card';
 
@@ -8,8 +8,8 @@ const TH = 'px-6 py-3';
 const TD = 'px-6 py-4';
 
 export function SensorsTable() {
-  const { city, country, locations, sensors, chosenLocationId, loadingLocations, loadingSensors } = useAirQuality();
-  const dispatch = useAirQualityDispatch();
+  const { city, country, locations, sensors, chosenLocationId, loadingLocations, loadingSensors, ...actions } =
+    useAirQuality();
   const isLoading = loadingLocations || loadingSensors;
 
   return (
@@ -20,10 +20,10 @@ export function SensorsTable() {
         locations={locations}
         selectedLocationId={chosenLocationId}
         disabled={isLoading}
-        onCityChange={city => dispatch({ type: 'setCity', city })}
-        onCountryChange={country => dispatch({ type: 'setCountry', country })}
-        onLocationChange={locationId => dispatch({ type: 'chooseLocation', locationId })}
-        onReload={() => dispatch({ type: 'loadLocations' })}
+        onCityChange={actions.setCity}
+        onCountryChange={actions.setCountry}
+        onLocationChange={actions.chooseLocation}
+        onReload={actions.reload}
       />
 
       <Table
