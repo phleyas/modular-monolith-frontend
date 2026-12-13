@@ -1,12 +1,12 @@
 /// <reference types='vitest' />
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import solid from '@solidjs/vite-plugin';
 import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 
 export default defineConfig(() => ({
   root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/libs/shared',
-  plugins: [react(), nxViteTsPaths()],
+  plugins: [solid(), nxViteTsPaths()],
   test: {
     name: 'shared',
     watch: false,

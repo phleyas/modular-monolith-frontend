@@ -1,4 +1,4 @@
-import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from '@effect/atom-react';
+import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from '@effect/atom-solid';
 import { HourlyMeasurementDTO, LocationDTO, SensorDTO } from '@frontend/open-api';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
 import * as Atom from 'effect/reactivity/Atom';
@@ -57,30 +57,39 @@ const sensorsAtom = Atom.make(get => {
   // Failures are not kept: leaving this location re-arms its request, as the old cache did.
   if (AsyncResult.isFailure(result)) {
     const { registry } = get;
-    get.addFinalizer(() => queueMicrotask(() => registry.refresh(sensorsFamily(id))));
+    get.addFinalizer(() =>
+      queueMicrotask(() => {
+        try {
+          registry.refresh(sensorsFamily(id));
+        } catch {
+          // shortcut: also swallows real refresh errors, the registry throws when disposed (unmount) and has no flag to check
+        }
+      })
+    );
   }
   return result;
 });
 
 export function useAirQuality() {
-  const city = useAtomValue(cityAtom);
-  const country = useAtomValue(countryAtom);
-  const locationsResult = useAtomValue(locationsAtom);
-  const sensorsResult = useAtomValue(sensorsAtom);
-  const setCity = useAtomSet(cityAtom);
-  const setCountry = useAtomSet(countryAtom);
-  const [query, setQuery] = useAtom(queryAtom);
-  const chooseLocation = useAtomSet(pickedLocationIdAtom);
-  const refreshLocations = useAtomRefresh(locationsAtom);
+  const city = useAtomValue(() => cityAtom);
+  const country = useAtomValue(() => countryAtom);
+  const locationsResult = useAtomValue(() => locationsAtom);
+  const sensorsResult = useAtomValue(() => sensorsAtom);
+  const setCity = useAtomSet(() => cityAtom);
+  const setCountry = useAtomSet(() => countryAtom);
+  const [query, setQuery] = useAtom(() => queryAtom);
+  const chooseLocation = useAtomSet(() => pickedLocationIdAtom);
+  const refreshLocations = useAtomRefresh(() => locationsAtom);
+  const chosenLocationId = useAtomValue(() => chosenLocationIdAtom);
 
   return {
     city,
     country,
-    locations: AsyncResult.getOrElse(locationsResult, (): LocationDTO[] => []),
-    sensors: AsyncResult.getOrElse(sensorsResult, (): SensorDTO[] => []),
-    chosenLocationId: useAtomValue(chosenLocationIdAtom),
-    loadingLocations: locationsResult.waiting,
-    loadingSensors: sensorsResult.waiting,
+    locations: () => AsyncResult.getOrElse(locationsResult(), (): LocationDTO[] => []),
+    sensors: () => AsyncResult.getOrElse(sensorsResult(), (): SensorDTO[] => []),
+    chosenLocationId,
+    loadingLocations: () => locationsResult().waiting,
+    loadingSensors: () => sensorsResult().waiting,
     setCity,
     setCountry: (value: string) => {
       setCountry(value);
@@ -89,8 +98,8 @@ export function useAirQuality() {
     chooseLocation,
     // An unchanged query only re-fetches after a failure, as the old request cache did.
     reload: () => {
-      if (city !== query.city || country !== query.country) setQuery({ city, country });
-      else if (AsyncResult.isFailure(locationsResult)) refreshLocations();
+      if (city() !== query().city || country() !== query().country) setQuery({ city: city(), country: country() });
+      else if (AsyncResult.isFailure(locationsResult())) refreshLocations();
     },
   };
 }

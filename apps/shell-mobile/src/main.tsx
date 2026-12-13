@@ -1,13 +1,8 @@
-import { setupIonicReact } from '@ionic/react';
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { defineCustomElements } from '@ionic/core/loader';
+import { render } from '@solidjs/web';
 import { App } from './app/app';
 import './styles.css';
 
-setupIonicReact();
+defineCustomElements();
 
-createRoot(document.getElementById('root') as HTMLElement).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+render(() => <App />, document.getElementById('root') as HTMLElement);

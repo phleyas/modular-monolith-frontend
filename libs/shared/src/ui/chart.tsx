@@ -1,14 +1,14 @@
 import type ApexCharts from 'apexcharts';
 import type { ApexOptions } from 'apexcharts';
 import { Effect } from 'effect';
-import { useEffect, useRef } from 'react';
+import { createEffect, onSettled } from 'solid-js';
 
-export function Chart({ options }: Readonly<{ options: ApexOptions }>) {
-  const host = useRef<HTMLDivElement>(null);
-  const chart = useRef<ApexCharts>(undefined);
-  const latest = useRef(options);
+export function Chart(props: Readonly<{ options: ApexOptions }>) {
+  let host!: HTMLDivElement;
+  let chart: ApexCharts | undefined;
+  let latest: ApexOptions | undefined;
 
-  useEffect(() => {
+  onSettled(() => {
     // Loaded on demand so apexcharts stays out of the initial bundle.
     // Interrupting the fiber on unmount releases the scope, which destroys the chart.
     const fiber = Effect.runFork(
@@ -16,14 +16,14 @@ export function Chart({ options }: Readonly<{ options: ApexOptions }>) {
         Effect.gen(function* () {
           const { default: ApexChartsCtor } = yield* Effect.tryPromise(() => import('apexcharts'));
           const created = yield* Effect.acquireRelease(
-            Effect.sync(() => new ApexChartsCtor(host.current as HTMLDivElement, latest.current)),
+            Effect.sync(() => new ApexChartsCtor(host, latest ?? props.options)),
             instance =>
               Effect.sync(() => {
                 instance.destroy();
-                chart.current = undefined;
+                chart = undefined;
               })
           );
-          chart.current = created;
+          chart = created;
           void created.render();
           return yield* Effect.never;
         })
@@ -33,12 +33,15 @@ export function Chart({ options }: Readonly<{ options: ApexOptions }>) {
       )
     );
     return () => fiber.interruptUnsafe();
-  }, []);
+  });
 
-  useEffect(() => {
-    latest.current = options;
-    chart.current?.updateOptions(options, false, true);
-  }, [options]);
+  createEffect(
+    () => props.options,
+    options => {
+      latest = options;
+      chart?.updateOptions(options, false, true);
+    }
+  );
 
   return <div ref={host} />;
 }

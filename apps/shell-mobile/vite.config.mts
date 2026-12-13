@@ -1,6 +1,6 @@
 /// <reference types='vitest' />
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import solid from '@solidjs/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 
@@ -9,7 +9,7 @@ export default defineConfig(() => ({
   cacheDir: '../../node_modules/.vite/apps/shell-mobile',
   server: { port: 4201, host: 'localhost' },
   preview: { port: 4301, host: 'localhost' },
-  plugins: [react(), tailwindcss(), nxViteTsPaths()],
+  plugins: [solid(), tailwindcss(), nxViteTsPaths()],
   build: {
     outDir: '../../dist/apps/shell-mobile',
     emptyOutDir: true,

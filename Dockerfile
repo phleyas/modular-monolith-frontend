@@ -1,5 +1,5 @@
 # =========================================
-# Stage 1: Build the React Application
+# Stage 1: Build the Solid Application
 # =========================================
 ARG NODE_VERSION=24-alpine
 ARG NGINX_VERSION=alpine3.21
@@ -20,7 +20,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 # Copy the rest of the application source code into the container
 COPY . .
 
-# Build the React application
+# Build the Solid application
 RUN npm run build:shell
 
 # =========================================

@@ -1,7 +1,7 @@
-import { RegistryProvider } from '@effect/atom-react';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { RegistryProvider } from '@effect/atom-solid';
+import { renderHook, waitFor } from '@solidjs/testing-library';
+import { flush, JSX } from 'solid-js';
 import fc from 'fast-check';
-import { ReactNode } from 'react';
 import { Effect, Layer } from 'effect';
 import { AirQualityApiError, AirQualityData } from '../data/air-quality-data';
 import { AtomRegistry } from 'effect/reactivity';
@@ -27,8 +27,8 @@ const FakeLayer = Layer.succeed(
   })
 );
 // A fresh registry per render, so keep-alive atoms do not leak between tests.
-const wrapper = ({ children }: { children: ReactNode }) => (
-  <RegistryProvider initialValues={[[runtime.layer, FakeLayer]]}>{children}</RegistryProvider>
+const wrapper = (props: { children: JSX.Element }) => (
+  <RegistryProvider initialValues={[[runtime.layer, FakeLayer]]}>{props.children}</RegistryProvider>
 );
 const render = () => renderHook(() => useAirQuality(), { wrapper });
 
@@ -37,20 +37,23 @@ describe('useAirQuality', () => {
     getLocations.mockResolvedValue([{ id: 7 }, { id: 8 }]);
     getSensors.mockResolvedValue([{ id: 1 }]);
     const { result } = render();
-    await waitFor(() => expect(result.current.sensors).toEqual([{ id: 1 }]));
-    expect(result.current.chosenLocationId).toBe(7);
+    await waitFor(() => expect(result.sensors()).toEqual([{ id: 1 }]));
+    expect(result.chosenLocationId()).toBe(7);
     expect(getSensors).toHaveBeenCalledWith(7);
   });
 
   it('searches again only when city or country changed', async () => {
     getLocations.mockClear().mockResolvedValue([]);
     const { result } = render();
-    await waitFor(() => expect(result.current.loadingLocations).toBe(false));
+    await waitFor(() => expect(result.loadingLocations()).toBe(false));
     getLocations.mockClear();
-    act(() => result.current.reload());
+    result.reload();
+    flush();
     expect(getLocations).not.toHaveBeenCalled();
-    act(() => result.current.setCity('Berlin'));
-    act(() => result.current.reload());
+    result.setCity('Berlin');
+    flush();
+    result.reload();
+    flush();
     await waitFor(() => expect(getLocations).toHaveBeenCalledWith('Berlin', 'Germany'));
   });
 });
@@ -65,9 +68,9 @@ describe('useAirQuality (properties)', () => {
       fc.asyncProperty(ids, async loaded => {
         getLocations.mockResolvedValue(loaded.map(id => ({ id })));
         getSensors.mockResolvedValue([]);
-        const { result, unmount } = render();
-        await waitFor(() => expect(result.current.chosenLocationId).toBe(loaded[0]));
-        unmount();
+        const { result, cleanup } = render();
+        await waitFor(() => expect(result.chosenLocationId()).toBe(loaded[0]));
+        cleanup();
       }),
       { numRuns: 20 }
     );
@@ -79,15 +82,16 @@ describe('useAirQuality (properties)', () => {
         const all = [1, 2, 3, 4, 5];
         getLocations.mockResolvedValue(all.map(id => ({ id })));
         getSensors.mockClear().mockImplementation(async id => [{ id }]);
-        const { result, unmount } = render();
-        await waitFor(() => expect(result.current.chosenLocationId).toBe(1));
+        const { result, cleanup } = render();
+        await waitFor(() => expect(result.chosenLocationId()).toBe(1));
         for (const id of picks) {
-          act(() => result.current.chooseLocation(id));
-          await waitFor(() => expect(result.current.sensors).toEqual([{ id }]));
+          result.chooseLocation(id);
+          flush();
+          await waitFor(() => expect(result.sensors()).toEqual([{ id }]));
         }
         const expected = new Set([1, ...picks]);
         expect(getSensors).toHaveBeenCalledTimes(expected.size);
-        unmount();
+        cleanup();
       }),
       { numRuns: 20 }
     );
@@ -97,12 +101,16 @@ describe('useAirQuality (properties)', () => {
     getLocations.mockResolvedValue([{ id: 1 }, { id: 2 }]);
     getSensors.mockRejectedValueOnce(new Error('boom')).mockImplementation(async id => [{ id }]);
     const { result } = render();
-    await waitFor(() => expect(result.current.loadingSensors).toBe(false));
-    expect(result.current.sensors).toEqual([]);
-    act(() => result.current.chooseLocation(2));
-    await waitFor(() => expect(result.current.sensors).toEqual([{ id: 2 }]));
-    act(() => result.current.chooseLocation(1));
-    await waitFor(() => expect(result.current.sensors).toEqual([{ id: 1 }]));
+    await waitFor(() => expect(result.chosenLocationId()).toBe(1));
+    await waitFor(() => expect(getSensors).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.loadingSensors()).toBe(false));
+    expect(result.sensors()).toEqual([]);
+    result.chooseLocation(2);
+    flush();
+    await waitFor(() => expect(result.sensors()).toEqual([{ id: 2 }]));
+    result.chooseLocation(1);
+    flush();
+    await waitFor(() => expect(result.sensors()).toEqual([{ id: 1 }]));
   });
 
   it('retries locations after a failed load', async () => {
@@ -111,10 +119,11 @@ describe('useAirQuality (properties)', () => {
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValue([{ id: 3 }]);
     const { result } = render();
-    await waitFor(() => expect(result.current.loadingLocations).toBe(false));
-    expect(result.current.locations).toEqual([]);
-    act(() => result.current.reload());
-    await waitFor(() => expect(result.current.locations).toEqual([{ id: 3 }]));
+    await waitFor(() => expect(result.loadingLocations()).toBe(false));
+    expect(result.locations()).toEqual([]);
+    result.reload();
+    flush();
+    await waitFor(() => expect(result.locations()).toEqual([{ id: 3 }]));
   });
 });
 
@@ -178,11 +187,12 @@ describe('useAirQuality (more properties)', () => {
     await fc.assert(
       fc.asyncProperty(ids, async loaded => {
         getLocations.mockResolvedValue(loaded.map(id => ({ id })));
-        const { result, unmount } = render();
-        await waitFor(() => expect(result.current.chosenLocationId).toBe(loaded[0]));
-        act(() => result.current.chooseLocation(999));
-        expect(result.current.chosenLocationId).toBe(loaded[0]);
-        unmount();
+        const { result, cleanup } = render();
+        await waitFor(() => expect(result.chosenLocationId()).toBe(loaded[0]));
+        result.chooseLocation(999);
+        flush();
+        expect(result.chosenLocationId()).toBe(loaded[0]);
+        cleanup();
       }),
       { numRuns: 10 }
     );
@@ -195,13 +205,16 @@ describe('useAirQuality (more properties)', () => {
         fc.string({ minLength: 1 }),
         async (city, country) => {
           getLocations.mockClear().mockResolvedValue([]);
-          const { result, unmount } = render();
-          await waitFor(() => expect(result.current.loadingLocations).toBe(false));
-          act(() => result.current.setCountry(country));
-          act(() => result.current.setCity(city));
-          act(() => result.current.reload());
+          const { result, cleanup } = render();
+          await waitFor(() => expect(result.loadingLocations()).toBe(false));
+          result.setCountry(country);
+          flush();
+          result.setCity(city);
+          flush();
+          result.reload();
+          flush();
           await waitFor(() => expect(getLocations).toHaveBeenLastCalledWith(city, country));
-          unmount();
+          cleanup();
         }
       ),
       { numRuns: 10 }
@@ -212,12 +225,14 @@ describe('useAirQuality (more properties)', () => {
     await fc.assert(
       fc.asyncProperty(fc.string(), fc.string(), async (city, country) => {
         getLocations.mockResolvedValue([]);
-        const { result, unmount } = render();
-        act(() => result.current.setCity(city));
-        act(() => result.current.setCountry(country));
-        expect(result.current.country).toBe(country);
-        expect(result.current.city).toBe('');
-        unmount();
+        const { result, cleanup } = render();
+        result.setCity(city);
+        flush();
+        result.setCountry(country);
+        flush();
+        expect(result.country()).toBe(country);
+        expect(result.city()).toBe('');
+        cleanup();
       }),
       { numRuns: 15 }
     );
@@ -248,8 +263,8 @@ describe('useAirQuality (random actions)', () => {
     await fc.assert(
       fc.asyncProperty(fc.array(action, { maxLength: 12 }), async actions => {
         getLocations.mockClear();
-        const { result, unmount } = render();
-        await waitFor(() => expect(result.current.chosenLocationId).toBe(1));
+        const { result, cleanup } = render();
+        await waitFor(() => expect(result.chosenLocationId()).toBe(1));
 
         const model = {
           city: 'Cologne',
@@ -260,17 +275,21 @@ describe('useAirQuality (random actions)', () => {
         };
         for (const a of actions) {
           if (a.type === 'city') {
-            act(() => result.current.setCity(a.value));
+            result.setCity(a.value);
+            flush();
             model.city = a.value;
           } else if (a.type === 'country') {
-            act(() => result.current.setCountry(a.value));
+            result.setCountry(a.value);
+            flush();
             model.country = a.value;
             model.city = '';
           } else if (a.type === 'choose') {
-            act(() => result.current.chooseLocation(a.id));
+            result.chooseLocation(a.id);
+            flush();
             model.picked = a.id;
           } else {
-            act(() => result.current.reload());
+            result.reload();
+            flush();
             const next = `${model.city}|${model.country}`;
             if (next !== model.query) {
               model.query = next;
@@ -278,12 +297,12 @@ describe('useAirQuality (random actions)', () => {
             }
           }
           await waitFor(() => expect(getLocations).toHaveBeenCalledTimes(model.searches));
-          expect(result.current.city).toBe(model.city);
-          expect(result.current.country).toBe(model.country);
+          expect(result.city()).toBe(model.city);
+          expect(result.country()).toBe(model.country);
           const expected = model.picked !== undefined && LOADED.includes(model.picked) ? model.picked : LOADED[0];
-          await waitFor(() => expect(result.current.chosenLocationId).toBe(expected));
+          await waitFor(() => expect(result.chosenLocationId()).toBe(expected));
         }
-        unmount();
+        cleanup();
       }),
       { numRuns: 15 }
     );

@@ -1,10 +1,10 @@
 export function LoadingSpinner() {
   return (
-    <div className="text-center p-5">
+    <div class="text-center p-5">
       <output>
         <svg
           aria-hidden="true"
-          className="inline w-8 h-8 text-gray-200 animate-spin dark:text-gray-600 fill-blue-600"
+          class="inline w-8 h-8 text-gray-200 animate-spin dark:text-gray-600 fill-blue-600"
           viewBox="0 0 100 101"
           fill="none"
           xmlns="http://www.w3.org/2000/svg">
@@ -17,7 +17,7 @@ export function LoadingSpinner() {
             fill="currentFill"
           />
         </svg>
-        <span className="sr-only">Loading...</span>
+        <span class="sr-only">Loading...</span>
       </output>
     </div>
   );
