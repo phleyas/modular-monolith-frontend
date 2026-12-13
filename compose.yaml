@@ -1,5 +1,5 @@
 services:
-  react-dev:
+  solid-dev:
     build:
       context: .
       dockerfile: Dockerfile.dev
@@ -11,7 +11,7 @@ services:
           path: .
           target: /app
 
-  react-prod:
+  solid-prod:
     build:
       context: .
       dockerfile: Dockerfile
@@ -19,7 +19,7 @@ services:
     ports:
       - '8080:8080'
 
-  react-test:
+  solid-test:
     build:
       context: .
       dockerfile: Dockerfile.dev

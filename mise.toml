@@ -49,7 +49,7 @@ run = "npm run openapi:generator"
 
 [tasks.up]
 description = "Start the dev container with watch"
-run = "docker compose up --build --watch react-dev"
+run = "docker compose up --build --watch solid-dev"
 
 [tasks."android:setup"]
 description = "Install the Android SDK packages the project needs"
