@@ -1,5 +1,6 @@
 import type { Mock } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { createSignal, flush } from 'solid-js';
+import { render, waitFor } from '@solidjs/testing-library';
 import { Chart } from './chart';
 
 const instances: { render: Mock; updateOptions: Mock; destroy: Mock }[] = [];
@@ -18,11 +19,13 @@ describe('Chart', () => {
   beforeEach(() => (instances.length = 0));
 
   it('renders once, updates on new options and destroys on unmount', async () => {
-    const { rerender, unmount } = render(<Chart options={{}} />);
+    const [options, setOptions] = createSignal({});
+    const { unmount } = render(() => <Chart options={options()} />);
     await waitFor(() => expect(instances).toHaveLength(1));
     expect(instances[0].render).toHaveBeenCalledTimes(1);
 
-    rerender(<Chart options={{ title: { text: 'x' } }} />);
+    setOptions({ title: { text: 'x' } });
+    flush();
     expect(instances[0].updateOptions).toHaveBeenLastCalledWith({ title: { text: 'x' } }, false, true);
 
     unmount();
@@ -30,7 +33,7 @@ describe('Chart', () => {
   });
 
   it('creates nothing when unmounted before apexcharts loads', async () => {
-    render(<Chart options={{}} />).unmount();
+    render(() => <Chart options={{}} />).unmount();
     await new Promise(r => setTimeout(r, 50));
     expect(instances).toHaveLength(0);
   });

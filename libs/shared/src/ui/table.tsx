@@ -1,61 +1,59 @@
-import { Key, ReactNode } from 'react';
+import { For, merge, Show } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 
 interface TableProps<T extends object> {
   data: T[];
-  rowKey: (item: T) => Key;
-  header?: ReactNode;
-  renderRow?: (item: T) => ReactNode;
+  header?: JSX.Element;
+  renderRow?: (item: T) => JSX.Element;
   /** Makes the table scroll within `maxHeight` and fires when scrolled within `threshold` px of the end. */
   onNearEnd?: () => void;
   maxHeight?: string;
   threshold?: number;
 }
 
-export function Table<T extends object>({
-  data,
-  rowKey,
-  header,
-  renderRow,
-  onNearEnd,
-  maxHeight = '70vh',
-  threshold = 100,
-}: Readonly<TableProps<T>>) {
-  const scrollStyle = onNearEnd ? { maxHeight, height: maxHeight, overflowY: 'auto' as const, display: 'block' } : {};
+export function Table<T extends object>(raw: Readonly<TableProps<T>>) {
+  const props = merge({ maxHeight: '70vh', threshold: 100 }, raw);
+  const scrollStyle = () =>
+    props.onNearEnd
+      ? { 'max-height': props.maxHeight, height: props.maxHeight, 'overflow-y': 'auto' as const, display: 'block' }
+      : {};
 
   return (
-    <div className="relative overflow-x-auto shadow-md sm:rounded-lg">
+    <div class="relative overflow-x-auto shadow-md sm:rounded-lg">
       <table
-        style={scrollStyle}
+        style={scrollStyle()}
         onScroll={e => {
           const el = e.currentTarget;
-          if (el.scrollHeight - el.scrollTop - el.clientHeight < threshold) onNearEnd?.();
+          if (el.scrollHeight - el.scrollTop - el.clientHeight < props.threshold) props.onNearEnd?.();
         }}
-        className="w-full text-sm text-left rtl:text-right text-gray-500 dark:text-gray-400">
-        <thead className="text-xs sticky top-0 text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+        class="w-full text-sm text-left rtl:text-right text-gray-500 dark:text-gray-400">
+        <thead class="text-xs sticky top-0 text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
           <tr>
-            {data.length > 0 &&
-              (header ??
-                Object.keys(data[0]).map(key => (
-                  <th key={key} scope="col" className="px-6 py-3">
-                    {key}
-                  </th>
-                )))}
+            <Show when={props.data.length > 0}>
+              {props.header ?? (
+                <For each={Object.keys(props.data[0])}>
+                  {key => (
+                    <th scope="col" class="px-6 py-3">
+                      {key}
+                    </th>
+                  )}
+                </For>
+              )}
+            </Show>
           </tr>
         </thead>
         <tbody>
-          {data.map(item => (
-            <tr
-              key={rowKey(item)}
-              className="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600">
-              {renderRow
-                ? renderRow(item)
-                : Object.entries(item).map(([key, value]) => (
-                    <td key={key} className="px-6 py-4">
-                      {String(value)}
-                    </td>
-                  ))}
-            </tr>
-          ))}
+          <For each={props.data}>
+            {item => (
+              <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600">
+                {props.renderRow ? (
+                  props.renderRow(item)
+                ) : (
+                  <For each={Object.values(item)}>{value => <td class="px-6 py-4">{String(value)}</td>}</For>
+                )}
+              </tr>
+            )}
+          </For>
         </tbody>
       </table>
     </div>

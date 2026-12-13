@@ -56,14 +56,14 @@
     }
   ],
   "generators": {
-    "@nx/react:application": {
+    "@nx/js:application": {
       "style": "css",
       "linter": "eslint",
       "bundler": "vite",
       "unitTestRunner": "vitest",
       "e2eTestRunner": "cypress"
     },
-    "@nx/react:library": {
+    "@nx/js:library": {
       "style": "css",
       "linter": "eslint",
       "unitTestRunner": "vitest"

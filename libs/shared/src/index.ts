@@ -7,3 +7,5 @@ export * from './ui/dropdown';
 export * from './ui/chart-lazy';
 export * from './use-page-title';
 export * from './use-prefers-dark';
+export * from './titled';
+export * from './redirect';

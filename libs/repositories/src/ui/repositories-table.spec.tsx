@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 
 // Fresh module per test: the repositories atom and the API cache are module-level.
 const load = async () => {
@@ -30,7 +30,7 @@ describe('RepositoriesTable', () => {
       })
     );
     const RepositoriesTable = await load();
-    render(<RepositoriesTable />);
+    render(() => <RepositoriesTable />);
     await waitFor(() => expect(screen.getByText('Repo')).toBeTruthy());
   });
 
@@ -38,7 +38,7 @@ describe('RepositoriesTable', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const RepositoriesTable = await load();
-    render(<RepositoriesTable />);
+    render(() => <RepositoriesTable />);
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
@@ -53,7 +53,7 @@ describe('RepositoriesTable', () => {
       .mockResolvedValue({ ok: false, status: 403 });
     vi.stubGlobal('fetch', fetchMock);
     const RepositoriesTable = await load();
-    const { container } = render(<RepositoriesTable />);
+    const { container } = render(() => <RepositoriesTable />);
     await waitFor(() => expect(screen.getByText('Repo1')).toBeTruthy());
     fireEvent.scroll(container.querySelector('table') as HTMLElement);
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(1), { timeout: 5000 });

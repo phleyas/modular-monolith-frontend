@@ -1,13 +1,13 @@
 import type { ApexOptions } from 'apexcharts';
-import { lazy, Suspense } from 'react';
+import { lazy, Loading } from 'solid-js';
 
 // Split out so Effect and apexcharts stay out of the entry chunk until a chart renders.
-const Inner = lazy(() => import('./chart').then(m => ({ default: m.Chart })));
+const Inner = lazy(() => import('./chart'), { export: 'Chart' });
 
-export function ChartLazy({ options }: Readonly<{ options: ApexOptions }>) {
+export function ChartLazy(props: Readonly<{ options: ApexOptions }>) {
   return (
-    <Suspense fallback={null}>
-      <Inner options={options} />
-    </Suspense>
+    <Loading fallback={null}>
+      <Inner options={props.options} />
+    </Loading>
   );
 }

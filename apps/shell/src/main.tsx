@@ -1,11 +1,6 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
-import { appRoutes } from './app/app.routes';
+import { render } from '@solidjs/web';
+import { App } from './app/app';
+import { Router } from './app/app.routes';
 import './styles.css';
 
-createRoot(document.getElementById('root') as HTMLElement).render(
-  <StrictMode>
-    <RouterProvider router={createBrowserRouter(appRoutes)} />
-  </StrictMode>
-);
+render(() => <Router>{props => <App>{props.children}</App>}</Router>, document.getElementById('root') as HTMLElement);

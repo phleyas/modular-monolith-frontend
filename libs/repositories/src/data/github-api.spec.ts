@@ -36,7 +36,7 @@ describe('GithubApiResponseRaw (properties)', () => {
     const required = ['id', 'name', 'full_name', 'stargazers_count', 'open_issues_count', 'owner'] as const;
     fc.assert(
       fc.property(repo, fc.constantFrom(...required), (item, field) => {
-        const { [field]: _removed, ...broken } = item;
+        const broken = { ...item, [field]: undefined };
         expect(() => decode({ total_count: 1, incomplete_results: false, items: [broken] })).toThrow();
       })
     );

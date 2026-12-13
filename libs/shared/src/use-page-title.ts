@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { onSettled } from 'solid-js';
 
 export function usePageTitle(title: string): void {
-  useEffect(() => {
+  onSettled(() => {
     document.title = title;
-  }, [title]);
+  });
 }

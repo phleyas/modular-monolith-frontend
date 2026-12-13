@@ -1,50 +1,38 @@
 import { Dashboard } from '@frontend/air-quality/dashboard';
 import { RepositoriesTable } from '@frontend/repositories';
-import {
-  IonApp,
-  IonContent,
-  IonFooter,
-  IonHeader,
-  IonLabel,
-  IonPage,
-  IonSegment,
-  IonSegmentButton,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/react';
-import { useState } from 'react';
+import { createSignal, Show } from 'solid-js';
 
 type Tab = 'trending-repositories' | 'air-quality';
 
 const TITLES: Record<Tab, string> = { 'trending-repositories': 'Trending Repositories', 'air-quality': 'Air Quality' };
 
 export function App() {
-  const [tab, setTab] = useState<Tab>('trending-repositories');
+  const [tab, setTab] = createSignal<Tab>('trending-repositories');
 
   return (
-    <IonApp>
-      <IonPage>
-        <IonHeader>
-          <IonToolbar>
-            <IonTitle>{TITLES[tab]}</IonTitle>
-          </IonToolbar>
-        </IonHeader>
-        <IonContent className="ion-padding">
-          {tab === 'trending-repositories' ? <RepositoriesTable /> : <Dashboard />}
-        </IonContent>
-        <IonFooter>
-          <IonToolbar>
-            <IonSegment value={tab} onIonChange={e => setTab(e.detail.value as Tab)}>
-              <IonSegmentButton value="trending-repositories">
-                <IonLabel>Repos</IonLabel>
-              </IonSegmentButton>
-              <IonSegmentButton value="air-quality">
-                <IonLabel>Air Quality</IonLabel>
-              </IonSegmentButton>
-            </IonSegment>
-          </IonToolbar>
-        </IonFooter>
-      </IonPage>
-    </IonApp>
+    <ion-app>
+      <ion-header>
+        <ion-toolbar>
+          <ion-title>{TITLES[tab()]}</ion-title>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="ion-padding">
+        <Show when={tab() === 'trending-repositories'} fallback={<Dashboard />}>
+          <RepositoriesTable />
+        </Show>
+      </ion-content>
+      <ion-footer>
+        <ion-toolbar>
+          <ion-segment value={tab()} onIonChange={(e: CustomEvent) => setTab(e.detail.value as Tab)}>
+            <ion-segment-button value="trending-repositories">
+              <ion-label>Repos</ion-label>
+            </ion-segment-button>
+            <ion-segment-button value="air-quality">
+              <ion-label>Air Quality</ion-label>
+            </ion-segment-button>
+          </ion-segment>
+        </ion-toolbar>
+      </ion-footer>
+    </ion-app>
   );
 }

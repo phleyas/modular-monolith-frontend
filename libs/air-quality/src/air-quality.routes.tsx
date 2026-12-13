@@ -1,32 +1,24 @@
-import { usePageTitle } from '@frontend/shared';
-import { ComponentType } from 'react';
-import { Navigate, RouteObject } from 'react-router-dom';
+import { Redirect, titled } from '@frontend/shared';
+import { lazy } from 'solid-js';
 
-const titled = (title: string, load: () => Promise<ComponentType>) => async () => {
-  const Page = await load();
-  return {
-    Component: () => {
-      usePageTitle(title);
-      return <Page />;
-    },
-  };
-};
-
-export const airQualityRoutes: RouteObject[] = [
-  { index: true, element: <Navigate to="dashboard" replace /> },
+export const airQualityRoutes = [
+  { path: '/', component: () => <Redirect to="/air-quality/dashboard" /> },
   {
-    path: 'dashboard',
-    lazy: titled('Köstner - Air quality - Dashboard', async () => (await import('./ui/dashboard')).Dashboard),
+    path: '/dashboard',
+    component: lazy(async () => ({
+      default: titled('Köstner - Air quality - Dashboard', (await import('./ui/dashboard')).Dashboard),
+    })),
   },
   {
-    path: 'sensors',
-    lazy: titled('Köstner - Air quality - Sensors', async () => (await import('./ui/sensors-table')).SensorsTable),
+    path: '/sensors',
+    component: lazy(async () => ({
+      default: titled('Köstner - Air quality - Sensors', (await import('./ui/sensors-table')).SensorsTable),
+    })),
   },
   {
-    path: 'locations',
-    lazy: titled(
-      'Köstner - Air quality - Locations',
-      async () => (await import('./ui/locations-table')).LocationsTable
-    ),
+    path: '/locations',
+    component: lazy(async () => ({
+      default: titled('Köstner - Air quality - Locations', (await import('./ui/locations-table')).LocationsTable),
+    })),
   },
 ];

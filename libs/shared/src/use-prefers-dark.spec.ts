@@ -1,4 +1,5 @@
-import { act, renderHook } from '@testing-library/react';
+import { flush } from 'solid-js';
+import { renderHook } from '@solidjs/testing-library';
 import { usePrefersDark } from './use-prefers-dark';
 
 describe('usePrefersDark', () => {
@@ -13,14 +14,14 @@ describe('usePrefersDark', () => {
       removeEventListener: (_: string, cb: () => void) => listeners.delete(cb),
     }));
 
-    const { result } = renderHook(() => usePrefersDark());
-    expect(result.current).toBe(false);
+    const { result: dark } = renderHook(() => usePrefersDark());
+    flush();
+    expect(dark()).toBe(false);
 
-    act(() => {
-      matches = true;
-      listeners.forEach(cb => cb());
-    });
-    expect(result.current).toBe(true);
+    matches = true;
+    listeners.forEach(cb => cb());
+    flush();
+    expect(dark()).toBe(true);
 
     vi.unstubAllGlobals();
   });

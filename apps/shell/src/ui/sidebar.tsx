@@ -1,72 +1,50 @@
-import { NavLink } from 'react-router-dom';
-
-export function Sidebar({ airQuality }: Readonly<{ airQuality: boolean }>) {
+export function Sidebar(props: Readonly<{ airQuality: boolean }>) {
   return (
     <aside
       id="logo-sidebar"
-      className={`${
-        airQuality ? '' : 'block sm:hidden'
+      class={`${
+        props.airQuality ? '' : 'block sm:hidden'
       } fixed top-0 left-0 z-40 w-64 h-screen pt-20 transition-transform -translate-x-full bg-white border-r border-gray-200 sm:translate-x-0 dark:bg-gray-800 dark:border-gray-700`}
       aria-label="Sidebar">
-      <div className="h-full px-3 pb-4 overflow-y-auto bg-white dark:bg-gray-800">
-        <ul className="space-y-2 font-medium">
+      <div class="h-full px-3 pb-4 overflow-y-auto bg-white dark:bg-gray-800">
+        <ul class="space-y-2 font-medium">
           {/* only show if screen is small */}
-          <li className="block sm:hidden">
-            <NavLink
-              to="/home"
-              className={({ isActive }) =>
-                `flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group cursor-pointer ${
-                  isActive ? 'bg-gray-100 dark:bg-gray-700' : ''
-                }`
-              }>
-              <span className="ms-3">Home</span>
-            </NavLink>
+          <li class="block sm:hidden">
+            <a
+              href="/home"
+              class="flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group cursor-pointer data-active:bg-gray-100 dark:data-active:bg-gray-700">
+              <span class="ms-3">Home</span>
+            </a>
           </li>
-          <li className="block sm:hidden">
-            <NavLink
-              to="/trending-repositories"
-              className={({ isActive }) =>
-                `flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group cursor-pointer ${
-                  isActive ? 'bg-gray-100 dark:bg-gray-700' : ''
-                }`
-              }>
-              <span className="ms-3">Trending repositories</span>
-            </NavLink>
+          <li class="block sm:hidden">
+            <a
+              href="/trending-repositories"
+              class="flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group cursor-pointer data-active:bg-gray-100 dark:data-active:bg-gray-700">
+              <span class="ms-3">Trending repositories</span>
+            </a>
           </li>
           {/* END only show if screen is small */}
           <li>
-            <NavLink
-              to="/air-quality/dashboard"
-              className={({ isActive }) =>
-                `flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group cursor-pointer ${
-                  isActive ? 'bg-gray-100 dark:bg-gray-700' : ''
-                }`
-              }>
-              <span className="ms-3">Dashboard</span>
-            </NavLink>
+            <a
+              href="/air-quality/dashboard"
+              class="flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group cursor-pointer data-active:bg-gray-100 dark:data-active:bg-gray-700">
+              <span class="ms-3">Dashboard</span>
+            </a>
           </li>
 
           <li>
-            <NavLink
-              to="/air-quality/sensors"
-              className={({ isActive }) =>
-                `flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group cursor-pointer ${
-                  isActive ? 'bg-gray-100 dark:bg-gray-700' : ''
-                }`
-              }>
-              <span className="ms-3">Sensors</span>
-            </NavLink>
+            <a
+              href="/air-quality/sensors"
+              class="flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group cursor-pointer data-active:bg-gray-100 dark:data-active:bg-gray-700">
+              <span class="ms-3">Sensors</span>
+            </a>
           </li>
           <li>
-            <NavLink
-              to="/air-quality/locations"
-              className={({ isActive }) =>
-                `flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group cursor-pointer ${
-                  isActive ? 'bg-gray-100 dark:bg-gray-700' : ''
-                }`
-              }>
-              <span className="ms-3">Locations</span>
-            </NavLink>
+            <a
+              href="/air-quality/locations"
+              class="flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group cursor-pointer data-active:bg-gray-100 dark:data-active:bg-gray-700">
+              <span class="ms-3">Locations</span>
+            </a>
           </li>
         </ul>
       </div>
