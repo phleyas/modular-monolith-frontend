@@ -24,10 +24,10 @@ docs for more detail on building and pushing.
 
 ### Deploying
 
+sudo docker compose build solid-prod
+
 sudo docker ps
 
 sudo docker kill [container-id]
 
-sudo docker compose build react-prod
-
-sudo docker run -d -p 4200:8080 shell
+sudo docker run -d -p 8080:8080 shell
