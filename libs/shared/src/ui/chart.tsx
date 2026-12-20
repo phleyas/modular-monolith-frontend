@@ -6,17 +6,31 @@ export type { ChartConfig };
 type Config<K extends ChartConfig['kind']> = Extract<ChartConfig, { kind: K }>;
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const OUT = '0.33 1 0.68 1';
-const BACK = '0.34 1.56 0.64 1';
-const spline = (...splines: string[]) => ({ calcMode: 'spline', keySplines: splines.join(';') } as const);
+const OUT = 'cubic-bezier(0.33, 1, 0.68, 1)';
+const BACK = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 
-/** Stable ref callback: fades the element in once on mount, after `data-delay` ms. */
-const reveal = (el: HTMLElement | null) => {
-  if (el && !still()) {
-    el.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 500,
-      delay: Number(el.dataset.delay ?? 0),
-      easing: 'ease-out',
+const ANIMATIONS: Record<string, { keyframes: Keyframe[]; duration: number; easing?: string }> = {
+  fade: { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 500, easing: 'ease-out' },
+  grow: {
+    keyframes: [
+      { transform: 'scale(0.001)', offset: 0.15, easing: OUT },
+      { transform: 'scale(1.06)', offset: 0.6, easing: OUT },
+      { transform: 'scale(1)' },
+    ],
+    duration: 1500,
+  },
+  pop: { keyframes: [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], duration: 300, easing: BACK },
+  wipe: { keyframes: [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], duration: 900, easing: OUT },
+};
+
+// Stable ref callback (no per-render identity change, so state updates never replay it). Web Animations, not SMIL: SMIL's clock doesn't reliably start on SVG inserted after a data load.
+const play = (el: Element | null) => {
+  const spec = el && ANIMATIONS[(el as HTMLElement | SVGElement).dataset.anim ?? ''];
+  if (el && spec && !still()) {
+    el.animate(spec.keyframes, {
+      duration: spec.duration,
+      easing: spec.easing,
+      delay: Number((el as HTMLElement | SVGElement).dataset.delay ?? 0),
       fill: 'backwards',
     });
   }
@@ -32,7 +46,6 @@ function RadarChart({ config }: Readonly<{ config: Config<'radar'> }>) {
   const gradient = useId();
   const grid = dark ? '#4b5563' : '#d1d5db';
   const ring = (r: number) => points.map(p => `${p.axisX * r},${-p.axisY * r}`).join(' ');
-  const animate = !still();
   const shape = points.map(p => `${p.x},${-p.y}`).join(' ');
 
   const place = (x: number, y: number) => ({
@@ -57,8 +70,7 @@ function RadarChart({ config }: Readonly<{ config: Config<'radar'> }>) {
               <stop offset="1" stopColor={PALETTE[0]} stopOpacity="0.45" />
             </radialGradient>
           </defs>
-          <g>
-            {animate && <animate attributeName="opacity" from="0" to="1" dur="0.5s" fill="freeze" />}
+          <g ref={play} data-anim="fade">
             {points.length >= 3 &&
               RADAR_RINGS.map(r => (
                 <polygon
@@ -83,18 +95,7 @@ function RadarChart({ config }: Readonly<{ config: Config<'radar'> }>) {
             ))}
           </g>
           {points.length >= 3 && (
-            <g>
-              {animate && (
-                <animateTransform
-                  attributeName="transform"
-                  type="scale"
-                  dur="1.5s"
-                  fill="freeze"
-                  values="0.001;0.001;1.06;1"
-                  keyTimes="0;0.15;0.6;1"
-                  {...spline('0 0 1 1', OUT, OUT)}
-                />
-              )}
+            <g ref={play} data-anim="grow">
               <polygon
                 points={shape}
                 fill={`url(#${gradient})`}
@@ -107,29 +108,23 @@ function RadarChart({ config }: Readonly<{ config: Config<'radar'> }>) {
           {points.map((p, i) => (
             <g key={items[i].label} transform={`translate(${p.x} ${-p.y})`}>
               <circle
+                ref={play}
+                data-anim="pop"
+                data-delay={900 + (375 * i) / points.length}
+                className="[transform-box:fill-box] [transform-origin:center]"
                 r="0.04"
                 fill={PALETTE[i % PALETTE.length]}
                 stroke={dark ? '#111827' : '#ffffff'}
-                strokeWidth="0.02">
-                {animate && (
-                  <animateTransform
-                    attributeName="transform"
-                    type="scale"
-                    dur="1.5s"
-                    fill="freeze"
-                    values="0;0;1"
-                    keyTimes={`0;${0.6 + (0.25 * i) / points.length};${0.8 + (0.25 * i) / points.length}`}
-                    {...spline('0 0 1 1', BACK)}
-                  />
-                )}
-              </circle>
+                strokeWidth="0.02"
+              />
             </g>
           ))}
         </svg>
         {items.map((item, i) => (
           <span
             key={item.label}
-            ref={reveal}
+            ref={play}
+            data-anim="fade"
             data-delay={600 + i * 80}
             className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center text-xs leading-tight text-gray-500 dark:text-gray-400"
             style={place(points[i].axisX * LABEL_RADIUS, points[i].axisY * LABEL_RADIUS)}>
@@ -159,7 +154,6 @@ function AreaChart({ config }: Readonly<{ config: Config<'area'> }>) {
   const [hover, setHover] = useState<number>();
   const layout = useMemo(() => areaLayout(points), [points]);
   const gradient = useId();
-  const animate = !still();
   const color = PALETTE[0];
   const curve = useMemo(() => smooth(layout.xs, layout.ys), [layout]);
   const line = curve.xs.map((x, i) => `${i ? 'L' : 'M'}${x * 100} ${100 - curve.ys[i] * 100}`).join('');
@@ -209,9 +203,15 @@ function AreaChart({ config }: Readonly<{ config: Config<'area'> }>) {
             </linearGradient>
           </defs>
           <clipPath id={`${gradient}-clip`}>
-            <rect x="-5" y="-10" width={animate ? 0 : 110} height="120">
-              {animate && <animate attributeName="width" from="0" to="110" dur="0.9s" fill="freeze" {...spline(OUT)} />}
-            </rect>
+            <rect
+              ref={play}
+              data-anim="wipe"
+              className="[transform-box:fill-box] [transform-origin:left]"
+              x="-5"
+              y="-10"
+              width="110"
+              height="120"
+            />
           </clipPath>
           <g clipPath={`url(#${gradient}-clip)`}>
             <path d={fill} fill={`url(#${gradient})`} />
@@ -229,7 +229,8 @@ function AreaChart({ config }: Readonly<{ config: Config<'area'> }>) {
         {layout.yTicks.map(t => (
           <span
             key={t.frac}
-            ref={reveal}
+            ref={play}
+            data-anim="fade"
             className={`${text} absolute -left-12 w-10 -translate-y-1/2 text-right`}
             style={{ bottom: `${t.frac * 100}%` }}>
             {t.value.toFixed(1)}
@@ -238,7 +239,8 @@ function AreaChart({ config }: Readonly<{ config: Config<'area'> }>) {
         {layout.xTicks.map(t => (
           <span
             key={t.frac}
-            ref={reveal}
+            ref={play}
+            data-anim="fade"
             data-delay={300}
             className={`${text} absolute -bottom-6 -translate-x-1/2`}
             style={{ left: `${t.frac * 100}%` }}>
