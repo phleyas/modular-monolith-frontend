@@ -14,7 +14,7 @@ export function Dashboard() {
   const dark = usePrefersDark();
   const config = useMemo<ChartConfig>(
     () => ({
-      kind: 'radial',
+      kind: 'radar',
       dark,
       items: sensors.flatMap(sensor => {
         const value = sensor.latest?.value;

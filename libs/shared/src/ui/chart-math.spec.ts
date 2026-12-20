@@ -1,4 +1,4 @@
-import { areaLayout, smooth, sweep } from './chart-math';
+import { areaLayout, radarPoints, smooth } from './chart-math';
 
 describe('chart-math', () => {
   it('normalises area points to 0..1', () => {
@@ -17,11 +17,6 @@ describe('chart-math', () => {
     expect(l.xs).toEqual([0.5]);
     expect(l.ys).toEqual([0]);
   });
-
-  it('clamps radial sweep to 270°', () => {
-    expect(sweep(200)).toBeCloseTo(1.5 * Math.PI);
-    expect(sweep(-5)).toBe(0);
-  });
 });
 
 describe('smooth', () => {
@@ -38,5 +33,20 @@ describe('smooth', () => {
 
   it('returns short inputs unchanged', () => {
     expect(smooth([0, 1], [0, 1])).toEqual({ xs: [0, 1], ys: [0, 1] });
+  });
+});
+
+describe('radarPoints', () => {
+  it('puts the first axis at the top and scales radius by value/max', () => {
+    const [a, b, c] = radarPoints([10, 5, 0]);
+    expect(a.x).toBeCloseTo(0);
+    expect(a.y).toBeCloseTo(1);
+    expect(Math.hypot(b.x, b.y)).toBeCloseTo(0.5);
+    expect(Math.hypot(c.x, c.y)).toBe(0);
+  });
+
+  it('treats negative and all-zero values as the centre without NaN', () => {
+    const pts = radarPoints([-3, 0]);
+    pts.forEach(p => expect(Math.abs(p.x) + Math.abs(p.y)).toBe(0));
   });
 });

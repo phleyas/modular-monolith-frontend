@@ -4,7 +4,7 @@ export interface Point {
 }
 
 export type ChartConfig =
-  | { kind: 'radial'; dark: boolean; items: { label: string; value: number; unit: string }[] }
+  | { kind: 'radar'; dark: boolean; items: { label: string; value: number; unit: string }[] }
   | { kind: 'area'; dark: boolean; name: string; unit: string; points: Point[] };
 
 export const PALETTE = ['#1c64f2', '#16bdca', '#9061f9', '#fdba8c', '#e74694', '#31c48d', '#ff5a1f', '#7e3af2'];
@@ -27,9 +27,6 @@ export function areaLayout(points: Point[]) {
     xTicks: range(TICKS, i => ({ frac: i / (TICKS - 1), time: minX + (dx * i) / (TICKS - 1) })),
   };
 }
-
-/** Radial bar: values are percentages (0-100) over a 270° sweep, as before. */
-export const sweep = (value: number) => (Math.min(Math.max(value, 0), 100) / 100) * 1.5 * Math.PI;
 
 /** Monotone cubic (Fritsch–Carlson) resampling: passes through every point and never overshoots between them. */
 export function smooth(xs: number[], ys: number[], steps = 8) {
@@ -72,4 +69,14 @@ export function smooth(xs: number[], ys: number[], steps = 8) {
   outX.push(xs[n - 1]);
   outY.push(ys[n - 1]);
   return { xs: outX, ys: outY };
+}
+
+/** Unit-circle vertices for a radar chart: axis i points clockwise from the top, radius is value/max (0 for non-positive). */
+export function radarPoints(values: number[]) {
+  const max = Math.max(...values, 1);
+  return values.map((v, i) => {
+    const angle = (i / values.length) * 2 * Math.PI;
+    const r = Math.max(v, 0) / max;
+    return { axisX: Math.sin(angle), axisY: Math.cos(angle), x: Math.sin(angle) * r, y: Math.cos(angle) * r };
+  });
 }

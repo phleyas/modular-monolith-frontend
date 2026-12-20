@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { areaLayout, ChartConfig, PALETTE, smooth, sweep } from './chart-math';
+import { areaLayout, ChartConfig, PALETTE, radarPoints, smooth } from './chart-math';
 
 type Config<K extends ChartConfig['kind']> = Extract<ChartConfig, { kind: K }>;
 
 const ANIMATION_MS = 700;
-const SEGMENTS = 64;
+const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
+const linear = (t: number) => t;
+const easeOutBack = (t: number) =>
+  1 + (Math.min(Math.max(t, 0), 1) - 1) ** 3 * 2.70158 + (Math.min(Math.max(t, 0), 1) - 1) ** 2 * 1.70158;
+const phase = (t: number, from: number, to: number) => Math.min(Math.max((t - from) / (to - from), 0), 1);
 const LINE_PX = 3;
 const Y_RANGE = 1.1; // BOUNDS_AREA height in plot units
 const BOUNDS_UNIT: [number, number, number, number] = [0, 1, 1, 0];
@@ -15,10 +19,14 @@ function Canvas({
   build,
   className,
   bounds = BOUNDS_UNIT,
+  duration = ANIMATION_MS,
+  ease = easeOutCubic,
 }: Readonly<{
   build: (scene: THREE.Scene) => void | ((progress: number, width: number, height: number) => void);
   className?: string;
   bounds?: [number, number, number, number];
+  duration?: number;
+  ease?: (t: number) => number;
 }>) {
   const host = useRef<HTMLDivElement>(null);
 
@@ -43,8 +51,8 @@ function Canvas({
     if (update && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const start = performance.now();
       const tick = (now: number) => {
-        const t = Math.min((now - start) / ANIMATION_MS, 1);
-        progress = 1 - (1 - t) ** 3;
+        const t = Math.min((now - start) / duration, 1);
+        progress = ease(t);
         draw();
         if (t < 1) frame = requestAnimationFrame(tick);
       };
@@ -63,50 +71,153 @@ function Canvas({
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [build, bounds]);
+  }, [build, bounds, duration, ease]);
 
   return <div ref={host} className={className} />;
 }
 
 const BOUNDS_AREA: [number, number, number, number] = [0, 1, 1.05, -0.05];
-const BOUNDS_RADIAL: [number, number, number, number] = [-1, 1, 1, -1];
+const RADAR_RINGS = [0.25, 0.5, 0.75, 1];
+const RADAR_BOUNDS = 1.6;
+const RADAR_BOUNDS_ARR: [number, number, number, number] = [-RADAR_BOUNDS, RADAR_BOUNDS, RADAR_BOUNDS, -RADAR_BOUNDS];
+const LABEL_RADIUS = 1.22;
+const OUTLINE_W = 0.025;
+const BALL_R = 0.04;
+const RADAR_MS = 1500;
 
-function RadialChart({ config }: Readonly<{ config: Config<'radial'> }>) {
+function RadarChart({ config }: Readonly<{ config: Config<'radar'> }>) {
   const { items, dark } = config;
+  const points = useMemo(() => radarPoints(items.map(i => i.value)), [items]);
+
   const build = useCallback(
     (scene: THREE.Scene) => {
-      const fills: THREE.Mesh[] = [];
-      const step = 0.9 / Math.max(items.length, 1);
-      items.forEach((item, i) => {
-        const outer = 0.95 - i * step;
-        const inner = outer - step * 0.7;
-        // Mirrored so index order runs clockwise from the top, which lets drawRange animate the sweep.
-        const arc = (len: number, color: string) => {
-          if (len <= 0) return;
-          const mesh = new THREE.Mesh(
-            new THREE.RingGeometry(inner, outer, SEGMENTS, 1, Math.PI / 2, len),
-            new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
-          );
-          mesh.scale.x = -1;
-          scene.add(mesh);
-          return mesh;
-        };
-        arc(1.5 * Math.PI, dark ? '#374151' : '#f2f2f2');
-        const mesh = arc(sweep(item.value), PALETTE[i % PALETTE.length]);
-        if (mesh) fills.push(mesh);
+      const grid = new THREE.Color(dark ? '#4b5563' : '#d1d5db');
+      const flat = (color: THREE.ColorRepresentation, opacity = 1) =>
+        new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, side: THREE.DoubleSide });
+      const polygon = (r: number) =>
+        new THREE.ShapeGeometry(new THREE.Shape(points.map(p => new THREE.Vector2(p.axisX * r, p.axisY * r))));
+      const gridLine = new THREE.LineBasicMaterial({ color: grid, transparent: true, opacity: 0.8 });
+
+      const gridGroup = new THREE.Group();
+      scene.add(gridGroup);
+      // Banded background: each ring is a faint filled polygon stacked on the previous one.
+      const fades: { material: THREE.Material; base: number }[] = [{ material: gridLine, base: 0.8 }];
+      if (points.length >= 3) {
+        RADAR_RINGS.slice()
+          .reverse()
+          .forEach(r => {
+            const band = flat(grid, 0.12);
+            fades.push({ material: band, base: 0.12 });
+            gridGroup.add(new THREE.Mesh(polygon(r), band));
+          });
+      }
+      RADAR_RINGS.forEach(r =>
+        gridGroup.add(
+          new THREE.LineLoop(
+            new THREE.BufferGeometry().setFromPoints(points.map(p => new THREE.Vector3(p.axisX * r, p.axisY * r, 0))),
+            gridLine
+          )
+        )
+      );
+      points.forEach(p =>
+        gridGroup.add(
+          new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(p.axisX, p.axisY, 0)]),
+            gridLine
+          )
+        )
+      );
+
+      const color = PALETTE[0];
+      const group = new THREE.Group(); // data shape, grows from the centre
+      scene.add(group);
+      if (points.length >= 3) {
+        // Layered copies shrinking to the centre fake a radial gradient without per-vertex alpha.
+        const geometry = new THREE.ShapeGeometry(new THREE.Shape(points.map(p => new THREE.Vector2(p.x, p.y))));
+        [1, 0.75, 0.5, 0.25].forEach(k => {
+          const layer = new THREE.Mesh(geometry, flat(color, 0.14));
+          layer.scale.setScalar(k);
+          group.add(layer);
+        });
+      }
+      // Outline as quads of constant width (the canvas is square, so unit-space offsets are isotropic), plus discs to round the joins.
+      const edgeMaterial = flat(color);
+      points.forEach((p, i) => {
+        const q = points[(i + 1) % points.length];
+        const len = Math.hypot(q.x - p.x, q.y - p.y);
+        if (points.length < 2 || len === 0) return;
+        const edge = new THREE.Mesh(new THREE.PlaneGeometry(len, OUTLINE_W), edgeMaterial);
+        edge.position.set((p.x + q.x) / 2, (p.y + q.y) / 2, 0);
+        edge.rotation.z = Math.atan2(q.y - p.y, q.x - p.x);
+        group.add(edge);
       });
-      return (p: number) => fills.forEach(m => m.geometry.setDrawRange(0, Math.round(SEGMENTS * p) * 6));
+
+      const joint = new THREE.CircleGeometry(OUTLINE_W / 2, 16);
+      const halo = new THREE.CircleGeometry(BALL_R * 1.4, 32);
+      const dot = new THREE.CircleGeometry(BALL_R, 32);
+      const haloMaterial = flat(dark ? '#111827' : '#ffffff');
+      const markers = points.map((p, i) => {
+        const round = new THREE.Mesh(joint, edgeMaterial);
+        round.position.set(p.x, p.y, 0);
+        group.add(round);
+        const marker = new THREE.Group();
+        const ring = new THREE.Mesh(halo, haloMaterial);
+        const disc = new THREE.Mesh(dot, flat(PALETTE[i % PALETTE.length]));
+        ring.position.z = 0.01;
+        disc.position.z = 0.02;
+        marker.add(ring, disc);
+        scene.add(marker);
+        return marker;
+      });
+
+      // Staged: grid fades in, the shape grows with a slight overshoot, then markers pop in one by one.
+      return (t: number) => {
+        const g = easeOutCubic(phase(t, 0, 0.35));
+        fades.forEach(({ material, base }) => (material.opacity = base * g));
+        gridGroup.scale.setScalar(0.85 + 0.15 * g);
+        const k = Math.max(easeOutBack(phase(t, 0.2, 0.75)), 1e-3);
+        group.scale.setScalar(k);
+        markers.forEach((marker, i) => {
+          const start = 0.45 + (0.4 * i) / markers.length;
+          marker.position.set(points[i].x * k, points[i].y * k, 0);
+          marker.scale.setScalar(Math.max(easeOutBack(phase(t, start, start + 0.15)), 1e-3));
+        });
+      };
     },
-    [items, dark]
+    [points, dark]
   );
+
+  const place = (x: number, y: number) => ({
+    left: `${50 + (x / (2 * RADAR_BOUNDS)) * 100}%`,
+    top: `${50 - (y / (2 * RADAR_BOUNDS)) * 100}%`,
+  });
 
   return (
     <div
-      className="flex flex-wrap items-center justify-center gap-6"
+      className="flex flex-col items-center gap-4"
       role="img"
       aria-label={`Latest readings: ${items.map(i => `${i.label} ${i.value} ${i.unit}`).join(', ')}`}>
-      <Canvas build={build} bounds={BOUNDS_RADIAL} className="aspect-square w-full max-w-72 min-w-40 flex-1" />
-      <ul className="min-w-40 space-y-1 text-gray-900 dark:text-white">
+      <div className="relative aspect-square w-full max-w-80 min-w-40">
+        <Canvas
+          build={build}
+          bounds={RADAR_BOUNDS_ARR}
+          duration={RADAR_MS}
+          ease={linear}
+          className="absolute inset-0"
+        />
+        {items.map((item, i) => (
+          <span
+            key={item.label}
+            className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center text-xs leading-tight text-gray-500 dark:text-gray-400"
+            style={place(points[i].axisX * LABEL_RADIUS, points[i].axisY * LABEL_RADIUS)}>
+            <span className="block font-medium text-gray-900 dark:text-white">{item.label}</span>
+            <span className="block">
+              {item.value} {item.unit}
+            </span>
+          </span>
+        ))}
+      </div>
+      <ul className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-gray-900 dark:text-white">
         {items.map((item, i) => (
           <li key={item.label} className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} />
@@ -252,5 +363,5 @@ function AreaChart({ config }: Readonly<{ config: Config<'area'> }>) {
 }
 
 export function Chart({ config }: Readonly<{ config: ChartConfig }>) {
-  return config.kind === 'radial' ? <RadialChart config={config} /> : <AreaChart config={config} />;
+  return config.kind === 'radar' ? <RadarChart config={config} /> : <AreaChart config={config} />;
 }
