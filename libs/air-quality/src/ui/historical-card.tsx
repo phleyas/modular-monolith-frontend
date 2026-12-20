@@ -1,5 +1,5 @@
 import { useAtomValue } from '@effect/atom-react';
-import { ChartLazy, Dropdown, usePrefersDark } from '@frontend/shared';
+import { Card, ChartLazy, Dropdown, usePrefersDark } from '@frontend/shared';
 import { HourlyMeasurementDTO, SensorDTO } from '@frontend/open-api';
 import { ApexOptions } from 'apexcharts';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
@@ -15,6 +15,7 @@ interface HistoryState {
 
 const sensorName = (s?: SensorDTO) => s?.parameter?.displayName ?? s?.parameter?.name ?? '';
 
+const NO_MEASUREMENTS: HourlyMeasurementDTO[] = [];
 const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
 
 export function HistoricalCard({ sensors, className }: Readonly<{ sensors: SensorDTO[]; className?: string }>) {
@@ -32,7 +33,7 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
   const state: HistoryState = {
     loading: !AsyncResult.isNotInitial(result),
     error: AsyncResult.isFailure(result),
-    measurements: AsyncResult.getOrElse(result, (): HourlyMeasurementDTO[] => []),
+    measurements: AsyncResult.getOrElse(result, () => NO_MEASUREMENTS),
   };
 
   const dark = usePrefersDark();
@@ -73,10 +74,7 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
   }
 
   return (
-    <div
-      className={`${
-        className ?? ''
-      } w-full h-full p-2 bg-white border border-gray-200 rounded-lg shadow-sm dark:bg-gray-800 dark:border-gray-700`}>
+    <Card className={className}>
       <div className="flex items-center justify-between gap-2 px-2 pt-1">
         <div>
           <h3 className="text-md font-semibold text-gray-900 dark:text-white">Last {HOURS} hours</h3>
@@ -97,6 +95,6 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
         </div>
       </div>
       {body}
-    </div>
+    </Card>
   );
 }

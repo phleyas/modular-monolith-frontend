@@ -31,7 +31,7 @@ For a single project use `npx nx test <project>` / `npx nx lint <project>`.
 ## Conventions
 
 - State lives in React hooks/context (`libs/air-quality/src/state`); the API client is `typescript-fetch`. Prefer function components and hooks.
-- Styling: Tailwind 4 + Flowbite + Ionic React.
+- Styling: Tailwind 4 + Ionic React.
 - Import across libs via their path aliases from `tsconfig.base.json`, and respect Nx module-boundary lint rules.
 - To update the API client: refresh `swagger.json` from the running backend's Swagger, then `mise run openapi`, and commit the regenerated output.
 - Run `mise run lint` and `mise run test` before finishing a change.

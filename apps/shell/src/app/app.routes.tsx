@@ -1,13 +1,8 @@
 import { airQualityRoutes } from '@frontend/air-quality';
-import { usePageTitle } from '@frontend/shared';
+import { lazyTitled, Titled } from '@frontend/shared';
 import { Navigate, RouteObject } from 'react-router-dom';
 import { Home } from '../ui/home';
 import { App } from './app';
-
-function Titled({ title, children }: Readonly<{ title: string; children: React.ReactNode }>) {
-  usePageTitle(title);
-  return children;
-}
 
 export const appRoutes: RouteObject[] = [
   {
@@ -23,16 +18,10 @@ export const appRoutes: RouteObject[] = [
       },
       {
         path: 'trending-repositories',
-        lazy: async () => {
-          const { RepositoriesTable } = await import('@frontend/repositories');
-          return {
-            Component: () => (
-              <Titled title="Köstner - Trending GitHub Repositories">
-                <RepositoriesTable />
-              </Titled>
-            ),
-          };
-        },
+        lazy: lazyTitled(
+          'Köstner - Trending GitHub Repositories',
+          async () => (await import('@frontend/repositories')).RepositoriesTable
+        ),
       },
       { path: 'air-quality', children: airQualityRoutes },
       { index: true, element: <Navigate to="/air-quality" replace /> },

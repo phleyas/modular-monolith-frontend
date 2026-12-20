@@ -1,4 +1,4 @@
-import { ChartLazy, LoadingSpinner, usePrefersDark } from '@frontend/shared';
+import { Card, ChartLazy, LoadingSpinner, usePrefersDark } from '@frontend/shared';
 import { ApexOptions } from 'apexcharts';
 import { useMemo } from 'react';
 import { useAirQuality } from '../state/air-quality-atoms';
@@ -47,9 +47,9 @@ export function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
         {sensors.length > 0 && (
           <>
-            <div className="w-full h-full p-2 bg-white border border-gray-200 rounded-lg shadow-sm dark:bg-gray-800 dark:border-gray-700">
+            <Card>
               <ChartLazy options={chartOptions} />
-            </div>
+            </Card>
             <SensorsCard sensors={sensors} />
             <HistoricalCard className="md:col-span-2" sensors={sensors} />
           </>

@@ -40,11 +40,7 @@ export function SensorsTable() {
         }
         renderRow={row => (
           <>
-            <td className={TD}>
-              <button onClick={() => console.log('Sensor clicked:', row)} className="w-full text-left">
-                {row.name}
-              </button>
-            </td>
+            <td className={TD}>{row.name}</td>
             <td className={TD}>{short(row.datetimeFirst?.local)}</td>
             <td className={TD}>{short(row.datetimeLast?.local)}</td>
             <td className={TD}>{formatNumber(row.latest?.value, 3)}</td>

@@ -1,4 +1,5 @@
 import { SensorDTO } from '@frontend/open-api';
+import { Card } from '@frontend/shared';
 
 const HEALTHY_RANGES: Record<string, string> = {
   no2: '0-40 µg/m³',
@@ -18,7 +19,7 @@ export const formatNumber = (value: number | null | undefined, maxFractionDigits
 
 export function SensorsCard({ sensors }: Readonly<{ sensors: SensorDTO[] }>) {
   return (
-    <div className="w-full h-full p-2 bg-white border border-gray-200 rounded-lg shadow-sm dark:bg-gray-800 dark:border-gray-700">
+    <Card>
       <dl className="max-w-md mx-auto text-gray-900 dark:text-white">
         {sensors.map(sensor => (
           <div
@@ -39,6 +40,6 @@ export function SensorsCard({ sensors }: Readonly<{ sensors: SensorDTO[] }>) {
           </div>
         ))}
       </dl>
-    </div>
+    </Card>
   );
 }

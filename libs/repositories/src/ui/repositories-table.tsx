@@ -1,8 +1,8 @@
-import { AvatarPlaceholder, LoadingSpinner, Table } from '@frontend/shared';
+import { Avatar, LoadingSpinner, Table } from '@frontend/shared';
 import { useAtom } from '@effect/atom-react';
-import { Option } from 'effect';
+import { Effect, Fiber, Option } from 'effect';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GithubRepository } from '../data/github-api-response';
 import { repositoriesAtom } from '../data/repositories-atom';
 import { RepositoriesDetailsDialog } from './repositories-details-dialog';
@@ -16,7 +16,13 @@ export function RepositoriesTable() {
   const isLoading = result.waiting;
   const [selected, setSelected] = useState<GithubRepository>();
 
-  const onNearEnd = useMemo(() => debounce(() => load(), 300), [load]);
+  const pending = useRef<Fiber.Fiber<void>>(undefined);
+  useEffect(() => () => pending.current?.interruptUnsafe(), []);
+  const onNearEnd = useCallback(() => {
+    pending.current?.interruptUnsafe();
+    pending.current = Effect.runFork(Effect.sleep('300 millis').pipe(Effect.andThen(Effect.sync(() => load()))));
+  }, [load]);
+  const closeDialog = useCallback(() => setSelected(undefined), []);
 
   return (
     <>
@@ -36,19 +42,9 @@ export function RepositoriesTable() {
         renderRow={row => (
           <>
             <td className="flex items-center px-6 py-4 text-gray-900 whitespace-nowrap dark:text-white">
-              {row.owner.avatar_url ? (
-                <img
-                  className="w-10 h-10 rounded-full"
-                  src={row.owner.avatar_url}
-                  height={10}
-                  width={10}
-                  alt="avatar"
-                />
-              ) : (
-                <AvatarPlaceholder />
-              )}
+              <Avatar src={row.owner.avatar_url} />
               <div className="ps-3">
-                <button onClick={() => setSelected(row)} className="text-base font-semibold">
+                <button type="button" onClick={() => setSelected(row)} className="text-base font-semibold">
                   {row.name}
                 </button>
                 <div className="font-normal text-gray-500">{row.owner.login}</div>
@@ -64,15 +60,7 @@ export function RepositoriesTable() {
       />
 
       {isLoading && <LoadingSpinner />}
-      {selected && <RepositoriesDetailsDialog data={selected} onClose={() => setSelected(undefined)} />}
+      {selected && <RepositoriesDetailsDialog data={selected} onClose={closeDialog} />}
     </>
   );
-}
-
-function debounce(fn: () => void, ms: number): () => void {
-  let timer: ReturnType<typeof setTimeout>;
-  return () => {
-    clearTimeout(timer);
-    timer = setTimeout(fn, ms);
-  };
 }

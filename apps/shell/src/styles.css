@@ -1,9 +1,5 @@
 @import 'tailwindcss';
 @plugin "@tailwindcss/forms";
-@plugin "flowbite/plugin" {
-  forms: false;
-}
-@source "../../../node_modules/flowbite";
 @source "../../../libs";
 
 /* Tailwind 4 defaults buttons to cursor: default; restore the pointer (per the v4 upgrade guide). */

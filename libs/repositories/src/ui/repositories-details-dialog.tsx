@@ -1,5 +1,4 @@
-import { AvatarPlaceholder } from '@frontend/shared';
-import { useEffect } from 'react';
+import { Avatar, useDocumentEvent } from '@frontend/shared';
 import { GithubRepository } from '../data/github-api-response';
 
 const FIELDS: [string, (r: GithubRepository) => string | number | null, string?][] = [
@@ -16,11 +15,7 @@ export function RepositoriesDetailsDialog({
   data,
   onClose,
 }: Readonly<{ data: GithubRepository; onClose: () => void }>) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useDocumentEvent('keydown', e => e.key === 'Escape' && onClose());
 
   return (
     <dialog
@@ -61,11 +56,7 @@ export function RepositoriesDetailsDialog({
             </button>
           </div>
           <div className="p-4 md:p-5 space-y-4">
-            {data.owner.avatar_url ? (
-              <img className="w-10 h-10 rounded-full" src={data.owner.avatar_url} height={10} width={10} alt="avatar" />
-            ) : (
-              <AvatarPlaceholder />
-            )}
+            <Avatar src={data.owner.avatar_url} />
             <dl className="grid grid-cols-2 gap-x-8 max-w-md text-gray-900 divide-y divide-gray-200 dark:text-white dark:divide-gray-700">
               {FIELDS.map(([label, get, extra]) => (
                 <div key={label} className={`flex flex-col pt-3 ${extra ?? ''}`}>
