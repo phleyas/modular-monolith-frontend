@@ -161,7 +161,7 @@ function AreaChart({ spec }: Readonly<{ spec: Spec<'area'> }>) {
       aria-label={`${name} over time, ${points.length} readings`}>
       <p className={`${text} pl-2`}>{unit}</p>
       <div
-        className="relative ml-14 min-h-0 flex-1"
+        className="relative ml-14 mt-2 min-h-0 flex-1"
         style={{
           borderLeft: `1px solid ${dark ? '#374151' : '#e5e7eb'}`,
           borderBottom: `1px solid ${dark ? '#374151' : '#e5e7eb'}`,
