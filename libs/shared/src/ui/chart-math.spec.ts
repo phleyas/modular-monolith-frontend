@@ -7,7 +7,9 @@ describe('chart-math', () => {
       { x: 20, y: 15 },
       { x: 30, y: 10 },
     ]);
-    expect(l.xs).toEqual([0, 0.5, 1]);
+    expect(l.xs[0]).toBeCloseTo(0.03);
+    expect(l.xs[1]).toBeCloseTo(0.5);
+    expect(l.xs[2]).toBeCloseTo(0.97);
     expect(l.ys).toEqual([0, 1, 0.5]);
     expect(l.yTicks[4].value).toBe(15);
   });

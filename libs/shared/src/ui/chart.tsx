@@ -4,6 +4,8 @@ import { areaLayout, ChartSpec, PALETTE, sweep } from './chart-math';
 
 type Spec<K extends ChartSpec['kind']> = Extract<ChartSpec, { kind: K }>;
 
+const ANIMATION_MS = 700;
+const SEGMENTS = 64;
 const BOUNDS_UNIT: [number, number, number, number] = [0, 1, 1, 0];
 
 // Redrawn from scratch when `build` changes. shortcut: new WebGL context per update, fine for rare data/theme changes.
@@ -11,7 +13,11 @@ function Canvas({
   build,
   className,
   bounds = BOUNDS_UNIT,
-}: Readonly<{ build: (scene: THREE.Scene) => void; className?: string; bounds?: [number, number, number, number] }>) {
+}: Readonly<{
+  build: (scene: THREE.Scene) => void | ((progress: number) => void);
+  className?: string;
+  bounds?: [number, number, number, number];
+}>) {
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -19,17 +25,32 @@ function Canvas({
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(...bounds, -1, 1);
-    build(scene);
+    const update = build(scene);
+    let progress = 1;
     el.appendChild(renderer.domElement);
     renderer.domElement.style.cssText = 'width:100%;height:100%;display:block';
     const draw = () => {
       renderer.setSize(el.clientWidth, el.clientHeight, false);
       renderer.setPixelRatio(window.devicePixelRatio);
+      update?.(progress);
       renderer.render(scene, camera);
     };
     const observer = new ResizeObserver(draw);
     observer.observe(el);
+    let frame = 0;
+    if (update && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const start = performance.now();
+      const tick = (now: number) => {
+        const t = Math.min((now - start) / ANIMATION_MS, 1);
+        progress = 1 - (1 - t) ** 3;
+        draw();
+        if (t < 1) frame = requestAnimationFrame(tick);
+      };
+      progress = 0;
+      frame = requestAnimationFrame(tick);
+    }
     return () => {
+      cancelAnimationFrame(frame);
       observer.disconnect();
       scene.traverse(o => {
         if (o instanceof THREE.Mesh || o instanceof THREE.Line) {
@@ -52,18 +73,27 @@ function RadialChart({ spec }: Readonly<{ spec: Spec<'radial'> }>) {
   const { items, dark } = spec;
   const build = useCallback(
     (scene: THREE.Scene) => {
+      const fills: THREE.Mesh[] = [];
       const step = 0.9 / Math.max(items.length, 1);
       items.forEach((item, i) => {
         const outer = 0.95 - i * step;
         const inner = outer - step * 0.7;
+        // Mirrored so index order runs clockwise from the top, which lets drawRange animate the sweep.
         const arc = (len: number, color: string) => {
           if (len <= 0) return;
-          const geometry = new THREE.RingGeometry(inner, outer, 64, 1, Math.PI / 2 - len, len);
-          scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color })));
+          const mesh = new THREE.Mesh(
+            new THREE.RingGeometry(inner, outer, SEGMENTS, 1, Math.PI / 2, len),
+            new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+          );
+          mesh.scale.x = -1;
+          scene.add(mesh);
+          return mesh;
         };
         arc(1.5 * Math.PI, dark ? '#374151' : '#f2f2f2');
-        arc(sweep(item.value), PALETTE[i % PALETTE.length]);
+        const mesh = arc(sweep(item.value), PALETTE[i % PALETTE.length]);
+        if (mesh) fills.push(mesh);
       });
+      return (p: number) => fills.forEach(m => m.geometry.setDrawRange(0, Math.round(SEGMENTS * p) * 6));
     },
     [items, dark]
   );
@@ -107,9 +137,12 @@ function AreaChart({ spec }: Readonly<{ spec: Spec<'area'> }>) {
         )
       );
       fill.setIndex(l.xs.slice(1).flatMap((_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]));
-      scene.add(new THREE.Mesh(fill, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25 })));
+      const group = new THREE.Group();
+      scene.add(group);
+      group.add(new THREE.Mesh(fill, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25 })));
       const line = new THREE.BufferGeometry().setFromPoints(l.xs.map((x, i) => new THREE.Vector3(x, l.ys[i], 0)));
-      scene.add(new THREE.Line(line, new THREE.LineBasicMaterial({ color })));
+      group.add(new THREE.Line(line, new THREE.LineBasicMaterial({ color })));
+      return (p: number) => group.scale.setY(Math.max(p, 1e-4));
     },
     [points, color]
   );
