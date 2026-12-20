@@ -3,7 +3,7 @@ import { Card, Chart, ChartConfig, Dropdown, usePrefersDark } from '@frontend/sh
 import { HourlyMeasurementDTO, SensorDTO } from '@frontend/open-api';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
 import { useMemo, useState } from 'react';
-import { historyAtom, HOURS } from '../state/air-quality-atoms';
+import { historyAtom, RANGES } from '../state/air-quality-atoms';
 
 interface HistoryState {
   loading: boolean;
@@ -18,6 +18,7 @@ const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
 
 export function HistoricalCard({ sensors, className }: Readonly<{ sensors: SensorDTO[]; className?: string }>) {
   const [pickedSensorId, setPickedSensorId] = useState<number>();
+  const [hours, setHours] = useState(RANGES[0]);
 
   const selectedSensor = sensors.find(s => s.id === pickedSensorId) ?? sensors[0];
   const selectedSensorId = selectedSensor?.id;
@@ -27,7 +28,7 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
   const [mountedAt] = useState(Date.now);
   const isStale = lastReadingMs !== undefined && mountedAt - lastReadingMs > STALE_AFTER_MS;
 
-  const result = useAtomValue(historyAtom(selectedSensorId ?? undefined, lastReadingMs));
+  const result = useAtomValue(historyAtom(selectedSensorId ?? undefined, lastReadingMs, hours));
   const state: HistoryState = {
     loading: !AsyncResult.isNotInitial(result),
     error: AsyncResult.isFailure(result),
@@ -55,7 +56,7 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
   } else if (state.error) {
     body = <p className="p-6 text-center text-red-600">Could not load historical data.</p>;
   } else if (state.measurements.length === 0) {
-    body = <p className="p-6 text-center text-gray-500 dark:text-gray-400">No readings in this {HOURS} hour window.</p>;
+    body = <p className="p-6 text-center text-gray-500 dark:text-gray-400">No readings in this {hours} hour window.</p>;
   } else {
     body = <Chart config={config} />;
   }
@@ -64,7 +65,22 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
     <Card className={className}>
       <div className="flex items-center justify-between gap-2 px-2 pt-1">
         <div>
-          <h3 className="text-md font-semibold text-gray-900 dark:text-white">Last {HOURS} hours</h3>
+          <h3 className="text-md font-semibold text-gray-900 dark:text-white">Last {hours} hours</h3>
+          <div className="mt-1 flex gap-1">
+            {RANGES.map(h => (
+              <button
+                key={h}
+                type="button"
+                onClick={() => setHours(h)}
+                className={`rounded px-2 py-0.5 text-xs ${
+                  h === hours
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-100'
+                }`}>
+                {h}h
+              </button>
+            ))}
+          </div>
           {isStale && lastReading && (
             <p className="text-xs text-amber-600 dark:text-amber-400">
               Last reading {lastReading.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'medium' })}
