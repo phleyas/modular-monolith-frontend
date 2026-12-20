@@ -6,7 +6,8 @@ type Config<K extends ChartConfig['kind']> = Extract<ChartConfig, { kind: K }>;
 
 const ANIMATION_MS = 700;
 const SEGMENTS = 64;
-const LINE_HALF = 0.006;
+const LINE_PX = 3;
+const Y_RANGE = 1.1; // BOUNDS_AREA height in plot units
 const BOUNDS_UNIT: [number, number, number, number] = [0, 1, 1, 0];
 
 // Redrawn from scratch when `build` changes. shortcut: new WebGL context per update, fine for rare data/theme changes.
@@ -15,7 +16,7 @@ function Canvas({
   className,
   bounds = BOUNDS_UNIT,
 }: Readonly<{
-  build: (scene: THREE.Scene) => void | ((progress: number) => void);
+  build: (scene: THREE.Scene) => void | ((progress: number, width: number, height: number) => void);
   className?: string;
   bounds?: [number, number, number, number];
 }>) {
@@ -33,7 +34,7 @@ function Canvas({
     const draw = () => {
       renderer.setSize(el.clientWidth, el.clientHeight, false);
       renderer.setPixelRatio(window.devicePixelRatio);
-      update?.(progress);
+      update?.(progress, el.clientWidth, el.clientHeight);
       renderer.render(scene, camera);
     };
     const observer = new ResizeObserver(draw);
@@ -150,19 +151,29 @@ function AreaChart({ config }: Readonly<{ config: Config<'area'> }>) {
       fill.setIndex(c.xs.slice(1).flatMap((_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]));
       // Ribbon instead of THREE.Line, which is always 1px wide.
       const ribbon = new THREE.BufferGeometry();
-      ribbon.setAttribute(
-        'position',
-        new THREE.Float32BufferAttribute(
-          c.xs.flatMap((x, i) => [x, c.ys[i] + LINE_HALF, 0, x, c.ys[i] - LINE_HALF, 0]),
-          3
-        )
-      );
       ribbon.setIndex(fill.getIndex());
-      const group = new THREE.Group();
-      scene.add(group);
-      group.add(new THREE.Mesh(fill, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true })));
-      group.add(new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({ color })));
-      return (p: number) => group.scale.setY(Math.max(p, 1e-4));
+      const fillMesh = new THREE.Mesh(fill, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true }));
+      scene.add(fillMesh, new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({ color })));
+      // Rebuilt per frame: the offset is taken along the normal in pixel space, so the width stays constant on steep and flat parts.
+      return (p: number, w: number, h: number) => {
+        const ux = 1 / w;
+        const uy = Y_RANGE / h;
+        const n = c.xs.length;
+        const pos = new Float32Array(n * 6);
+        for (let i = 0; i < n; i++) {
+          const a = Math.max(i - 1, 0);
+          const b = Math.min(i + 1, n - 1);
+          const tx = (c.xs[b] - c.xs[a]) / ux;
+          const ty = ((c.ys[b] - c.ys[a]) * p) / uy;
+          const len = Math.hypot(tx, ty) || 1;
+          const ox = (((-ty / len) * LINE_PX) / 2) * ux;
+          const oy = (((tx / len) * LINE_PX) / 2) * uy;
+          const y = c.ys[i] * p;
+          pos.set([c.xs[i] + ox, y + oy, 0, c.xs[i] - ox, y - oy, 0], i * 6);
+        }
+        ribbon.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        fillMesh.scale.setY(Math.max(p, 1e-4));
+      };
     },
     [points, color]
   );
