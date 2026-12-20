@@ -1,13 +1,15 @@
-import type { ApexOptions } from 'apexcharts';
 import { lazy, Suspense } from 'react';
+import type { ChartSpec } from './chart-math';
 
-// Split out so Effect and apexcharts stay out of the entry chunk until a chart renders.
+export type { ChartSpec };
+
+// Split out so three.js stays out of the entry chunk until a chart renders.
 const Inner = lazy(() => import('./chart').then(m => ({ default: m.Chart })));
 
-export function ChartLazy({ options }: Readonly<{ options: ApexOptions }>) {
+export function ChartLazy({ spec }: Readonly<{ spec: ChartSpec }>) {
   return (
     <Suspense fallback={null}>
-      <Inner options={options} />
+      <Inner spec={spec} />
     </Suspense>
   );
 }

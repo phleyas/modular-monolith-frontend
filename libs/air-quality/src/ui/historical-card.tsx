@@ -1,11 +1,9 @@
 import { useAtomValue } from '@effect/atom-react';
-import { Card, ChartLazy, Dropdown, usePrefersDark } from '@frontend/shared';
+import { Card, ChartLazy, ChartSpec, Dropdown, usePrefersDark } from '@frontend/shared';
 import { HourlyMeasurementDTO, SensorDTO } from '@frontend/open-api';
-import { ApexOptions } from 'apexcharts';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
 import { useMemo, useState } from 'react';
 import { historyAtom, HOURS } from '../state/air-quality-atoms';
-import { ChartBuilder } from './chart-builder';
 
 interface HistoryState {
   loading: boolean;
@@ -37,30 +35,19 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
   };
 
   const dark = usePrefersDark();
-  const chartOptions = useMemo<ApexOptions>(() => {
-    const points = state.measurements
-      .filter(m => typeof m.value === 'number' && m.period?.datetimeTo?.utc)
-      .map(m => ({ x: (m.period?.datetimeTo?.utc as Date).getTime(), y: m.value as number }));
-    const units = selectedSensor?.parameter?.units ?? '';
-
-    const options = new ChartBuilder()
-      .setChartType('area')
-      .setSeries([
-        { name: selectedSensor?.parameter?.displayName ?? selectedSensor?.parameter?.name ?? '', data: points },
-      ])
-      .setTheme(dark)
-      .build();
-
-    return {
-      ...options,
-      chart: { ...options.chart, toolbar: { show: false }, zoom: { enabled: false } },
-      stroke: { curve: 'smooth', width: 2 },
-      dataLabels: { enabled: false },
-      xaxis: { type: 'datetime', labels: { datetimeUTC: false } },
-      yaxis: { labels: { formatter: (v: number) => v.toFixed(1) }, title: { text: units } },
-      tooltip: { x: { format: 'HH:mm' } },
-    };
-  }, [state.measurements, selectedSensor, dark]);
+  const spec = useMemo<ChartSpec>(
+    () => ({
+      kind: 'area',
+      dark,
+      name: sensorName(selectedSensor),
+      unit: selectedSensor?.parameter?.units ?? '',
+      points: state.measurements
+        .filter(m => typeof m.value === 'number' && m.period?.datetimeTo?.utc)
+        .map(m => ({ x: (m.period?.datetimeTo?.utc as Date).getTime(), y: m.value as number }))
+        .sort((a, b) => a.x - b.x),
+    }),
+    [state.measurements, selectedSensor, dark]
+  );
 
   let body;
   if (state.loading) {
@@ -70,7 +57,7 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
   } else if (state.measurements.length === 0) {
     body = <p className="p-6 text-center text-gray-500 dark:text-gray-400">No readings in this {HOURS} hour window.</p>;
   } else {
-    body = <ChartLazy options={chartOptions} />;
+    body = <ChartLazy spec={spec} />;
   }
 
   return (

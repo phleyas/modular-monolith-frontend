@@ -1,8 +1,7 @@
 import { Card, ChartLazy, LoadingSpinner, usePrefersDark } from '@frontend/shared';
-import { ApexOptions } from 'apexcharts';
+import type { ChartSpec } from '@frontend/shared';
 import { useMemo } from 'react';
 import { useAirQuality } from '../state/air-quality-atoms';
-import { ChartBuilder } from './chart-builder';
 import { HistoricalCard } from './historical-card';
 import { LocationsDropdown } from './locations-dropdown';
 import { SensorsCard } from './sensors-card';
@@ -13,22 +12,19 @@ export function Dashboard() {
   const isLoading = loadingLocations || loadingSensors;
 
   const dark = usePrefersDark();
-  const chartOptions = useMemo<ApexOptions>(() => {
-    const series = sensors
-      .map(sensor => sensor.latest?.value)
-      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
-    const labels = sensors.map(sensor => `${sensor.parameter?.name ?? 'n/a'}`);
-    const units = sensors.map(sensor => sensor.parameter?.units || '');
-
-    return new ChartBuilder()
-      .setChartType('radialBar')
-      .setSeries(series)
-      .setPlotOptions(units)
-      .setResponsive()
-      .setTheme(dark)
-      .setLabels(labels)
-      .build();
-  }, [sensors, dark]);
+  const spec = useMemo<ChartSpec>(
+    () => ({
+      kind: 'radial',
+      dark,
+      items: sensors.flatMap(sensor => {
+        const value = sensor.latest?.value;
+        return typeof value === 'number' && Number.isFinite(value)
+          ? [{ label: sensor.parameter?.name ?? 'n/a', value, unit: sensor.parameter?.units || '' }]
+          : [];
+      }),
+    }),
+    [sensors, dark]
+  );
 
   return (
     <>
@@ -48,7 +44,7 @@ export function Dashboard() {
         {sensors.length > 0 && (
           <>
             <Card>
-              <ChartLazy options={chartOptions} />
+              <ChartLazy spec={spec} />
             </Card>
             <SensorsCard sensors={sensors} />
             <HistoricalCard className="md:col-span-2" sensors={sensors} />
