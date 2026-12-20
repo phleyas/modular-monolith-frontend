@@ -9,9 +9,6 @@ export type ChartSpec =
 
 export const PALETTE = ['#1c64f2', '#16bdca', '#9061f9', '#fdba8c', '#e74694', '#31c48d', '#ff5a1f', '#7e3af2'];
 const TICKS = 5;
-// Keeps the first/last reading and their ticks off the axis line and the right edge.
-const PAD = 0.03;
-const inset = (f: number) => PAD + f * (1 - 2 * PAD);
 
 const range = <T>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
 
@@ -24,10 +21,10 @@ export function areaLayout(points: Point[]) {
   const dx = maxX - minX;
   const dy = hi - lo;
   return {
-    xs: points.map(p => inset(dx ? (p.x - minX) / dx : 0.5)),
+    xs: points.map(p => (dx ? (p.x - minX) / dx : 0.5)),
     ys: points.map(p => (p.y - lo) / dy),
     yTicks: range(TICKS, i => ({ frac: i / (TICKS - 1), value: lo + (dy * i) / (TICKS - 1) })),
-    xTicks: range(TICKS, i => ({ frac: inset(i / (TICKS - 1)), time: minX + (dx * i) / (TICKS - 1) })),
+    xTicks: range(TICKS, i => ({ frac: i / (TICKS - 1), time: minX + (dx * i) / (TICKS - 1) })),
   };
 }
 
