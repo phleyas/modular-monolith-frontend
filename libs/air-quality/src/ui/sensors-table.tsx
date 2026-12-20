@@ -1,9 +1,10 @@
 import { LoadingSpinner, Table } from '@frontend/shared';
 import { useAirQuality } from '../state/air-quality-atoms';
 import { LocationsDropdown } from './locations-dropdown';
-import { formatNumber } from './sensors-card';
 
 const short = (d?: Date | null) => d?.toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
+const formatNumber = (value: number | null | undefined, maxFractionDigits: number) =>
+  value == null ? '' : value.toLocaleString('en-US', { maximumFractionDigits: maxFractionDigits });
 const TH = 'px-6 py-3';
 const TD = 'px-6 py-4';
 
