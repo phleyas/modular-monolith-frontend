@@ -1,5 +1,5 @@
 import { useAtomValue } from '@effect/atom-react';
-import { Card, ChartLazy, ChartConfig, Dropdown, usePrefersDark } from '@frontend/shared';
+import { Card, Chart, ChartConfig, Dropdown, usePrefersDark } from '@frontend/shared';
 import { HourlyMeasurementDTO, SensorDTO } from '@frontend/open-api';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
 import { useMemo, useState } from 'react';
@@ -57,7 +57,7 @@ export function HistoricalCard({ sensors, className }: Readonly<{ sensors: Senso
   } else if (state.measurements.length === 0) {
     body = <p className="p-6 text-center text-gray-500 dark:text-gray-400">No readings in this {HOURS} hour window.</p>;
   } else {
-    body = <ChartLazy config={config} />;
+    body = <Chart config={config} />;
   }
 
   return (

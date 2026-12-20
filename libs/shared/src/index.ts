@@ -4,7 +4,7 @@ export * from './ui/table';
 export * from './ui/input';
 export * from './ui/button';
 export * from './ui/dropdown';
-export * from './ui/chart-lazy';
+export * from './ui/chart';
 export * from './use-prefers-dark';
 export * from './ui/card';
 export * from './ui/avatar';

@@ -1,4 +1,4 @@
-import { Card, ChartLazy, LoadingSpinner, usePrefersDark } from '@frontend/shared';
+import { Card, Chart, LoadingSpinner, usePrefersDark } from '@frontend/shared';
 import type { ChartConfig } from '@frontend/shared';
 import { useMemo } from 'react';
 import { useAirQuality } from '../state/air-quality-atoms';
@@ -44,7 +44,7 @@ export function Dashboard() {
         {sensors.length > 0 && (
           <>
             <Card>
-              <ChartLazy config={config} />
+              <Chart config={config} />
             </Card>
             <SensorsCard sensors={sensors} />
             <HistoricalCard className="md:col-span-2" sensors={sensors} />
