@@ -45,6 +45,7 @@ function Canvas({
   return <div ref={host} className={className} />;
 }
 
+const BOUNDS_AREA: [number, number, number, number] = [0, 1, 1.05, -0.05];
 const BOUNDS_RADIAL: [number, number, number, number] = [-1, 1, 1, -1];
 
 function RadialChart({ spec }: Readonly<{ spec: Spec<'radial'> }>) {
@@ -68,13 +69,17 @@ function RadialChart({ spec }: Readonly<{ spec: Spec<'radial'> }>) {
   );
 
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-4" style={{ minHeight: 320 }}>
+    <div
+      className="flex flex-col sm:flex-row items-center justify-center gap-6"
+      style={{ minHeight: 320 }}
+      role="img"
+      aria-label={`Latest readings: ${items.map(i => `${i.label} ${i.value} ${i.unit}`).join(', ')}`}>
       <Canvas build={build} bounds={BOUNDS_RADIAL} className="h-72 w-72 shrink-0" />
-      <ul className="text-gray-900 dark:text-white">
+      <ul className="space-y-1 text-gray-900 dark:text-white">
         {items.map((item, i) => (
           <li key={item.label} className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} />
-            {item.label}: {item.value} {item.unit}
+            {item.label}: <strong>{item.value}</strong> {item.unit}
           </li>
         ))}
       </ul>
@@ -117,7 +122,10 @@ function AreaChart({ spec }: Readonly<{ spec: Spec<'area'> }>) {
 
   const text = 'text-xs text-gray-500 dark:text-gray-400';
   return (
-    <div className="relative h-80 pl-14 pr-3 pt-3 pb-7">
+    <div
+      className="relative h-80 pl-14 pr-3 pt-3 pb-7"
+      role="img"
+      aria-label={`${name} over time, ${points.length} readings`}>
       <p className={`${text} absolute left-1 top-0`}>{unit}</p>
       <div
         className="relative h-full w-full"
@@ -127,11 +135,18 @@ function AreaChart({ spec }: Readonly<{ spec: Spec<'area'> }>) {
         }}
         onPointerMove={onMove}
         onPointerLeave={() => setHover(undefined)}>
-        <Canvas build={build} className="absolute inset-0" />
+        {layout.yTicks.map(t => (
+          <div
+            key={`g${t.frac}`}
+            className="absolute inset-x-0 border-t border-gray-100 dark:border-gray-700/50"
+            style={{ bottom: `${t.frac * 100}%` }}
+          />
+        ))}
+        <Canvas build={build} bounds={BOUNDS_AREA} className="absolute inset-x-0 -top-[5%] h-[110%]" />
         {layout.yTicks.map(t => (
           <span
             key={t.frac}
-            className={`${text} absolute -left-12 w-10 text-right`}
+            className={`${text} absolute -left-12 w-10 -translate-y-1/2 text-right`}
             style={{ bottom: `${t.frac * 100}%` }}>
             {t.value.toFixed(1)}
           </span>
@@ -145,11 +160,25 @@ function AreaChart({ spec }: Readonly<{ spec: Spec<'area'> }>) {
           </span>
         ))}
         {hover !== undefined && (
-          <div
-            className="pointer-events-none absolute -translate-x-1/2 rounded bg-gray-900 px-2 py-1 text-xs text-white"
-            style={{ left: `${layout.xs[hover] * 100}%`, bottom: `${layout.ys[hover] * 100}%` }}>
-            {time(points[hover].x)} · {name}: {points[hover].y} {unit}
-          </div>
+          <>
+            <div
+              className="pointer-events-none absolute inset-y-0 w-px bg-gray-300 dark:bg-gray-600"
+              style={{ left: `${layout.xs[hover] * 100}%` }}
+            />
+            <div
+              className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-white bg-blue-600 dark:border-gray-800"
+              style={{ left: `${layout.xs[hover] * 100}%`, bottom: `${layout.ys[hover] * 100}%` }}
+            />
+            <div
+              className="pointer-events-none absolute z-10 mb-3 whitespace-nowrap rounded bg-gray-900 px-2 py-1 text-xs text-white shadow dark:bg-gray-700"
+              style={{
+                left: `${layout.xs[hover] * 100}%`,
+                bottom: `${layout.ys[hover] * 100}%`,
+                transform: `translateX(-${Math.round(layout.xs[hover] * 100)}%)`,
+              }}>
+              {time(points[hover].x)} · {name}: {points[hover].y} {unit}
+            </div>
+          </>
         )}
       </div>
     </div>
