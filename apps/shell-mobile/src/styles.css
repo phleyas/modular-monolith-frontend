@@ -14,10 +14,6 @@
 
 @import 'tailwindcss';
 @plugin "@tailwindcss/forms";
-@plugin "flowbite/plugin" {
-  forms: false;
-}
-@source "../../../node_modules/flowbite";
 @source "../../../libs";
 
 /* Tailwind 4 defaults buttons to cursor: default; restore the pointer (per the v4 upgrade guide). */
@@ -26,11 +22,6 @@
   [role='button']:not(:disabled) {
     cursor: pointer;
   }
-}
-
-.apexcharts-legend-text {
-  color: var(--ion-text-color) !important;
-  padding-left: 15px !important;
 }
 
 /* Tailwind 4 emits oklch() in the forms plugin's arrow SVG, which browsers don't render inside data URIs. */

@@ -1,4 +1,6 @@
-import { Key, useState } from 'react';
+import { Key, useRef, useState } from 'react';
+import { controlState } from './control-state';
+import { useDocumentEvent } from '../use-document-event';
 
 interface DropdownProps<T> {
   label?: string;
@@ -20,16 +22,20 @@ export function Dropdown<T>({
   keyFn = labelFn,
 }: Readonly<DropdownProps<T>>) {
   const [open, setOpen] = useState(false);
-  const state = disabled
-    ? 'opacity-50 cursor-not-allowed'
-    : 'hover:bg-gray-100 dark:hover:bg-gray-700 dark:hover:border-gray-600 focus:outline-none focus:ring-4 focus:ring-gray-100 dark:focus:ring-gray-700';
+  const root = useRef<HTMLDivElement>(null);
+
+  useDocumentEvent('mousedown', e => !root.current?.contains(e.target as Node) && setOpen(false), open);
+  useDocumentEvent('keydown', e => e.key === 'Escape' && setOpen(false), open);
+
+  const state = controlState(disabled);
 
   return (
-    <div className="relative block w-full">
+    <div ref={root} className="relative block w-full">
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
         disabled={disabled}
+        aria-expanded={open}
         className={`${state} text-gray-900 bg-white border w-full border-gray-300 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-gray-800 dark:text-white dark:border-gray-600`}>
         <div className="flex items-center justify-between">
           {label}
@@ -44,26 +50,25 @@ export function Dropdown<T>({
         </div>
       </button>
 
-      <div
-        className={`${
-          open ? '' : 'hidden'
-        } absolute left-0 right-0 top-full mt-1 z-50 max-h-60 overflow-y-auto bg-white divide-y divide-gray-100 rounded-lg shadow-lg border border-gray-200 w-full dark:bg-gray-700 dark:border-gray-600`}>
-        <ul className="py-2 text-sm text-gray-700 dark:text-gray-200">
-          {payload.map(item => (
-            <li key={keyFn(item)}>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  onSelect(item);
-                }}
-                className="w-full block text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white">
-                {labelFn(item)}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {open && (
+        <div className="absolute left-0 right-0 top-full mt-1 z-50 max-h-60 overflow-y-auto bg-white divide-y divide-gray-100 rounded-lg shadow-lg border border-gray-200 w-full dark:bg-gray-700 dark:border-gray-600">
+          <ul className="py-2 text-sm text-gray-700 dark:text-gray-200">
+            {payload.map(item => (
+              <li key={keyFn(item)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onSelect(item);
+                  }}
+                  className="w-full block text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white">
+                  {labelFn(item)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

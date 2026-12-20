@@ -1,0 +1,14 @@
+{
+  "specVersion": "1.0",
+  "host": { "displayName": "Ignacio Köstner" },
+  "entries": [
+    {
+      "identifier": "urn:air:ignaciokoestner.de:air-quality-site",
+      "displayName": "Air quality dashboard",
+      "type": "text/markdown",
+      "url": "https://ignaciokoestner.de/llms.txt",
+      "description": "Live air quality readings and recent history for cities worldwide.",
+      "representativeQueries": ["what is the air quality in Cologne right now", "show PM2.5 history for my city"]
+    }
+  ]
+}

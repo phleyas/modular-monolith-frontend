@@ -2,10 +2,14 @@ import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from '@effect/atom-
 import { HourlyMeasurementDTO, LocationDTO, SensorDTO } from '@frontend/open-api';
 import * as AsyncResult from 'effect/reactivity/AsyncResult';
 import * as Atom from 'effect/reactivity/Atom';
+import { useCallback } from 'react';
 import { AirQualityData, AirQualityDataLive } from '../data/air-quality-data';
 
 // The runtime builds the layer once and hands AirQualityData to every effect atom below.
 export const runtime = Atom.runtime(AirQualityDataLive);
+
+const NO_LOCATIONS: LocationDTO[] = [];
+const NO_SENSORS: SensorDTO[] = [];
 
 // keepAlive: state survives navigating between the air-quality pages.
 const cityAtom = Atom.keepAlive(Atom.make('Cologne'));
@@ -22,7 +26,7 @@ const locationsAtom = Atom.keepAlive(
 );
 
 const chosenLocationIdAtom = Atom.make(get => {
-  const locations = AsyncResult.getOrElse(get(locationsAtom), (): LocationDTO[] => []);
+  const locations = AsyncResult.getOrElse(get(locationsAtom), () => NO_LOCATIONS);
   const picked = get(pickedLocationIdAtom);
   return locations.some(l => l.id === picked) ? picked : locations[0]?.id;
 });
@@ -68,29 +72,35 @@ export function useAirQuality() {
   const locationsResult = useAtomValue(locationsAtom);
   const sensorsResult = useAtomValue(sensorsAtom);
   const setCity = useAtomSet(cityAtom);
-  const setCountry = useAtomSet(countryAtom);
+  const setCountryRaw = useAtomSet(countryAtom);
   const [query, setQuery] = useAtom(queryAtom);
   const chooseLocation = useAtomSet(pickedLocationIdAtom);
   const refreshLocations = useAtomRefresh(locationsAtom);
 
+  const setCountry = useCallback(
+    (value: string) => {
+      setCountryRaw(value);
+      setCity('');
+    },
+    [setCountryRaw, setCity]
+  );
+  // An unchanged query only re-fetches after a failure, as the old request cache did.
+  const reload = useCallback(() => {
+    if (city !== query.city || country !== query.country) setQuery({ city, country });
+    else if (AsyncResult.isFailure(locationsResult)) refreshLocations();
+  }, [city, country, query, setQuery, locationsResult, refreshLocations]);
+
   return {
     city,
     country,
-    locations: AsyncResult.getOrElse(locationsResult, (): LocationDTO[] => []),
-    sensors: AsyncResult.getOrElse(sensorsResult, (): SensorDTO[] => []),
+    locations: AsyncResult.getOrElse(locationsResult, () => NO_LOCATIONS),
+    sensors: AsyncResult.getOrElse(sensorsResult, () => NO_SENSORS),
     chosenLocationId: useAtomValue(chosenLocationIdAtom),
     loadingLocations: locationsResult.waiting,
     loadingSensors: sensorsResult.waiting,
     setCity,
-    setCountry: (value: string) => {
-      setCountry(value);
-      setCity('');
-    },
+    setCountry,
     chooseLocation,
-    // An unchanged query only re-fetches after a failure, as the old request cache did.
-    reload: () => {
-      if (city !== query.city || country !== query.country) setQuery({ city, country });
-      else if (AsyncResult.isFailure(locationsResult)) refreshLocations();
-    },
+    reload,
   };
 }

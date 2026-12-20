@@ -1,0 +1,10 @@
+# Ignacio Köstner
+
+> Live air quality dashboard. Pick a city and country to see the latest sensor readings and the last 8 hours of history, powered by OpenAQ data.
+
+## Pages
+
+- [Air quality dashboard](https://ignaciokoestner.de/air-quality/dashboard): radar chart of the latest readings and a history chart per sensor
+- [Sensors](https://ignaciokoestner.de/air-quality/sensors): table of sensors at the selected location
+- [Locations](https://ignaciokoestner.de/air-quality/locations): table of locations in the selected city
+- [Trending repositories](https://ignaciokoestner.de/trending-repositories): trending GitHub repositories
