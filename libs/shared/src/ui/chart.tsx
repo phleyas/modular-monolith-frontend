@@ -143,7 +143,7 @@ function AreaChart({ config }: Readonly<{ config: Config<'area'> }>) {
       fill.setAttribute(
         'color',
         new THREE.Float32BufferAttribute(
-          c.xs.flatMap(() => [rgb.r, rgb.g, rgb.b, 0.02, rgb.r, rgb.g, rgb.b, 0.4]),
+          c.xs.flatMap(() => [rgb.r, rgb.g, rgb.b, 0.05, rgb.r, rgb.g, rgb.b, 0.6]),
           4
         )
       );
