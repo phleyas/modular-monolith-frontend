@@ -4,6 +4,7 @@ import * as AsyncResult from 'effect/reactivity/AsyncResult';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { feature, mesh } from 'topojson-client';
+import type { Geometry } from 'geojson';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import countries from 'world-atlas/countries-110m.json';
 import land from 'world-atlas/land-110m.json';
@@ -14,6 +15,26 @@ import { subIndex } from './aqi-card';
 const RADIUS = 1;
 const SEA = '#0b2a4f';
 const LAND = '#2f5d4a';
+
+// Unwrap so a ring crossing the antimeridian stays continuous instead of streaking across the map.
+const unwrapRing = (ring: number[][]) => {
+  const unwrapped: number[][] = [];
+  let shift = 0;
+  ring.forEach(([lon, lat], i) => {
+    if (i && Math.abs(lon - ring[i - 1][0]) > 180) shift += lon < ring[i - 1][0] ? 360 : -360;
+    unwrapped.push([lon + shift, lat]);
+  });
+  const first = unwrapped[0];
+  const last = unwrapped.at(-1) ?? first;
+  // A ring that winds once around the globe (Antarctica) is closed along the pole.
+  if (Math.abs(last[0] - first[0]) > 180) unwrapped.push([last[0], -90], [first[0], -90]);
+  return unwrapped;
+};
+
+const polygonsOf = (g: Geometry | null) => {
+  if (g?.type === 'Polygon') return [g.coordinates];
+  return g?.type === 'MultiPolygon' ? g.coordinates : [];
+};
 
 // Equirectangular land/sea map, which SphereGeometry's UVs wrap onto the globe.
 const landTexture = () => {
@@ -31,22 +52,10 @@ const landTexture = () => {
   ctx.beginPath();
   const x = (lon: number) => ((lon + 180) / 360) * w;
   const y = (lat: number) => ((90 - lat) / 180) * h;
-  for (const f of shapes.features) {
-    const g = f.geometry;
-    const polygons = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
-    for (const rings of polygons)
+  for (const f of shapes.features)
+    for (const rings of polygonsOf(f.geometry))
       for (const ring of rings) {
-        // Unwrap so a ring crossing the antimeridian stays continuous instead of streaking across the map.
-        const unwrapped: number[][] = [];
-        let shift = 0;
-        ring.forEach(([lon, lat], i) => {
-          if (i && Math.abs(lon - ring[i - 1][0]) > 180) shift += lon < ring[i - 1][0] ? 360 : -360;
-          unwrapped.push([lon + shift, lat]);
-        });
-        const first = unwrapped[0];
-        const last = unwrapped[unwrapped.length - 1];
-        // A ring that winds once around the globe (Antarctica) is closed along the pole.
-        if (Math.abs(last[0] - first[0]) > 180) unwrapped.push([last[0], -90], [first[0], -90]);
+        const unwrapped = unwrapRing(ring);
         // Draw shifted copies so the part that left the texture re-enters from the other side.
         for (const offset of [-360, 0, 360]) {
           unwrapped.forEach(([lon, lat], i) =>
@@ -55,7 +64,6 @@ const landTexture = () => {
           ctx.closePath();
         }
       }
-  }
   ctx.fill('evenodd');
   return new THREE.CanvasTexture(canvas);
 };
@@ -142,8 +150,10 @@ export function AirQualityMap() {
     const vertices: number[] = [];
     for (const line of outline.coordinates) {
       for (let i = 1; i < line.length; i++) {
-        vertices.push(...toVector(line[i - 1][1], line[i - 1][0], RADIUS * 1.001).toArray());
-        vertices.push(...toVector(line[i][1], line[i][0], RADIUS * 1.001).toArray());
+        vertices.push(
+          ...toVector(line[i - 1][1], line[i - 1][0], RADIUS * 1.001).toArray(),
+          ...toVector(line[i][1], line[i][0], RADIUS * 1.001).toArray()
+        );
       }
     }
     const borders = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
@@ -171,7 +181,7 @@ export function AirQualityMap() {
     for (const p of points) {
       if (p.latitude === undefined || p.longitude === undefined || p.value === undefined) continue;
       const index = subIndex('pm25', p.value) ?? 0;
-      const [max, color] = COLORS.find(([m]) => index <= m) ?? COLORS[COLORS.length - 1];
+      const [max, color] = COLORS.find(([m]) => index <= m) ?? COLORS.at(-1)!;
       if (!materials.has(max))
         materials.set(
           max,
