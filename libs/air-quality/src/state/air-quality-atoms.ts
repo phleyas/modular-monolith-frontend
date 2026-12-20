@@ -36,23 +36,32 @@ const sensorsFamily = Atom.family((locationId: number) =>
   Atom.keepAlive(runtime.atom(AirQualityData.use(d => d.getSensors(locationId))))
 );
 
+export const mapAtom = Atom.setIdleTTL(
+  runtime.atom(() => AirQualityData.use(d => d.getMap())),
+  '5 minutes'
+);
+
 export const HOURS = 8;
+// The API rejects more than 72 hours.
+export const RANGES = [HOURS, 24, 72];
 const noHistoryAtom = Atom.make(AsyncResult.success<HourlyMeasurementDTO[]>([]));
 
 // Keyed by a string: family atoms are memoized per key, and objects would never repeat.
 const historyFamily = Atom.family((key: string) => {
-  const [sensorId, to] = key.split('|');
+  const [sensorId, to, hours] = key.split('|');
   // Idle TTL: a sensor's history survives leaving the page, but is not kept forever.
   return Atom.setIdleTTL(
     runtime.atom(
-      AirQualityData.use(d => d.getHourlyMeasurements(Number(sensorId), HOURS, to ? new Date(Number(to)) : undefined))
+      AirQualityData.use(d =>
+        d.getHourlyMeasurements(Number(sensorId), Number(hours), to ? new Date(Number(to)) : undefined)
+      )
     ),
     '5 minutes'
   );
 });
 
-export const historyAtom = (sensorId: number | undefined, to: number | undefined) =>
-  sensorId === undefined ? noHistoryAtom : historyFamily(`${sensorId}|${to ?? ''}`);
+export const historyAtom = (sensorId: number | undefined, to: number | undefined, hours = HOURS) =>
+  sensorId === undefined ? noHistoryAtom : historyFamily(`${sensorId}|${to ?? ''}|${hours}`);
 
 const sensorsAtom = Atom.make(get => {
   const id = get(chosenLocationIdAtom);

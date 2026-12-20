@@ -11,6 +11,8 @@ export * from './LatestDTO';
 export * from './LicenceDTO';
 export * from './LocationDTO';
 export * from './LocationsResponse';
+export * from './MapPointDTO';
+export * from './MapResponse';
 export * from './MeasurementsResponse';
 export * from './ParameterDTO';
 export * from './ParametersResponse';

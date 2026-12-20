@@ -8,6 +8,10 @@ export const airQualityRoutes: RouteObject[] = [
     lazy: lazyTitled('Köstner - Air quality - Dashboard', async () => (await import('./ui/dashboard')).Dashboard),
   },
   {
+    path: 'map',
+    lazy: lazyTitled('Köstner - Air quality - Map', async () => (await import('./ui/air-quality-map')).AirQualityMap),
+  },
+  {
     path: 'sensors',
     lazy: lazyTitled('Köstner - Air quality - Sensors', async () => (await import('./ui/sensors-table')).SensorsTable),
   },

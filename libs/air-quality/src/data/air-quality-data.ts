@@ -3,6 +3,8 @@ import {
   HourlyMeasurementDTO,
   LocationDTO,
   LocationsApi,
+  MapApi,
+  MapPointDTO,
   MeasurementsApi,
   SensorDTO,
   SensorsApi,
@@ -34,6 +36,7 @@ export class AirQualityData extends Context.Service<
   {
     readonly getLocations: (city: string, country: string) => Effect.Effect<LocationDTO[], AirQualityApiError>;
     readonly getSensors: (locationId: number) => Effect.Effect<SensorDTO[], AirQualityApiError>;
+    readonly getMap: () => Effect.Effect<MapPointDTO[], AirQualityApiError>;
     readonly getHourlyMeasurements: (
       sensorId: number,
       hours: number,
@@ -52,6 +55,7 @@ export const AirQualityDataLive = Layer.effect(
     const locationsApi = new LocationsApi(configuration);
     const sensorsApi = new SensorsApi(configuration);
     const measurementsApi = new MeasurementsApi(configuration);
+    const mapApi = new MapApi(configuration);
 
     const call = <A>(operation: string, run: () => Promise<A>) =>
       Effect.tryPromise({
@@ -71,6 +75,10 @@ export const AirQualityDataLive = Layer.effect(
       getSensors: Effect.fn('AirQualityData.getSensors')(function* (locationId: number) {
         const r = yield* call('getSensors', () => sensorsApi.getSensors({ locationId }));
         return r.sensors ?? [];
+      }),
+      getMap: Effect.fn('AirQualityData.getMap')(function* () {
+        const r = yield* call('getMap', () => mapApi.getMap());
+        return r.points ?? [];
       }),
       getHourlyMeasurements: Effect.fn('AirQualityData.getHourlyMeasurements')(function* (
         sensorId: number,

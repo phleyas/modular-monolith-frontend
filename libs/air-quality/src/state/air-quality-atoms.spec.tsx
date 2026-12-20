@@ -23,6 +23,7 @@ const FakeLayer = Layer.succeed(
         try: () => getSensors(id),
         catch: cause => new AirQualityApiError({ operation: 'getSensors', cause }),
       }),
+    getMap: () => Effect.succeed([]),
     getHourlyMeasurements: () => Effect.succeed([]),
   })
 );
@@ -126,6 +127,7 @@ describe('historyAtom', () => {
       AirQualityData.of({
         getLocations: () => Effect.succeed([]),
         getSensors: () => Effect.succeed([]),
+        getMap: () => Effect.succeed([]),
         getHourlyMeasurements,
       })
     );

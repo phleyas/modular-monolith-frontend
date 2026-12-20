@@ -3,6 +3,7 @@ import { MAIN_LINKS } from './nav-links';
 
 const SIDEBAR_LINKS = [
   { to: '/air-quality/dashboard', label: 'Dashboard' },
+  { to: '/air-quality/map', label: 'Map' },
   { to: '/air-quality/sensors', label: 'Sensors' },
   { to: '/air-quality/locations', label: 'Locations' },
 ];

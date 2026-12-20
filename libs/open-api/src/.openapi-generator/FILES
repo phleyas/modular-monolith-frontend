@@ -1,5 +1,5 @@
-.openapi-generator-ignore
 apis/LocationsApi.ts
+apis/MapApi.ts
 apis/MeasurementsApi.ts
 apis/ParametersApi.ts
 apis/SensorsApi.ts
@@ -16,6 +16,8 @@ models/LatestDTO.ts
 models/LicenceDTO.ts
 models/LocationDTO.ts
 models/LocationsResponse.ts
+models/MapPointDTO.ts
+models/MapResponse.ts
 models/MeasurementsResponse.ts
 models/ParameterDTO.ts
 models/ParametersResponse.ts
