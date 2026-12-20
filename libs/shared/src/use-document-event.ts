@@ -1,7 +1,6 @@
-import { Effect, Stream } from 'effect';
 import { useEffect, useRef } from 'react';
 
-/** Runs `handler` for each document event of `type` while `enabled`; the Effect fiber is interrupted on cleanup. */
+/** Calls `handler` for each document event of `type` while `enabled`. */
 export function useDocumentEvent<K extends keyof DocumentEventMap>(
   type: K,
   handler: (event: DocumentEventMap[K]) => void,
@@ -13,11 +12,8 @@ export function useDocumentEvent<K extends keyof DocumentEventMap>(
   });
   useEffect(() => {
     if (!enabled) return;
-    const fiber = Effect.runFork(
-      Stream.fromEventListener<DocumentEventMap[K]>(document, type).pipe(
-        Stream.runForEach(e => Effect.sync(() => latest.current(e)))
-      )
-    );
-    return () => fiber.interruptUnsafe();
+    const listener = (e: DocumentEventMap[K]) => latest.current(e);
+    document.addEventListener(type, listener);
+    return () => document.removeEventListener(type, listener);
   }, [type, enabled]);
 }
