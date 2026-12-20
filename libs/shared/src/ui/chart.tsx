@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { areaLayout, ChartSpec, PALETTE, smooth, sweep } from './chart-math';
+import { areaLayout, ChartConfig, PALETTE, smooth, sweep } from './chart-math';
 
-type Spec<K extends ChartSpec['kind']> = Extract<ChartSpec, { kind: K }>;
+type Config<K extends ChartConfig['kind']> = Extract<ChartConfig, { kind: K }>;
 
 const ANIMATION_MS = 700;
 const SEGMENTS = 64;
@@ -70,8 +70,8 @@ function Canvas({
 const BOUNDS_AREA: [number, number, number, number] = [0, 1, 1.05, -0.05];
 const BOUNDS_RADIAL: [number, number, number, number] = [-1, 1, 1, -1];
 
-function RadialChart({ spec }: Readonly<{ spec: Spec<'radial'> }>) {
-  const { items, dark } = spec;
+function RadialChart({ config }: Readonly<{ config: Config<'radial'> }>) {
+  const { items, dark } = config;
   const build = useCallback(
     (scene: THREE.Scene) => {
       const fills: THREE.Mesh[] = [];
@@ -120,8 +120,8 @@ function RadialChart({ spec }: Readonly<{ spec: Spec<'radial'> }>) {
 
 const time = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-function AreaChart({ spec }: Readonly<{ spec: Spec<'area'> }>) {
-  const { points, dark, unit, name } = spec;
+function AreaChart({ config }: Readonly<{ config: Config<'area'> }>) {
+  const { points, dark, unit, name } = config;
   const [hover, setHover] = useState<number>();
   const layout = areaLayout(points);
   const color = PALETTE[0];
@@ -238,6 +238,6 @@ function AreaChart({ spec }: Readonly<{ spec: Spec<'area'> }>) {
   );
 }
 
-export function Chart({ spec }: Readonly<{ spec: ChartSpec }>) {
-  return spec.kind === 'radial' ? <RadialChart spec={spec} /> : <AreaChart spec={spec} />;
+export function Chart({ config }: Readonly<{ config: ChartConfig }>) {
+  return config.kind === 'radial' ? <RadialChart config={config} /> : <AreaChart config={config} />;
 }

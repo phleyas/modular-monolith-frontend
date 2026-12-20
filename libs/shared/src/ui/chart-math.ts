@@ -3,7 +3,7 @@ export interface Point {
   y: number;
 }
 
-export type ChartSpec =
+export type ChartConfig =
   | { kind: 'radial'; dark: boolean; items: { label: string; value: number; unit: string }[] }
   | { kind: 'area'; dark: boolean; name: string; unit: string; points: Point[] };
 

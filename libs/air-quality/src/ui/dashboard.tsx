@@ -1,5 +1,5 @@
 import { Card, ChartLazy, LoadingSpinner, usePrefersDark } from '@frontend/shared';
-import type { ChartSpec } from '@frontend/shared';
+import type { ChartConfig } from '@frontend/shared';
 import { useMemo } from 'react';
 import { useAirQuality } from '../state/air-quality-atoms';
 import { HistoricalCard } from './historical-card';
@@ -12,7 +12,7 @@ export function Dashboard() {
   const isLoading = loadingLocations || loadingSensors;
 
   const dark = usePrefersDark();
-  const spec = useMemo<ChartSpec>(
+  const config = useMemo<ChartConfig>(
     () => ({
       kind: 'radial',
       dark,
@@ -44,7 +44,7 @@ export function Dashboard() {
         {sensors.length > 0 && (
           <>
             <Card>
-              <ChartLazy spec={spec} />
+              <ChartLazy config={config} />
             </Card>
             <SensorsCard sensors={sensors} />
             <HistoricalCard className="md:col-span-2" sensors={sensors} />
