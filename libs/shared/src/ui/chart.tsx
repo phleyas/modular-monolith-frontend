@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { areaLayout, ChartSpec, PALETTE, sweep } from './chart-math';
+import { areaLayout, ChartSpec, PALETTE, smooth, sweep } from './chart-math';
 
 type Spec<K extends ChartSpec['kind']> = Extract<ChartSpec, { kind: K }>;
 
 const ANIMATION_MS = 700;
 const SEGMENTS = 64;
+const LINE_HALF = 0.006;
 const BOUNDS_UNIT: [number, number, number, number] = [0, 1, 1, 0];
 
 // Redrawn from scratch when `build` changes. shortcut: new WebGL context per update, fine for rare data/theme changes.
@@ -128,20 +129,39 @@ function AreaChart({ spec }: Readonly<{ spec: Spec<'area'> }>) {
   const build = useCallback(
     (scene: THREE.Scene) => {
       const l = areaLayout(points);
+      const c = smooth(l.xs, l.ys);
+      const rgb = new THREE.Color(color);
+      // Gradient fill: opaque-ish under the line, fading to nothing at the baseline.
       const fill = new THREE.BufferGeometry();
       fill.setAttribute(
         'position',
         new THREE.Float32BufferAttribute(
-          l.xs.flatMap((x, i) => [x, 0, 0, x, l.ys[i], 0]),
+          c.xs.flatMap((x, i) => [x, 0, 0, x, c.ys[i], 0]),
           3
         )
       );
-      fill.setIndex(l.xs.slice(1).flatMap((_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]));
+      fill.setAttribute(
+        'color',
+        new THREE.Float32BufferAttribute(
+          c.xs.flatMap(() => [rgb.r, rgb.g, rgb.b, 0.02, rgb.r, rgb.g, rgb.b, 0.4]),
+          4
+        )
+      );
+      fill.setIndex(c.xs.slice(1).flatMap((_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]));
+      // Ribbon instead of THREE.Line, which is always 1px wide.
+      const ribbon = new THREE.BufferGeometry();
+      ribbon.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute(
+          c.xs.flatMap((x, i) => [x, c.ys[i] + LINE_HALF, 0, x, c.ys[i] - LINE_HALF, 0]),
+          3
+        )
+      );
+      ribbon.setIndex(fill.getIndex());
       const group = new THREE.Group();
       scene.add(group);
-      group.add(new THREE.Mesh(fill, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25 })));
-      const line = new THREE.BufferGeometry().setFromPoints(l.xs.map((x, i) => new THREE.Vector3(x, l.ys[i], 0)));
-      group.add(new THREE.Line(line, new THREE.LineBasicMaterial({ color })));
+      group.add(new THREE.Mesh(fill, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true })));
+      group.add(new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({ color })));
       return (p: number) => group.scale.setY(Math.max(p, 1e-4));
     },
     [points, color]
