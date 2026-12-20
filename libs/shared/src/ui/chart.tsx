@@ -151,7 +151,10 @@ function AreaChart({ config }: Readonly<{ config: Config<'area'> }>) {
       // Ribbon instead of THREE.Line, which is always 1px wide.
       const ribbon = new THREE.BufferGeometry();
       ribbon.setIndex(fill.getIndex());
-      const fillMesh = new THREE.Mesh(fill, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true }));
+      const fillMesh = new THREE.Mesh(
+        fill,
+        new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide })
+      );
       scene.add(fillMesh, new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({ color })));
       // Rebuilt per frame: the offset is taken along the normal in pixel space, so the width stays constant on steep and flat parts.
       return (p: number, w: number, h: number) => {
