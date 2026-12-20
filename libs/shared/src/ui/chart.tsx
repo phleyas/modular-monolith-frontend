@@ -156,12 +156,12 @@ function AreaChart({ spec }: Readonly<{ spec: Spec<'area'> }>) {
   const text = 'text-xs text-gray-500 dark:text-gray-400';
   return (
     <div
-      className="relative h-[22rem] pl-14 pr-6 pt-8 pb-7"
+      className="flex h-[22rem] flex-col gap-4 pb-7 pr-6"
       role="img"
       aria-label={`${name} over time, ${points.length} readings`}>
-      <p className={`${text} absolute left-1 top-1`}>{unit}</p>
+      <p className={`${text} pl-2`}>{unit}</p>
       <div
-        className="relative h-full w-full"
+        className="relative ml-14 min-h-0 flex-1"
         style={{
           borderLeft: `1px solid ${dark ? '#374151' : '#e5e7eb'}`,
           borderBottom: `1px solid ${dark ? '#374151' : '#e5e7eb'}`,
