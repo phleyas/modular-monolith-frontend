@@ -102,12 +102,11 @@ function RadialChart({ config }: Readonly<{ config: Config<'radial'> }>) {
 
   return (
     <div
-      className="flex flex-col sm:flex-row items-center justify-center gap-6"
-      style={{ minHeight: 320 }}
+      className="flex flex-wrap items-center justify-center gap-6"
       role="img"
       aria-label={`Latest readings: ${items.map(i => `${i.label} ${i.value} ${i.unit}`).join(', ')}`}>
-      <Canvas build={build} bounds={BOUNDS_RADIAL} className="h-72 w-72 shrink-0" />
-      <ul className="space-y-1 text-gray-900 dark:text-white">
+      <Canvas build={build} bounds={BOUNDS_RADIAL} className="aspect-square w-full max-w-72 min-w-40 flex-1" />
+      <ul className="min-w-40 space-y-1 text-gray-900 dark:text-white">
         {items.map((item, i) => (
           <li key={item.label} className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} />
