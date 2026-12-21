@@ -441,6 +441,17 @@ function drawSlash(g: CanvasRenderingContext2D, cooldown: number) {
   g.restore();
 }
 
+// in the slash (hipShift not null) the front foot steps forward with the hips, lifting mid-step, and the back foot is dragged up
+function groundLeg(dist: number, side: -1 | 1, run: number, walk: number, hipShift: number | null) {
+  const g0 = gait(dist, side, SCALE, run);
+  const shift = hipShift ?? 0;
+  const step = shift * (side === 1 ? 0.8 : 0.35);
+  const lift = hipShift !== null && side === 1 ? Math.sin((Math.PI * shift) / 10) * 4 : 0;
+  const fx = lerp(side * 3, g0.x, walk) - shift + step;
+  const fy = lerp(HIP_STAND, g0.y, walk) - lift;
+  return { ...solveLeg(fx, fy), side, roll: g0.roll * walk };
+}
+
 function airLeg(vy: number, side: -1 | 1) {
   const rising = vy < 0;
   const ang = rising ? 0.9 : 0.25;
@@ -460,6 +471,44 @@ function airArm(vy: number, side: -1 | 1) {
 function baseHunch(air: boolean, vy: number, breathe: number, run: number, walk: number) {
   if (air) return vy < 0 ? -0.04 : 0.14;
   return lerp(0.05 + breathe * 0.015, 0.3 * run, walk);
+}
+
+function drawLeg(g: CanvasRenderingContext2D, { knee, foot, side, roll }: ReturnType<typeof airLeg>) {
+  g.strokeStyle = side === -1 ? '#16181c' : '#2b2e33';
+  g.lineCap = 'round';
+  g.lineWidth = 7;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(knee.x, knee.y);
+  g.stroke();
+  // calf: widest just below the knee, tapering to the ankle
+  g.lineWidth = 5.6;
+  g.beginPath();
+  g.moveTo(knee.x, knee.y);
+  g.lineTo(knee.x + (foot.x - knee.x) * 0.45, knee.y + (foot.y - knee.y) * 0.45);
+  g.stroke();
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(knee.x + (foot.x - knee.x) * 0.4, knee.y + (foot.y - knee.y) * 0.4);
+  g.lineTo(foot.x, foot.y);
+  g.stroke();
+  g.lineCap = 'butt';
+  g.save();
+  g.translate(foot.x, foot.y);
+  g.rotate(-roll);
+  g.fillStyle = '#0b0c0e';
+  poly(g, [
+    [-2.6, -4.5],
+    [2.4, -4.5],
+    [3, -2.5],
+    [8.5, -0.8],
+    [8.5, 1.2],
+    [-3, 1.2],
+  ]);
+  g.fill();
+  g.fillStyle = '#5a6068';
+  g.fillRect(-3, 0.2, 11.5, 1); // sole edge, so the foot reads against the dark ground
+  g.restore();
 }
 
 // Wraith: stands tall with a slight forward lean. Legs follow a distance-driven walk cycle with two-bone IK
@@ -495,18 +544,9 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   const hemLift = air ? Math.max(-3, Math.min(4, p.vy * 0.6)) : 0;
   const base = p.y + p.h;
 
-  const legs = (['L', 'R'] as const).map((_, i) => {
-    const side = i === 0 ? -1 : 1;
-    if (air) return airLeg(p.vy, side);
-    const g0 = gait(dist, side, SCALE, run);
-    // in the slash the front foot steps forward with the hips (lifting mid-step) and the back foot is dragged up
-    const follow = side === 1 ? 0.8 : 0.35;
-    const step = swing ? hipShift * follow : 0;
-    const lift = swing && side === 1 ? Math.sin((Math.PI * hipShift) / 10) * 4 : 0;
-    const fx = lerp(side * 3, g0.x, walk) - hipShift + step;
-    const fy = lerp(HIP_STAND, g0.y, walk) - lift;
-    return { ...solveLeg(fx, fy), side, roll: g0.roll * walk };
-  });
+  const legs = ([-1, 1] as const).map(side =>
+    air ? airLeg(p.vy, side) : groundLeg(dist, side, run, walk, swing ? hipShift : null)
+  );
   const armAngles = (side: -1 | 1) => {
     if (air) return airArm(p.vy, side);
     const sway = Math.sin(t / 25) * 0.05;
@@ -525,43 +565,7 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   g.translate(hipShift, hipY);
 
   g.lineJoin = 'miter';
-  for (const { knee, foot, side, roll } of legs) {
-    g.strokeStyle = side === -1 ? '#16181c' : '#2b2e33';
-    g.lineCap = 'round';
-    g.lineWidth = 7;
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(knee.x, knee.y);
-    g.stroke();
-    // calf: widest just below the knee, tapering to the ankle
-    g.lineWidth = 5.6;
-    g.beginPath();
-    g.moveTo(knee.x, knee.y);
-    g.lineTo(knee.x + (foot.x - knee.x) * 0.45, knee.y + (foot.y - knee.y) * 0.45);
-    g.stroke();
-    g.lineWidth = 4;
-    g.beginPath();
-    g.moveTo(knee.x + (foot.x - knee.x) * 0.4, knee.y + (foot.y - knee.y) * 0.4);
-    g.lineTo(foot.x, foot.y);
-    g.stroke();
-    g.lineCap = 'butt';
-    g.save();
-    g.translate(foot.x, foot.y);
-    g.rotate(-roll);
-    g.fillStyle = '#0b0c0e';
-    poly(g, [
-      [-2.6, -4.5],
-      [2.4, -4.5],
-      [3, -2.5],
-      [8.5, -0.8],
-      [8.5, 1.2],
-      [-3, 1.2],
-    ]);
-    g.fill();
-    g.fillStyle = '#5a6068';
-    g.fillRect(-3, 0.2, 11.5, 1); // sole edge, so the foot reads against the dark ground
-    g.restore();
-  }
+  for (const leg of legs) drawLeg(g, leg);
 
   // upper body, leaning slightly forward from the hips
   g.translate(0, torsoDip);

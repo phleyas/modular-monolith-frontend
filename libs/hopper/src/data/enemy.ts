@@ -14,7 +14,7 @@ export const LUNGE_SPEED = 3;
 // standing well above them. They forget the player after MEMORY frames. While the player's sword is
 // ready they keep their distance; they strike after a swing is spent, or when they run out of patience.
 // A strike is windup (crouch) -> lunge -> recover (dazed), the player's opening.
-const STRIKE_MODES: Enemy['mode'][] = ['windup', 'lunge', 'recover'];
+const STRIKE_MODES = new Set<Enemy['mode']>(['windup', 'lunge', 'recover']);
 
 // windup -> lunge -> recover -> patrol, one phase per expired timer
 function advanceStrike(e: Enemy) {
@@ -53,7 +53,7 @@ export function updateEnemy(e: Enemy, p: Player, swordReady: boolean): void {
   const above = p.y + p.h < e.y - 40;
   const sees = !above && (dist < HEARING || (toward === e.dir && dist < SIGHT));
 
-  if (STRIKE_MODES.includes(e.mode)) advanceStrike(e);
+  if (STRIKE_MODES.has(e.mode)) advanceStrike(e);
   else {
     e.alert = sees ? MEMORY : Math.max(0, e.alert - 1);
     if (e.alert === 0) patrol(e);
