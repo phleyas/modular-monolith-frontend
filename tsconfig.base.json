@@ -18,6 +18,7 @@
     "paths": {
       "@frontend/air-quality": ["libs/air-quality/src/index.ts"],
       "@frontend/air-quality/dashboard": ["libs/air-quality/src/ui/dashboard.tsx"],
+      "@frontend/hopper": ["libs/hopper/src/index.ts"],
       "@frontend/open-api": ["libs/open-api/src/index.ts"],
       "@frontend/repositories": ["libs/repositories/src/index.ts"],
       "@frontend/shared": ["libs/shared/src/index.ts"]
