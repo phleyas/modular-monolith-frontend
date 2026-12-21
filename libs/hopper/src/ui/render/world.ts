@@ -80,12 +80,30 @@ export function drawGems(g: CanvasRenderingContext2D, coins: Coin[], t: number) 
   }
 }
 
+// crouch while winding up, stretch while lunging, droop while dazed
+function slimeSquish(e: Enemy, t: number) {
+  const fixed = { windup: -7, lunge: 5, recover: -3 }[e.mode as 'windup' | 'lunge' | 'recover'];
+  return fixed ?? Math.sin(t / 8 + e.x) * 2;
+}
+
+function drawSlimeMarks(g: CanvasRenderingContext2D, e: Enemy, cx: number, top: number, t: number) {
+  if (e.mode === 'chase' && e.alert > 80) {
+    g.fillStyle = '#ffd166';
+    g.font = 'bold 16px monospace';
+    g.fillText('!', cx - 3, top - 12);
+  }
+  if (e.mode === 'recover') {
+    g.fillStyle = '#ffd166';
+    g.font = 'bold 12px monospace';
+    g.fillText('*', cx - 12 + Math.sin(t / 4) * 8, top - 6);
+    g.fillText('*', cx + 4 - Math.sin(t / 4) * 8, top - 8);
+  }
+}
+
 export function drawSlimes(g: CanvasRenderingContext2D, enemies: Enemy[], t: number) {
   for (const e of enemies) {
     if (e.dead) continue;
-    // crouch while winding up, stretch while lunging, droop while dazed
-    const squish =
-      e.mode === 'windup' ? -7 : e.mode === 'lunge' ? 5 : e.mode === 'recover' ? -3 : Math.sin(t / 8 + e.x) * 2;
+    const squish = slimeSquish(e, t);
     const dir = e.dir;
     const cx = e.x + e.w / 2;
     const base = e.y + e.h;
@@ -144,17 +162,7 @@ export function drawSlimes(g: CanvasRenderingContext2D, enemies: Enemy[], t: num
     g.moveTo(ex + 9, top + 6);
     g.lineTo(ex + 2, top + 9);
     g.stroke();
-    if (e.alert > 0 && e.mode === 'chase' && e.alert > 80) {
-      g.fillStyle = '#ffd166';
-      g.font = 'bold 16px monospace';
-      g.fillText('!', cx - 3, top - 12);
-    }
-    if (e.mode === 'recover') {
-      g.fillStyle = '#ffd166';
-      g.font = 'bold 12px monospace';
-      g.fillText('*', cx - 12 + Math.sin(t / 4) * 8, top - 6);
-      g.fillText('*', cx + 4 - Math.sin(t / 4) * 8, top - 8);
-    }
+    drawSlimeMarks(g, e, cx, top, t);
     g.fillStyle = '#fff';
     g.beginPath();
     g.moveTo(ex - 4, top + 17);
@@ -403,6 +411,57 @@ function cycleOf(p: Player) {
 const HIP_STAND = BODY.standHip;
 const HEM_LAG = 7;
 
+// Slash effect: replay the cut a few frames back and fill the swept area, so a bright crescent follows the
+// blade. Drawn in the player's frame, so it moves with the player (shortcut: no world-space trail).
+function drawSlash(g: CanvasRenderingContext2D, cooldown: number) {
+  const AGES = 16;
+  const past = Array.from({ length: AGES + 1 }, (_, i) => swordPose(cooldown + i * 0.5)).filter(s => s.cutting);
+  if (past.length <= 2) return;
+  const at = (s: typeof past[number], l: number) => [s.hand.x + Math.cos(s.theta) * l, s.hand.y + bladeY(s.theta, l)];
+  // one crescent: the tip's path is the sharp outer edge, the inner edge falls away to a point behind it
+  const n = past.length;
+  const age = (i: number) => 1 - i / (n - 1);
+  const outer = past.map(s => at(s, BLADE + 8));
+  const inner = past.map((s, i) => at(s, BLADE + 8 - 30 * age(i) ** 0.6 * Math.min(1, 4 * age(i) + 0.3)));
+  const mid = past.map((s, i) => at(s, BLADE + 8 - 12 * age(i) ** 0.6));
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.fillStyle = 'rgba(60,170,200,0.35)';
+  poly(g, [...outer, ...[...inner].reverse()]);
+  g.fill();
+  g.fillStyle = 'rgba(160,240,230,0.5)';
+  poly(g, [...outer, ...[...mid].reverse()]);
+  g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.95)';
+  g.lineWidth = 2;
+  g.lineCap = 'round';
+  g.beginPath();
+  outer.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.stroke();
+  g.restore();
+}
+
+function airLeg(vy: number, side: -1 | 1) {
+  const rising = vy < 0;
+  const ang = rising ? 0.9 : 0.25;
+  const fx = Math.sin(ang * side * 0.7 + 0.15) * 15;
+  const fy = Math.cos(ang * side * 0.7 + 0.15) * (rising ? 18 : 29);
+  return { ...solveLeg(fx, fy), side, roll: rising ? -0.4 : 0.3 };
+}
+
+// arms thrown up and back while rising, spread out for balance while falling
+function airArm(vy: number, side: -1 | 1) {
+  const front = side === 1;
+  if (vy < 0) return { upper: front ? 2.4 : 1.7, lower: front ? 2.9 : 2.2 };
+  return { upper: front ? 0.9 : -0.6, lower: front ? 1.3 : -0.9 };
+}
+
+// lean into the run, tip back when rising, forward when falling; near-upright at rest
+function baseHunch(air: boolean, vy: number, breathe: number, run: number, walk: number) {
+  if (air) return vy < 0 ? -0.04 : 0.14;
+  return lerp(0.05 + breathe * 0.015, 0.3 * run, walk);
+}
+
 // Wraith: stands tall with a slight forward lean. Legs follow a distance-driven walk cycle with two-bone IK
 // (planted feet don't slide); long cloth strips stream behind.
 export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, cooldown: number) {
@@ -424,11 +483,7 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   const hunchWave = lerp(Math.sin(t / 70) * 0.015, Math.sin(2 * phase - 0.6) * 0.06, walk);
   const headWave = lerp(Math.sin(t / 37) * 0.03, Math.sin(2 * phase - 1.5) * 0.1, walk);
   const headDip = lerp(breathe * 0.2, Math.cos(2 * phase - 1.8) * 0.9, walk);
-  // lean into the run, tip back when rising, forward when falling; near-upright at rest
-  const hunch =
-    (air ? (p.vy < 0 ? -0.04 : 0.14) : lerp(0.05 + breathe * 0.015, 0.0 + 0.3 * run, walk)) +
-    hunchWave +
-    (swing?.lean ?? 0);
+  const hunch = baseHunch(air, p.vy, breathe, run, walk) + hunchWave + (swing?.lean ?? 0);
   const headTilt = 0.05 + speed * 0.1 + (air && p.vy > 0 ? 0.05 : 0) + headWave;
   // each coat panel's hem swings with the same-side leg and trails behind the motion; at rest it sways a little
   const legL = gait(dist - HEM_LAG, -1, SCALE, run).x * walk;
@@ -442,27 +497,18 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
 
   const legs = (['L', 'R'] as const).map((_, i) => {
     const side = i === 0 ? -1 : 1;
-    if (air) {
-      const ang = p.vy < 0 ? 0.9 : 0.25;
-      const fx = Math.sin(ang * side * 0.7 + 0.15) * 15;
-      const fy = Math.cos(ang * side * 0.7 + 0.15) * (p.vy < 0 ? 18 : 29);
-      return { ...solveLeg(fx, fy), side, roll: p.vy < 0 ? -0.4 : 0.3 };
-    }
+    if (air) return airLeg(p.vy, side);
     const g0 = gait(dist, side, SCALE, run);
     // in the slash the front foot steps forward with the hips (lifting mid-step) and the back foot is dragged up
-    const step = swing ? hipShift * (side === 1 ? 0.8 : 0.35) : 0;
+    const follow = side === 1 ? 0.8 : 0.35;
+    const step = swing ? hipShift * follow : 0;
     const lift = swing && side === 1 ? Math.sin((Math.PI * hipShift) / 10) * 4 : 0;
     const fx = lerp(side * 3, g0.x, walk) - hipShift + step;
     const fy = lerp(HIP_STAND, g0.y, walk) - lift;
     return { ...solveLeg(fx, fy), side, roll: g0.roll * walk };
   });
   const armAngles = (side: -1 | 1) => {
-    if (air) {
-      // arms thrown up and back while rising, spread out for balance while falling
-      return p.vy < 0
-        ? { upper: side === 1 ? 2.4 : 1.7, lower: side === 1 ? 2.9 : 2.2 }
-        : { upper: side === 1 ? 0.9 : -0.6, lower: side === 1 ? 1.3 : -0.9 };
-    }
+    if (air) return airArm(p.vy, side);
     const sway = Math.sin(t / 25) * 0.05;
     const idle = { upper: side * 0.06 + sway, lower: 0.25 + side * 0.04 + sway };
     const swing = armPose(dist, side === 1 ? -1 : 1, SCALE, run);
@@ -526,7 +572,8 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   const back = swing
     ? solveArm(-3 - shoulderShift, -17.5, swing.saya, KOIGUCHI.y, BODY.upperArm, BODY.foreArm)
     : armAngles(-1);
-  drawArm(g, -3 - shoulderShift, -17.5, back.upper, back.lower, '#16181c', swing ? 0 : air ? 1 : 0.3);
+  const open = air ? 1 : 0.3;
+  drawArm(g, -3 - shoulderShift, -17.5, back.upper, back.lower, '#16181c', swing ? 0 : open);
 
   // tailored long coat: fitted chest, a defined waist, and a skirt that flares below it. The front is
   // buttoned from the collar to the waist and opens below, showing the tunic. The skirt edges swing with the legs.
@@ -555,7 +602,7 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
     [-6, waistY],
     [5, waistY],
     [skirtFront(0.3), 0],
-    ...tattered.slice().reverse(),
+    ...[...tattered].reverse(),
     [-5.5 + hemBack * 0.4, 1],
     [-6, waistY],
   ]);
@@ -611,7 +658,7 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   g.moveTo(4, -13.5);
   g.lineTo(4.5, waistY);
   g.lineTo(skirtFront(0.3) - 1, 0);
-  for (const [x, y] of tattered.slice().reverse()) g.lineTo(x, y);
+  for (const [x, y] of [...tattered].reverse()) g.lineTo(x, y);
   g.stroke();
   g.fillStyle = '#c9a24a';
   for (const by of [-12.5, -10.5]) g.fillRect(3.4, by, 1, 1);
@@ -711,35 +758,7 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
     const len = BLADE * swing.d;
     // the horizontal cut seen from the side: the tip travels round an ellipse, so it reads as a sweep, not a thrust
     const tipAt = (th: number, l: number) => [hand.x + Math.cos(th) * l, hand.y + bladeY(th, l)];
-    // Slash effect: replay the cut a few frames back and fill the swept area, so a bright crescent follows the
-    // blade and fades out after it. Drawn in the player's frame, so it moves with the player (shortcut: no world-space trail).
-    const AGES = 16;
-    const past = Array.from({ length: AGES + 1 }, (_, i) => swordPose(cooldown + i * 0.5)).filter(s => s.cutting);
-    const at = (s: typeof past[number], l: number) => [s.hand.x + Math.cos(s.theta) * l, s.hand.y + bladeY(s.theta, l)];
-    if (past.length > 2) {
-      // one crescent: the tip's path is the sharp outer edge, the inner edge falls away to a point behind it
-      const n = past.length;
-      const outer = past.map(s => at(s, BLADE + 8));
-      const inner = past.map((s, i) =>
-        at(s, BLADE + 8 - 30 * (1 - i / (n - 1)) ** 0.6 * Math.min(1, 4 * (1 - i / (n - 1)) + 0.3))
-      );
-      g.save();
-      g.globalCompositeOperation = 'lighter';
-      g.fillStyle = 'rgba(60,170,200,0.35)';
-      poly(g, [...outer, ...inner.reverse()]);
-      g.fill();
-      const mid = past.map((s, i) => at(s, BLADE + 8 - 12 * (1 - i / (n - 1)) ** 0.6));
-      g.fillStyle = 'rgba(160,240,230,0.5)';
-      poly(g, [...outer, ...mid.reverse()]);
-      g.fill();
-      g.strokeStyle = 'rgba(255,255,255,0.95)';
-      g.lineWidth = 2;
-      g.lineCap = 'round';
-      g.beginPath();
-      outer.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-      g.stroke();
-      g.restore();
-    }
+    drawSlash(g, cooldown);
     // blade: a thin polygon from the hand to the tip, a little thicker as it turns towards the viewer
     const tip = tipAt(swing.theta, len);
     const dx = tip[0] - hand.x;
@@ -774,7 +793,7 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
     // sheathed: the hilt sticks out at the hip and the hand hangs near it
     g.fillStyle = '#23262b';
     g.fillRect(KOIGUCHI.x, KOIGUCHI.y - 1.3, 6, 2.6);
-    drawArm(g, sx, sy, front.upper, front.lower, '#33383e', air ? 1 : 0.3);
+    drawArm(g, sx, sy, front.upper, front.lower, '#33383e', open);
   }
 
   // hooded head: the hood is the original shape, scaled up so the head is about a sixth of the height

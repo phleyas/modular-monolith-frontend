@@ -66,9 +66,8 @@ describe('level generation', () => {
           const fromY = i === 1 ? GROUND : ps[i - 1].y;
           const x = i === 1 ? ps[1].x - 80 : ps[i - 1].x + ps[i - 1].w - 24;
           const ok = Array.from({ length: 60 }, (_, hold) => hold).some(h => jumpLands(sim, fromY, x, h, ps[i]));
-          if (!ok) return false;
+          expect(ok).toBe(true);
         }
-        return true;
       }),
       { numRuns: 100 }
     );

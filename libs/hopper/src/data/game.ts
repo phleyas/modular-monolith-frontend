@@ -8,33 +8,43 @@ export const swordBox = (p: Player): Box => ({ x: p.facing > 0 ? p.x + p.w : p.x
 
 export const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
-// Cubes: E picks up the one at your feet or drops the one you carry; walking into a cube pushes it; they fall.
+const overlapsAny = (b: Box, others: Box[]) => others.some(o => overlaps(b, o));
+
+// E picks up the cube at your feet, or drops the one you carry in front of you if there is room.
+function toggleGrab(s: GameState, blocked: (c: Box) => boolean) {
+  const p = s.player;
+  const held = s.cubes.find(c => c.held);
+  if (!held) {
+    const near = { x: p.x - 10, y: p.y, w: p.w + 20, h: p.h };
+    const pick = s.cubes.find(c => p.y + p.h > c.y + 2 && overlaps(near, c));
+    if (pick) pick.held = true;
+    return;
+  }
+  const drop = { ...held, x: p.facing > 0 ? p.x + p.w + 2 : p.x - held.w - 2, y: p.y + p.h - held.h };
+  if (!blocked(drop)) Object.assign(held, drop, { held: false, vy: 0 });
+}
+
+// Walking into a free cube pushes it, unless something solid is in the way.
+function pushCube(p: Player, c: Box, blocked: (c: Box) => boolean) {
+  if (!p.vx || !overlaps(p, c) || p.y + p.h <= c.y + 4) return;
+  const x = c.x;
+  c.x = Math.min(Math.max(c.x + p.vx, PUZZLE.cubeMin), PORTAL_X - c.w);
+  if (blocked(c)) c.x = x;
+}
+
+// Cubes: carried ones follow the player, the rest can be pushed and fall under gravity.
 function updateCubes(s: GameState, grab: boolean) {
   const p = s.player;
   const fixed = [...s.platforms, s.shelf, ...(s.open ? [] : [s.gate])];
-  const blocked = (c: Box) => fixed.some(b => overlaps(c, b));
-  if (grab && !s.grabbed) {
-    const held = s.cubes.find(c => c.held);
-    if (held) {
-      const drop = { ...held, x: p.facing > 0 ? p.x + p.w + 2 : p.x - held.w - 2, y: p.y + p.h - held.h };
-      if (!blocked(drop)) Object.assign(held, drop, { held: false, vy: 0 });
-    } else {
-      const near = { x: p.x - 10, y: p.y, w: p.w + 20, h: p.h };
-      const pick = s.cubes.find(c => p.y + p.h > c.y + 2 && overlaps(near, c));
-      if (pick) pick.held = true;
-    }
-  }
+  const blocked = (c: Box) => overlapsAny(c, fixed);
+  if (grab && !s.grabbed) toggleGrab(s, blocked);
   s.grabbed = grab;
   for (const c of s.cubes) {
     if (c.held) {
       Object.assign(c, { x: p.x + p.w / 2 - c.w / 2, y: p.y - c.h - 2, vy: 0 });
       continue;
     }
-    if (p.vx && overlaps(p, c) && p.y + p.h > c.y + 4) {
-      const x = c.x;
-      c.x = Math.min(Math.max(c.x + p.vx, PUZZLE.cubeMin), PORTAL_X - c.w);
-      if (blocked(c)) c.x = x;
-    }
+    pushCube(p, c, blocked);
     c.vy += 0.5;
     c.y += c.vy;
     for (const b of fixed)
@@ -45,13 +55,9 @@ function updateCubes(s: GameState, grab: boolean) {
   }
 }
 
-// Mutates `s` in place; called once per frame.
-export function step(s: GameState, input: Input): void {
-  if (s.status !== 'play') return;
-  const p = s.player;
-  const { platforms } = s;
+// Left/right input builds from a walk into a run; stopping on the ground resets it.
+function updateRun(p: Player, input: Input) {
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-  // starts at a walk and builds into a run; stopping on the ground resets it
   if (dir) p.run += (1 - p.run) * 0.05;
   else if (p.ground) p.run = 0;
   p.vx = dir * 3.5 * (0.4 + 0.6 * p.run);
@@ -63,35 +69,47 @@ export function step(s: GameState, input: Input): void {
     p.ground = false;
   }
   p.vy += 0.5;
+}
+
+// Moves the player one frame against the solid boxes, horizontally then vertically.
+function movePlayer(s: GameState, input: Input) {
+  const p = s.player;
   p.x = Math.max(0, p.x + p.vx);
   updateCubes(s, input.grab);
-  const solids = [...platforms, s.shelf, ...s.cubes.filter(c => !c.held), ...(s.open ? [] : [s.gate])];
+  const solids = [...s.platforms, s.shelf, ...s.cubes.filter(c => !c.held), ...(s.open ? [] : [s.gate])];
   for (const b of solids) if (overlaps(p, b)) p.x = p.vx > 0 ? b.x - p.w : b.x + b.w;
   p.y += p.vy;
   p.ground = false;
-  for (const b of solids)
-    if (overlaps(p, b)) {
-      if (p.vy > 0) {
-        p.y = b.y - p.h;
-        p.ground = true;
-      } else p.y = b.y + b.h;
-      p.vy = 0;
-    }
-  if (s.plates.every(pl => s.cubes.some(c => !c.held && overlaps(c, pl)))) s.open = true;
-  s.cooldown--;
-  if (input.attack && s.cooldown <= 0) s.cooldown = SWING * 2;
-  if (s.cooldown > SWING) {
-    const blade = swordBox(p);
-    for (const e of s.enemies)
-      if (!e.dead && overlaps(blade, e)) {
-        e.dead = true;
-        s.score += 50;
-      }
+  for (const b of solids) {
+    if (!overlaps(p, b)) continue;
+    if (p.vy > 0) {
+      p.y = b.y - p.h;
+      p.ground = true;
+    } else p.y = b.y + b.h;
+    p.vy = 0;
   }
+}
+
+function swingSword(s: GameState, attack: boolean) {
+  s.cooldown--;
+  if (attack && s.cooldown <= 0) s.cooldown = SWING * 2;
+  if (s.cooldown <= SWING) return;
+  const blade = swordBox(s.player);
+  for (const e of s.enemies)
+    if (!e.dead && overlaps(blade, e)) {
+      e.dead = true;
+      s.score += 50;
+    }
+}
+
+// Slimes act, and touching one is fatal unless you land on it from above.
+function updateEnemies(s: GameState) {
+  const p = s.player;
+  const walls = s.platforms.slice(1);
   for (const e of s.enemies) {
     if (e.dead) continue;
     updateEnemy(e, p, s.cooldown <= 0);
-    if (e.x < 0 || platforms.slice(1).some(b => overlaps(e, b))) e.dir = -e.dir;
+    if (e.x < 0 || overlapsAny(e, walls)) e.dir = -e.dir;
     if (!overlaps(p, e)) continue;
     if (p.vy > 0 && p.y + p.h - e.y < 16) {
       e.dead = true;
@@ -99,6 +117,10 @@ export function step(s: GameState, input: Input): void {
       s.score += 100;
     } else s.status = 'dead';
   }
+}
+
+function collect(s: GameState) {
+  const p = s.player;
   for (const c of s.coins)
     if (!c.got && overlaps(p, c)) {
       c.got = true;
@@ -108,6 +130,18 @@ export function step(s: GameState, input: Input): void {
     s.key.got = true;
     s.score += 100;
   }
+}
+
+// Mutates `s` in place; called once per frame.
+export function step(s: GameState, input: Input): void {
+  if (s.status !== 'play') return;
+  const p = s.player;
+  updateRun(p, input);
+  movePlayer(s, input);
+  if (s.plates.every(pl => s.cubes.some(c => !c.held && overlaps(c, pl)))) s.open = true;
+  swingSword(s, input.attack);
+  updateEnemies(s);
+  collect(s);
   if (p.y > 360) s.status = 'dead';
   // the portal is sealed until the key gem is collected
   if (!s.key.got) p.x = Math.min(p.x, PORTAL_X);
