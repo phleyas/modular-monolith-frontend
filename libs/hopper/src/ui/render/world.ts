@@ -511,6 +511,26 @@ function drawLeg(g: CanvasRenderingContext2D, { knee, foot, side, roll }: Return
   g.restore();
 }
 
+// each coat panel's hem swings with the same-side leg and trails behind the motion; at rest it sways a little
+function hemMotion(vy: number, t: number, dist: number, speed: number, run: number, walk: number, air: boolean) {
+  const legL = gait(dist - HEM_LAG, -1, SCALE, run).x * walk;
+  const legR = gait(dist - HEM_LAG, 1, SCALE, run).x * walk;
+  const trail = speed * run * 2.5 + (air ? 1 : 0);
+  const idleSway = air ? 0 : Math.sin(t / 25) * 0.5 * (1 - walk);
+  return {
+    hemBack: -trail + legL * 0.45 + idleSway,
+    hemFront: -trail + legR * 0.45 - idleSway,
+    hemLift: air ? Math.max(-3, Math.min(4, vy * 0.6)) : 0,
+  };
+}
+
+function walkArm(t: number, dist: number, side: -1 | 1, run: number, walk: number) {
+  const sway = Math.sin(t / 25) * 0.05;
+  const idle = { upper: side * 0.06 + sway, lower: 0.25 + side * 0.04 + sway };
+  const swung = armPose(dist, side === 1 ? -1 : 1, SCALE, run);
+  return { upper: lerp(idle.upper, swung.upper, walk), lower: lerp(idle.lower, swung.lower, walk) };
+}
+
 // Wraith: stands tall with a slight forward lean. Legs follow a distance-driven walk cycle with two-bone IK
 // (planted feet don't slide); long cloth strips stream behind.
 export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, cooldown: number) {
@@ -534,26 +554,15 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   const headDip = lerp(breathe * 0.2, Math.cos(2 * phase - 1.8) * 0.9, walk);
   const hunch = baseHunch(air, p.vy, breathe, run, walk) + hunchWave + (swing?.lean ?? 0);
   const headTilt = 0.05 + speed * 0.1 + (air && p.vy > 0 ? 0.05 : 0) + headWave;
-  // each coat panel's hem swings with the same-side leg and trails behind the motion; at rest it sways a little
-  const legL = gait(dist - HEM_LAG, -1, SCALE, run).x * walk;
-  const legR = gait(dist - HEM_LAG, 1, SCALE, run).x * walk;
-  const trail = speed * run * 2.5 + (air ? 1 : 0);
-  const idleSway = air ? 0 : Math.sin(t / 25) * 0.5 * (1 - walk);
-  const hemBack = -trail + legL * 0.45 + idleSway;
-  const hemFront = -trail + legR * 0.45 - idleSway;
-  const hemLift = air ? Math.max(-3, Math.min(4, p.vy * 0.6)) : 0;
+  const { hemBack, hemFront, hemLift } = hemMotion(p.vy, t, dist, speed, run, walk, air);
   const base = p.y + p.h;
 
-  const legs = ([-1, 1] as const).map(side =>
-    air ? airLeg(p.vy, side) : groundLeg(dist, side, run, walk, swing ? hipShift : null)
-  );
-  const armAngles = (side: -1 | 1) => {
-    if (air) return airArm(p.vy, side);
-    const sway = Math.sin(t / 25) * 0.05;
-    const idle = { upper: side * 0.06 + sway, lower: 0.25 + side * 0.04 + sway };
-    const swing = armPose(dist, side === 1 ? -1 : 1, SCALE, run);
-    return { upper: lerp(idle.upper, swing.upper, walk), lower: lerp(idle.lower, swing.lower, walk) };
-  };
+  const slashShift = swing ? hipShift : null;
+  const legs = ([-1, 1] as const).map(side => {
+    if (air) return airLeg(p.vy, side);
+    return groundLeg(dist, side, run, walk, slashShift);
+  });
+  const armAngles = (side: -1 | 1) => (air ? airArm(p.vy, side) : walkArm(t, dist, side, run, walk));
   const hipY = air ? -27 : -lerp(HIP_STAND, gait(dist, -1, SCALE, run).hip, walk);
 
   g.fillStyle = 'rgba(0,0,0,0.3)';
