@@ -531,6 +531,90 @@ function walkArm(t: number, dist: number, side: -1 | 1, run: number, walk: numbe
   return { upper: lerp(idle.upper, swung.upper, walk), lower: lerp(idle.lower, swung.lower, walk) };
 }
 
+type SwordPose = NonNullable<ReturnType<typeof swordPose>> | null;
+
+// The sword rests at the hip: the scabbard points back from the mouth at the front of the hip, hilt forward.
+function drawScabbard(g: CanvasRenderingContext2D, swing: SwordPose) {
+  g.save();
+  g.translate(swing?.saya ?? KOIGUCHI.x, KOIGUCHI.y);
+  g.rotate(0.12);
+  g.fillStyle = '#111316';
+  poly(g, [
+    [1.5, -2],
+    [-BLADE - 1, -1.2],
+    [-BLADE - 1, 1.2],
+    [1.5, 2],
+  ]);
+  g.fill();
+  g.fillStyle = '#c9a24a';
+  g.fillRect(-0.5, -2.4, 2.4, 4.8);
+  g.restore();
+}
+
+// The hand leaves the hip, draws forward, and the blade turns flat to cut across the front.
+function drawDrawnBlade(g: CanvasRenderingContext2D, swing: NonNullable<SwordPose>, cooldown: number, hunch: number) {
+  const hand = swing.hand;
+  // the torso leans forward when running; keep the cut level by turning the blade back against the lean
+  g.save();
+  g.translate(hand.x, hand.y);
+  g.rotate(-hunch);
+  g.translate(-hand.x, -hand.y);
+  drawSlash(g, cooldown);
+  // blade: a thin polygon from the hand to the tip, a little thicker as it turns towards the viewer
+  // (the tip travels round an ellipse seen from the side, so it reads as a sweep, not a thrust)
+  const l = BLADE * swing.d;
+  const tip = [hand.x + Math.cos(swing.theta) * l, hand.y + bladeY(swing.theta, l)];
+  const dx = tip[0] - hand.x;
+  const dy = tip[1] - hand.y;
+  const norm = Math.hypot(dx, dy) || 1;
+  const half = 0.6 + Math.abs(Math.sin(swing.theta)) * 1.2;
+  const nx = (-dy / norm) * half;
+  const ny = (dx / norm) * half;
+  g.fillStyle = '#f2fbff';
+  g.shadowColor = '#7de2d1';
+  g.shadowBlur = 8;
+  poly(g, [
+    [hand.x + nx, hand.y + ny],
+    [tip[0] + nx * 0.3, tip[1] + ny * 0.3],
+    [tip[0] - nx * 0.3, tip[1] - ny * 0.3],
+    [hand.x - nx, hand.y - ny],
+  ]);
+  g.fill();
+  g.shadowBlur = 0;
+  // hilt and guard behind the hand, along the blade
+  g.save();
+  g.translate(hand.x, hand.y);
+  g.rotate(Math.atan2(dy, dx));
+  g.fillStyle = '#23262b';
+  g.fillRect(-6, -1.2, 6, 2.4);
+  g.fillStyle = '#ffd166';
+  g.fillRect(-0.4, -3, 1.8, 6);
+  g.restore();
+  g.restore();
+}
+
+function drawSword(
+  g: CanvasRenderingContext2D,
+  swing: SwordPose,
+  cooldown: number,
+  hunch: number,
+  shoulder: { x: number; y: number },
+  rest: { upper: number; lower: number },
+  openness: number
+) {
+  drawScabbard(g, swing);
+  if (!swing) {
+    // sheathed: the hilt sticks out at the hip and the hand hangs near it
+    g.fillStyle = '#23262b';
+    g.fillRect(KOIGUCHI.x, KOIGUCHI.y - 1.3, 6, 2.6);
+    drawArm(g, shoulder.x, shoulder.y, rest.upper, rest.lower, '#33383e', openness);
+    return;
+  }
+  const arm = solveArm(shoulder.x, shoulder.y, swing.hand.x, swing.hand.y, BODY.upperArm, BODY.foreArm);
+  drawDrawnBlade(g, swing, cooldown, hunch);
+  drawArm(g, shoulder.x, shoulder.y, arm.upper, arm.lower, '#33383e', 0);
+}
+
 // Wraith: stands tall with a slight forward lean. Legs follow a distance-driven walk cycle with two-bone IK
 // (planted feet don't slide); long cloth strips stream behind.
 export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, cooldown: number) {
@@ -739,75 +823,8 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   g.fill();
 
   // front arm, in front of the robe
-  // the sword rests at the hip: the scabbard points back from the mouth at the front of the hip, hilt forward
-  const sayaX = swing?.saya ?? KOIGUCHI.x;
-  g.save();
-  g.translate(sayaX, KOIGUCHI.y);
-  g.rotate(0.12);
-  g.fillStyle = '#111316';
-  poly(g, [
-    [1.5, -2],
-    [-BLADE - 1, -1.2],
-    [-BLADE - 1, 1.2],
-    [1.5, 2],
-  ]);
-  g.fill();
-  g.fillStyle = '#c9a24a';
-  g.fillRect(-0.5, -2.4, 2.4, 4.8);
-  g.restore();
-
   const front = armAngles(1);
-  const sx = SHOULDER.x + shoulderShift;
-  const sy = SHOULDER.y;
-  if (swing) {
-    // hand on the hilt: it leaves the hip, draws forward, and the blade turns flat to cut across the front
-    const hand = { x: swing.hand.x, y: swing.hand.y };
-    const arm = solveArm(sx, sy, hand.x, hand.y, BODY.upperArm, BODY.foreArm);
-    // the torso leans forward when running; keep the cut level by turning the blade back against the lean
-    g.save();
-    g.translate(hand.x, hand.y);
-    g.rotate(-hunch);
-    g.translate(-hand.x, -hand.y);
-    const len = BLADE * swing.d;
-    // the horizontal cut seen from the side: the tip travels round an ellipse, so it reads as a sweep, not a thrust
-    const tipAt = (th: number, l: number) => [hand.x + Math.cos(th) * l, hand.y + bladeY(th, l)];
-    drawSlash(g, cooldown);
-    // blade: a thin polygon from the hand to the tip, a little thicker as it turns towards the viewer
-    const tip = tipAt(swing.theta, len);
-    const dx = tip[0] - hand.x;
-    const dy = tip[1] - hand.y;
-    const norm = Math.hypot(dx, dy) || 1;
-    const half = 0.6 + Math.abs(Math.sin(swing.theta)) * 1.2;
-    const nx = (-dy / norm) * half;
-    const ny = (dx / norm) * half;
-    g.fillStyle = '#f2fbff';
-    g.shadowColor = '#7de2d1';
-    g.shadowBlur = 8;
-    poly(g, [
-      [hand.x + nx, hand.y + ny],
-      [tip[0] + nx * 0.3, tip[1] + ny * 0.3],
-      [tip[0] - nx * 0.3, tip[1] - ny * 0.3],
-      [hand.x - nx, hand.y - ny],
-    ]);
-    g.fill();
-    g.shadowBlur = 0;
-    // hilt and guard behind the hand, along the blade
-    g.save();
-    g.translate(hand.x, hand.y);
-    g.rotate(Math.atan2(dy, dx));
-    g.fillStyle = '#23262b';
-    g.fillRect(-6, -1.2, 6, 2.4);
-    g.fillStyle = '#ffd166';
-    g.fillRect(-0.4, -3, 1.8, 6);
-    g.restore();
-    g.restore();
-    drawArm(g, sx, sy, arm.upper, arm.lower, '#33383e', 0);
-  } else {
-    // sheathed: the hilt sticks out at the hip and the hand hangs near it
-    g.fillStyle = '#23262b';
-    g.fillRect(KOIGUCHI.x, KOIGUCHI.y - 1.3, 6, 2.6);
-    drawArm(g, sx, sy, front.upper, front.lower, '#33383e', open);
-  }
+  drawSword(g, swing, cooldown, hunch, { x: SHOULDER.x + shoulderShift, y: SHOULDER.y }, front, open);
 
   // hooded head: the hood is the original shape, scaled up so the head is about a sixth of the height
   g.save();
