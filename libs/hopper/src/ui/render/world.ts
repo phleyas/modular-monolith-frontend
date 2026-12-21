@@ -615,6 +615,18 @@ function drawSword(
   drawArm(g, shoulder.x, shoulder.y, arm.upper, arm.lower, '#33383e', 0);
 }
 
+// While the sword moves, the back hand holds the scabbard and pulls it back as the blade is drawn.
+function drawBackArm(
+  g: CanvasRenderingContext2D,
+  swing: SwordPose,
+  sx: number,
+  walking: { upper: number; lower: number },
+  open: number
+) {
+  const arm = swing ? solveArm(sx, SHOULDER.y, swing.saya, KOIGUCHI.y, BODY.upperArm, BODY.foreArm) : walking;
+  drawArm(g, sx, SHOULDER.y, arm.upper, arm.lower, '#16181c', swing ? 0 : open);
+}
+
 // Wraith: stands tall with a slight forward lean. Legs follow a distance-driven walk cycle with two-bone IK
 // (planted feet don't slide); long cloth strips stream behind.
 export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, cooldown: number) {
@@ -664,13 +676,8 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   g.translate(0, torsoDip);
   g.rotate(hunch);
 
-  // back arm, behind the robe
-  // while the sword moves, the back hand holds the scabbard and pulls it back as the blade is drawn
-  const back = swing
-    ? solveArm(-3 - shoulderShift, -17.5, swing.saya, KOIGUCHI.y, BODY.upperArm, BODY.foreArm)
-    : armAngles(-1);
   const open = air ? 1 : 0.3;
-  drawArm(g, -3 - shoulderShift, -17.5, back.upper, back.lower, '#16181c', swing ? 0 : open);
+  drawBackArm(g, swing, -3 - shoulderShift, armAngles(-1), open);
 
   // tailored long coat: fitted chest, a defined waist, and a skirt that flares below it. The front is
   // buttoned from the collar to the waist and opens below, showing the tunic. The skirt edges swing with the legs.
