@@ -6,6 +6,7 @@ import {
   DEFAULT_PUZZLE,
   generateLevel,
   GROUND,
+  groundPieces,
   HOLE_W,
   KINDS,
   LEVEL_W,
@@ -25,7 +26,7 @@ const SCALE = 0.5;
 const colors = (kind: keyof typeof STYLE) =>
   ({ '--top': STYLE[kind].top, '--bottom': STYLE[kind].bottom, '--edge': STYLE[kind].edge } as CSSProperties);
 const PLATFORM = 'border-t-2 border-(--edge) bg-linear-to-b from-(--top) to-(--bottom)';
-type Item = { t: 'p' | 'g' | 's' | 'h'; i: number };
+type Item = { t: 'p' | 'g' | 's' | 'h' | 'k'; i: number };
 const SLIME = { w: 24, h: SLIME_H };
 const GEM = 16;
 
@@ -115,6 +116,7 @@ export function LevelEditor({
       platforms: t === 'p' ? d.platforms.filter((_, j) => j !== i) : d.platforms,
       gems: t === 'g' ? d.gems.filter((_, j) => j !== i) : d.gems,
       slimeXs: t === 's' ? d.slimeXs.filter((_, j) => j !== i) : d.slimeXs,
+      pits: t === 'k' ? (d.pits ?? []).filter((_, j) => j !== i) : d.pits,
       holes: t === 'h' ? (d.holes ?? []).filter((_, j) => j !== i) : d.holes,
     }));
 
@@ -161,7 +163,7 @@ export function LevelEditor({
           <Button label="Random" onClick={randomize} />
           <Button
             label="Clear"
-            onClick={() => setDef(d => ({ ...d, platforms: [], gems: [], slimeXs: [], holes: [] }))}
+            onClick={() => setDef(d => ({ ...d, platforms: [], gems: [], slimeXs: [], holes: [], pits: [] }))}
           />
           <Button label="Play" onClick={() => onPlay(def)} />
           <Button label="Cancel" onClick={onClose} />
@@ -202,7 +204,22 @@ export function LevelEditor({
             onDrop={drop}
             className="relative select-none bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(to_bottom,#1b1646,#5b2f6e_70%,#e8728a)] bg-[length:32px_32px,32px_32px,100%_100%]"
             style={{ width: LEVEL_W * SCALE, height: (GROUND + 30) * SCALE }}>
-            <div className={`absolute ${PLATFORM}`} style={{ ...colors('ground'), ...box(0, GROUND, LEVEL_W, 30) }} />
+            {groundPieces(def.pits).map(p => (
+              <div
+                key={`f${p.x}`}
+                className={`absolute ${PLATFORM}`}
+                style={{ ...colors('ground'), ...box(p.x, p.y, p.w, p.h) }}
+              />
+            ))}
+            {(def.pits ?? []).map((p, i) => (
+              <div
+                key={`k${p.x}`}
+                title="Pit: falling in is deadly. Double-click to fill it"
+                onDoubleClick={() => remove({ t: 'k', i })}
+                className="absolute cursor-pointer"
+                style={box(p.x, GROUND, p.w, 30)}
+              />
+            ))}
             {puzzle.cubes.map((c, i) => (
               <div
                 key={`c${c.x},${c.y}`}

@@ -55,6 +55,7 @@ function updateCubes(s: GameState, grab: boolean) {
     }
     pushCube(s, c, blocked);
     settleCube(c, fixed);
+    if (c.y > LEVEL_H) Object.assign(c, { x: s.shelf.x - 60, y: s.shelf.y - 100, vy: 0 });
   }
 }
 
@@ -182,6 +183,21 @@ function fall(e: Enemy, platforms: Box[]) {
     }
 }
 
+const standsOn = (e: Box, platforms: Box[]) =>
+  platforms.some(b => b.y === e.y + e.h && e.x + e.w / 2 >= b.x && e.x + e.w / 2 <= b.x + b.w);
+
+function moveEnemy(e: Enemy, s: GameState, walls: Box[]) {
+  const x = e.x;
+  const was = standsOn(e, s.platforms);
+  updateEnemy(e, s.player, s.cooldown <= 0);
+  if (was && !standsOn(e, s.platforms)) {
+    e.x = x;
+    e.dir = -e.dir;
+  }
+  fall(e, s.platforms);
+  if (e.x < 0 || overlapsAny(e, walls)) e.dir = -e.dir;
+}
+
 function updateEnemies(s: GameState) {
   const p = s.player;
   if (p.hurt > 0) p.hurt--;
@@ -189,9 +205,7 @@ function updateEnemies(s: GameState) {
   const falling = p.vy > 0;
   for (const e of s.enemies) {
     if (e.dead) continue;
-    updateEnemy(e, p, s.cooldown <= 0);
-    fall(e, s.platforms);
-    if (e.x < 0 || overlapsAny(e, walls)) e.dir = -e.dir;
+    moveEnemy(e, s, walls);
     if (!overlaps(p, e)) continue;
     if (falling && p.y + p.h - e.y < 16) {
       e.dead = true;

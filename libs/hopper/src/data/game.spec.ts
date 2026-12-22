@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { HANG_DROP, initialState, overlaps, step, SWING } from './game';
-import { generateLevel, GROUND, LEVEL_H, LEVEL_W, PUZZLE_GAP, ZONE_W } from './level';
+import { generateLevel, GROUND, groundPieces, isFloor, LEVEL_H, LEVEL_W, PUZZLE_GAP, ZONE_W } from './level';
 import type { Box, GameState, Input } from './types';
 
 const idle: Input = { left: false, right: false, jump: false, attack: false, grab: false };
@@ -28,6 +28,10 @@ const jumpLands = (sim: GameState, fromY: number, x: number, hold: number, to: B
 };
 
 describe('level generation', () => {
+  it('builds a level for every one of 20000 consecutive seeds', () => {
+    for (let s = 0; s < 20000; s++) expect(generateLevel(s).platforms.length).toBeGreaterThan(4);
+  }, 60000);
+
   it('is deterministic per seed', () => {
     fc.assert(
       fc.property(seed, s => {
@@ -41,8 +45,12 @@ describe('level generation', () => {
       fc.property(seed, s => {
         const { platforms, gems, slimes } = generateLevel(s);
         expect(platforms.length).toBeGreaterThan(4);
-        const [ground, ...rest] = platforms;
-        expect(ground.kind).toBe('ground');
+        expect(platforms[0]).toMatchObject({ x: 0, kind: 'ground' });
+        for (const b of platforms.filter(p => p.kind === 'ground')) {
+          expect(b.y).toBeGreaterThanOrEqual(GROUND - 110);
+          expect(b.x + b.w).toBeLessThanOrEqual(LEVEL_W);
+        }
+        const rest = platforms.filter(p => p.kind !== 'ground');
         rest.forEach((p, i) => {
           expect(p.y).toBeGreaterThanOrEqual(80);
           expect(p.y).toBeLessThanOrEqual(GROUND - 90);
@@ -87,34 +95,52 @@ describe('level generation', () => {
   it('places the puzzle randomly but always in front of the gate, with nothing overlapping', () => {
     const shelves = new Set<number>();
     const sides = new Set<string>();
+    const raised = new Set<boolean>();
+    const fetched = new Set<number>();
     fc.assert(
       fc.property(seed, s => {
         const state = initialState(s);
         const { shelf, plates, cubes, gate } = state;
         shelves.add(shelf.x);
-        for (const b of [shelf, ...plates, ...cubes]) {
+        const inZone = cubes.filter(c => c.x >= gate.x - ZONE_W);
+        for (const b of [shelf, ...plates, ...inZone]) {
           expect(b.x).toBeGreaterThanOrEqual(gate.x - ZONE_W);
           expect(b.x + b.w).toBeLessThanOrEqual(gate.x);
         }
+        for (const c of cubes.filter(c => !inZone.includes(c)))
+          expect(state.platforms.some(p => p.y === c.y + c.h && p.x <= c.x && c.x + c.w <= p.x + p.w)).toBe(true);
+        const under = state.platforms.find(
+          p => p.y === plates[0].y + plates[0].h && overlaps(p, { ...plates[0], y: p.y, h: 1 })
+        );
+        expect(under).toBeDefined();
+        raised.add(under?.y !== GROUND);
+        fetched.add(cubes.length - inZone.length);
+        const floorPieces = state.platforms.filter(isFloor);
+        for (let x = gate.x - ZONE_W; x < gate.x + 100; x += 8)
+          expect(floorPieces.some(p => p.x <= x && x <= p.x + p.w)).toBe(true);
         expect(plates[1].x).toBeGreaterThanOrEqual(shelf.x);
         expect(plates[1].x + plates[1].w).toBeLessThanOrEqual(shelf.x + shelf.w);
         expect(plates[1].y + plates[1].h).toBe(shelf.y);
         expect(overlaps(cubes[0], cubes[1])).toBe(false);
         for (const c of cubes) expect(overlaps(c, plates[0])).toBe(false);
-        expect(state.platforms.slice(1).every(p => p.x + p.w < gate.x - ZONE_W || p.x > gate.x + 100)).toBe(true);
-        const floor = [...cubes, plates[0], { ...shelf, x: shelf.x - 58, w: shelf.w + 58 }].sort((a, b) => a.x - b.x);
+        const climbs = state.platforms.filter(p => p.kind !== 'ground');
+        expect(climbs.every(p => p.x + p.w < gate.x - ZONE_W || p.x > gate.x + 100)).toBe(true);
+        const floor = [...inZone, plates[0], { ...shelf, x: shelf.x - 58, w: shelf.w + 58 }].sort((a, b) => a.x - b.x);
         floor.slice(1).forEach((b, i) => expect(b.x - floor[i].x - floor[i].w).toBeGreaterThanOrEqual(PUZZLE_GAP));
         const fronts = [state.key.x < gate.x, state.portalX < gate.x];
         sides.add(fronts.join());
       })
     );
     expect(shelves.size).toBeGreaterThan(5);
+    expect([...raised].sort()).toEqual([false, true]);
+    expect([...fetched].sort()).toEqual([0, 1, 2]);
     expect([...sides].sort()).toEqual(['false,false', 'false,true', 'true,false']);
   });
 
   it('places holes randomly, each pair on one side of the gate, clear of the puzzle, key gem and portal', () => {
     const counts = new Set<number>();
     const spots = new Set<number>();
+    const raisedMouth = new Set<boolean>();
     fc.assert(
       fc.property(seed, s => {
         const state = initialState(s);
@@ -129,7 +155,8 @@ describe('level generation', () => {
           expect(Math.abs(from.x - to.x)).toBeGreaterThanOrEqual(200);
           for (const m of [from, to]) {
             const mouth = { x: m.x, y: 0, w: 48, h: GROUND + 1 };
-            expect(m.y).toBe(GROUND);
+            raisedMouth.add(m.y !== GROUND);
+            expect(state.platforms.some(p => p.y === m.y && p.x <= m.x && m.x + 48 <= p.x + p.w)).toBe(true);
             for (const b of [door, { ...key, y: 0, h: GROUND + 1 }, gate, ...puzzle])
               expect(overlaps(mouth, b)).toBe(false);
           }
@@ -138,6 +165,7 @@ describe('level generation', () => {
     );
     expect([...counts].sort()).toEqual([0, 1, 2]);
     expect(spots.size).toBeGreaterThan(30);
+    expect([...raisedMouth].sort()).toEqual([false, true]);
   });
 
   it('every puzzle is solvable with real moves and the level can then be won', () => {
@@ -153,7 +181,7 @@ describe('level generation', () => {
       for (let f = 0; f < 20; f++) step(sim, idle);
     };
     const carry = (sim: GameState, c: Box, x: number, on: number) => {
-      stand(sim, c.x + 2, GROUND);
+      stand(sim, c.x + 2, c.y + c.h);
       grab(sim);
       expect(c).toMatchObject({ held: true });
       stand(sim, x - 26, on);
@@ -168,7 +196,7 @@ describe('level generation', () => {
         const [upper, stepCube] = sim.cubes;
         carry(sim, stepCube, shelf.x - 32, GROUND);
         expect(stepCube.y + stepCube.h).toBe(GROUND);
-        stand(sim, upper.x + 2, GROUND);
+        stand(sim, upper.x + 2, upper.y + upper.h);
         grab(sim);
         const onShelf = Array.from({ length: 60 }, (_, h) => h).some(h =>
           jumpLands(sim, stepCube.y, stepCube.x, h, shelf)
@@ -178,7 +206,16 @@ describe('level generation', () => {
         stand(sim, plates[1].x - 26, shelf.y);
         grab(sim);
         expect(overlaps(upper, plates[1])).toBe(true);
-        carry(sim, stepCube, plates[0].x, GROUND);
+        const plateTop = plates[0].y + plates[0].h;
+        if (plateTop !== GROUND) {
+          stepCube.held = true;
+          const block = sim.platforms.find(p => p.y === plateTop && p.x <= plates[0].x && plates[0].x <= p.x + p.w);
+          if (!block) throw new Error('plate floats');
+          const hops = Array.from({ length: 60 }, (_, h) => h);
+          expect(hops.some(h => jumpLands(sim, GROUND, block.x - 80, h, block))).toBe(true);
+          stepCube.held = false;
+        }
+        carry(sim, stepCube, plates[0].x, plateTop);
         for (let f = 0; f < 30; f++) step(sim, idle);
         expect(sim.open).toBe(true);
         goTo(sim, sim.key.x, sim.key.y + 40, () => sim.key.got);
@@ -188,12 +225,73 @@ describe('level generation', () => {
     );
   }, 60000);
 
+  it('cuts deadly pits into the floor: walking in kills, a running jump clears them, even carrying a cube', () => {
+    const counts = new Set<number>();
+    fc.assert(
+      fc.property(seed, fc.boolean(), (s, carrying) => {
+        const sim = initialState(s);
+        sim.enemies = [];
+        sim.holes = [];
+        sim.key.x = -100;
+        const floor = sim.platforms.filter(isFloor);
+        counts.add(Math.min(floor.length - 1, 3));
+        const p = sim.player;
+        for (let i = 1; i < floor.length; i++) {
+          const edge = floor[i - 1].x + floor[i - 1].w;
+          expect(floor[i].x - edge).toBeGreaterThanOrEqual(96);
+          expect(floor[i].x - edge).toBeLessThanOrEqual(136);
+          sim.status = 'play';
+          Object.assign(p, { x: edge - 160, y: GROUND - p.h, vx: 0, vy: 0, ground: true, run: 0, hang: 0 });
+          sim.cubes[0].held = carrying;
+          for (let f = 0; f < 200 && p.x < floor[i].x + 20; f++)
+            step(sim, { ...idle, right: true, jump: p.ground && p.x + p.w > edge - 8 });
+          expect(sim.status).toBe('play');
+          expect(p.x).toBeGreaterThanOrEqual(floor[i].x);
+
+          Object.assign(p, { x: edge - 160, y: GROUND - p.h, vx: 0, vy: 0, ground: true, run: 0, hang: 0 });
+          sim.cubes[0].held = false;
+          for (let f = 0; f < 300 && sim.status === 'play'; f++) step(sim, { ...idle, right: true });
+          expect(sim.status).toBe('dead');
+        }
+      })
+    );
+    expect([...counts].sort()).toEqual([0, 1, 2, 3]);
+  });
+
+  it('a slime turns back at the edge of a pit instead of walking in', () => {
+    const sim = initialState(0);
+    sim.platforms = groundPieces([{ x: 600, w: 100 }]);
+    sim.holes = [];
+    const e = sim.enemies[0];
+    sim.enemies = [e];
+    Object.assign(e, { x: 560, y: GROUND - e.h, dir: 1, vx: e.speed, mode: 'patrol', timer: 500 });
+    Object.assign(sim.player, { x: 100, y: GROUND - sim.player.h, ground: true });
+    for (let f = 0; f < 300; f++) step(sim, idle);
+    expect(e.y + e.h).toBe(GROUND);
+    expect(e.x + e.w / 2).toBeLessThanOrEqual(600);
+  });
+
+  it('a cube dropped into a pit comes back next to the shelf', () => {
+    const sim = initialState(0);
+    sim.enemies = [];
+    sim.platforms = groundPieces([{ x: 600, w: 100 }]);
+    const c = sim.cubes[0];
+    Object.assign(c, { x: 630, y: GROUND - 200, vy: 0, held: false });
+    for (let f = 0; f < 200; f++) step(sim, idle);
+    expect(c.x).toBeLessThan(sim.shelf.x);
+    expect(c.y + c.h).toBeLessThanOrEqual(GROUND);
+  });
+
   it('every platform is reachable by a real jump from the previous one (or the ground)', () => {
     fc.assert(
       fc.property(seed, s => {
         const sim = initialState(s);
         sim.enemies = [];
-        const ps = sim.platforms;
+        const ps = [{ x: -1000, y: GROUND, w: 0, h: 0 }, ...sim.platforms.filter(p => p.kind !== 'ground')];
+        for (const b of sim.platforms.filter(p => p.kind === 'ground' && p.y < GROUND)) {
+          const up = Array.from({ length: 60 }, (_, hold) => hold).some(h => jumpLands(sim, GROUND, b.x - 80, h, b));
+          expect(up).toBe(true);
+        }
         for (let i = 1; i < ps.length; i++) {
           const first = i === 1 || ps[i].x - ps[i - 1].x - ps[i - 1].w > 200;
           const fromY = first ? GROUND : ps[i - 1].y;
@@ -317,7 +415,7 @@ describe('step', () => {
     fc.assert(
       fc.property(seed, fc.boolean(), fc.integer({ min: 0, max: 20 }), (s, left, gap) => {
         const state = initialState(s);
-        state.platforms = state.platforms.slice(0, 1);
+        state.platforms = groundPieces();
         const p = state.player;
         Object.assign(p, { x: 400, y: GROUND - p.h, ground: true, facing: left ? -1 : 1 });
         const e = state.enemies[0];
@@ -341,7 +439,7 @@ describe('step', () => {
         state.holes = [];
         state.key.x = -100;
         state.open = true;
-        state.platforms = state.platforms.slice(0, 1);
+        state.platforms = groundPieces();
         const p = state.player;
         Object.assign(p, { x: LEVEL_W - 200, y: GROUND - p.h, ground: true, vx: 0, vy: 0 });
         for (let f = 0; f < 300; f++) step(state, { ...idle, right: true });
@@ -356,7 +454,7 @@ describe('step', () => {
     fc.assert(
       fc.property(seed, fc.integer({ min: 2, max: 3 }), fc.integer({ min: 0, max: 10 }), (s, n, spread) => {
         const state = initialState(s);
-        state.platforms = state.platforms.slice(0, 1);
+        state.platforms = groundPieces();
         state.holes = [];
         const p = state.player;
         const e0 = state.enemies[0];
@@ -413,6 +511,9 @@ describe('step', () => {
 
   const duel = (s: number, slimeDir: number, side: number, dist: number) => {
     const state = initialState(s);
+    state.platforms = groundPieces();
+    state.holes = [];
+    state.cubes.forEach(c => Object.assign(c, { x: state.gate.x - 100, y: GROUND - c.h }));
     const p = state.player;
     Object.assign(p, { x: 400, y: GROUND - p.h, ground: true, hearts: 1 });
     const e = state.enemies[0];
@@ -579,7 +680,7 @@ describe('step', () => {
   const holed = () => {
     const s = initialState(0);
     s.enemies = s.enemies.slice(0, 1);
-    s.platforms = s.platforms.slice(0, 1);
+    s.platforms = groundPieces();
     s.holes = [{ from: { x: 400, y: GROUND }, to: { x: 1200, y: GROUND } }];
     s.cubes[0].held = false;
     for (const b of [s.player, s.cubes[0], s.enemies[0]]) Object.assign(b, { x: 2000, y: GROUND - b.h, vx: 0, vy: 0 });
@@ -652,7 +753,7 @@ describe('step', () => {
   it('a held cube rides through a hole with the player', () => {
     const s = initialState(0);
     s.enemies = [];
-    s.platforms = s.platforms.slice(0, 1);
+    s.platforms = groundPieces();
     s.holes = [{ from: { x: 400, y: GROUND }, to: { x: 1200, y: GROUND } }];
     Object.assign(s.player, { x: 412, y: GROUND - s.player.h, vy: 0, ground: true });
     s.cubes[0].held = true;
@@ -667,7 +768,7 @@ describe('step', () => {
       fc.property(seed, s => {
         const state = initialState(s);
         state.enemies = [];
-        state.platforms = state.platforms.slice(0, 1);
+        state.platforms = groundPieces();
         fc.pre(state.coins.length > 0);
         const c = state.coins[0];
         Object.assign(state.player, { x: c.x, y: c.y });
@@ -683,7 +784,10 @@ describe('cube puzzle', () => {
   const room = (s: number) => {
     const state = initialState(s);
     state.enemies = [];
-    state.platforms = state.platforms.slice(0, 1);
+    state.platforms = groundPieces();
+    state.holes = [];
+    state.plates[0].y = GROUND - state.plates[0].h;
+    state.cubes.forEach((c, i) => Object.assign(c, { x: state.gate.x - 470 + i * 60, y: GROUND - c.h }));
     return state;
   };
   const place = (state: GameState, x: number, facing = 1) =>
@@ -791,7 +895,7 @@ describe('ledge grab', () => {
   const setup = () => {
     const s = initialState(1);
     s.enemies = [];
-    s.platforms = [s.platforms[0], { x: 500, y: 200, w: 100, h: 16, kind: 'stone' }];
+    s.platforms = [...groundPieces(), { x: 500, y: 200, w: 100, h: 16, kind: 'stone' }];
     Object.assign(s.player, { x: 500 - 24 - 3, y: 229, vx: 0, vy: 3, ground: false, facing: 1, hang: 0 });
     return s;
   };

@@ -58,6 +58,9 @@ const Point = Schema.Struct({ x: num, y: num });
 export const Hole = Schema.Struct({ from: Point, to: Point });
 export type Hole = typeof Hole.Type;
 
+export const Pit = Schema.Struct({ x: num, w: num });
+export type Pit = typeof Pit.Type;
+
 export const Status = Schema.Literals(['play', 'dead', 'win']);
 export type Status = typeof Status.Type;
 
@@ -102,6 +105,7 @@ export const LevelDef = Schema.Struct({
   portalY: Schema.optional(Schema.Number),
   puzzle: Schema.optional(Puzzle),
   holes: Schema.optional(Schema.mutable(Schema.Array(Hole))),
+  pits: Schema.optional(Schema.mutable(Schema.Array(Pit))),
 });
 export type LevelDef = typeof LevelDef.Type;
 
