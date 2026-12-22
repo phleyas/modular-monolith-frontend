@@ -4,6 +4,6 @@ import { RouteObject } from 'react-router-dom';
 export const hopperRoutes: RouteObject[] = [
   {
     index: true,
-    lazy: lazyTitled('Köstner - Gem Hopper', async () => (await import('./ui/hopper-game')).HopperGame),
+    lazy: lazyTitled('Köstner - Gem Hopper', async () => (await import('./menu/menu')).HopperMenu),
   },
 ];
