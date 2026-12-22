@@ -3,10 +3,11 @@ import { Effect, Option } from 'effect';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LevelDef } from '../data/types';
 import { LevelEditor } from './level-editor';
-import { deleteLevel, listLevels } from './levels';
+import { deleteLevel, listLevels, saveLevel } from './levels';
 import { H, W } from './constants';
 import { runGame, type Control } from './run-game';
-import { levelSlot, loadResult, randomSlot, resetGame, storage, type Slot } from './save';
+import { draftSlot, levelSlot, loadResult, resetGame, storage, type Slot } from './save';
+import { generateLevel, toDef } from '../data/level';
 
 const startGame = (slot: Slot, control: Control) => (el: HTMLCanvasElement | null) => {
   if (!el) return;
@@ -22,7 +23,9 @@ const startGame = (slot: Slot, control: Control) => (el: HTMLCanvasElement | nul
   };
 };
 
-function Game({ slot, onMenu, onNext }: Readonly<{ slot: Slot; onMenu: () => void; onNext?: () => void }>) {
+type GameProps = { slot: Slot; onMenu: () => void; onNext?: () => void; onSave?: () => void; onEdit?: () => void };
+
+function Game({ slot, onMenu, onNext, onSave, onEdit }: Readonly<GameProps>) {
   const [run, setRun] = useState(0);
   const [paused, setPaused] = useState(false);
   const [won, setWon] = useState(false);
@@ -62,6 +65,8 @@ function Game({ slot, onMenu, onNext }: Readonly<{ slot: Slot; onMenu: () => voi
               <h2 className="mb-4 text-center text-2xl font-semibold text-gray-900 dark:text-white">Menu</h2>
               <Button label="Resume" onClick={() => pause(false)} />
               <Button label="Reset game" onClick={reset} />
+              {onSave && <Button label="Save level" onClick={onSave} />}
+              {onEdit && <Button label="Edit level" onClick={onEdit} />}
               <Button label="Levels list" onClick={onMenu} />
             </Card>
           </div>
@@ -69,7 +74,8 @@ function Game({ slot, onMenu, onNext }: Readonly<{ slot: Slot; onMenu: () => voi
       </div>
       <div className="flex gap-2">
         <Button label="Menu" onClick={() => pause(true)} />
-        {won && onNext && <Button label="Next level" onClick={onNext} />}
+        {won && onNext && <Button label={onSave ? 'New level' : 'Next level'} onClick={onNext} />}
+        {won && onSave && <Button label="Save level" onClick={onSave} />}
       </div>
     </section>
   );
@@ -77,6 +83,7 @@ function Game({ slot, onMenu, onNext }: Readonly<{ slot: Slot; onMenu: () => voi
 
 const blank = (): LevelDef => ({ id: crypto.randomUUID(), name: '', platforms: [], gems: [], slimeXs: [] });
 const RESULT = { play: 'In progress', win: 'Won', dead: 'Lost' } as const;
+const over = (result: Row['result']) => Option.exists(result, r => r.status !== 'play');
 type Row = { def: LevelDef; result: Option.Option<{ status: keyof typeof RESULT; score: number }> };
 const loadRows = async (): Promise<Row[]> =>
   Promise.all(
@@ -86,7 +93,10 @@ const loadRows = async (): Promise<Row[]> =>
     }))
   );
 
-type Screen = { t: 'menu' } | { t: 'play'; slot: Slot; at?: number } | { t: 'edit'; def: LevelDef };
+type Screen =
+  | { t: 'menu' }
+  | { t: 'play'; slot: Slot; at?: number; draft?: LevelDef; random?: boolean }
+  | { t: 'edit'; def: LevelDef };
 
 export function HopperGame() {
   const [screen, setScreen] = useState<Screen>({ t: 'menu' });
@@ -97,23 +107,39 @@ export function HopperGame() {
   const menu = () => setScreen({ t: 'menu' });
 
   const play = (at: number) => setScreen({ t: 'play', slot: levelSlot(levels[at].def), at });
+  const tryOut = async (draft: LevelDef, random = false) => {
+    const slot = draftSlot(draft);
+    await Effect.runPromise(resetGame(slot));
+    setScreen({ t: 'play', slot, draft, random });
+  };
+  const playRandom = () => tryOut({ ...blank(), ...toDef(generateLevel(Math.floor(Math.random() * 2 ** 32))) }, true);
+  const keep = async (draft: LevelDef) => {
+    const name = window.prompt('Level name', draft.name)?.trim();
+    if (!name) return;
+    await saveLevel({ ...draft, name });
+    menu();
+  };
 
   if (screen.t === 'play') {
     const next = screen.at === undefined ? undefined : screen.at + 1;
+    const { draft, random } = screen;
+    const nextLevel = next !== undefined && next < levels.length ? () => play(next) : undefined;
     return (
       <Game
-        key={screen.slot.key}
+        key={draft?.id ?? screen.slot.key}
         slot={screen.slot}
         onMenu={menu}
-        onNext={next !== undefined && next < levels.length ? () => play(next) : undefined}
+        onNext={random ? playRandom : nextLevel}
+        onSave={draft && (() => keep(draft))}
+        onEdit={draft && (() => setScreen({ t: 'edit', def: draft }))}
       />
     );
   }
-  if (screen.t === 'edit') return <LevelEditor initial={screen.def} onClose={menu} />;
+  if (screen.t === 'edit') return <LevelEditor initial={screen.def} onClose={menu} onPlay={tryOut} />;
   return (
     <>
       <div className="flex flex-col md:flex-row gap-4 pb-2">
-        <Button label="Play random level" onClick={() => setScreen({ t: 'play', slot: randomSlot })} />
+        <Button label="Play random level" onClick={playRandom} />
         <Button label="Create level" onClick={() => setScreen({ t: 'edit', def: blank() })} />
       </div>
 
@@ -142,12 +168,22 @@ export function HopperGame() {
             </td>
             <td className="px-6 py-4">{Option.match(result, { onNone: () => '–', onSome: r => r.score })}</td>
             <td className="flex gap-2 px-6 py-2 justify-end">
-              <Button
-                label={Option.exists(result, r => r.status === 'play') ? 'Resume' : 'Play'}
-                onClick={() => play(levels.findIndex(r => r.def.id === l.id))}
-              />
+              {over(result) ? (
+                <Button
+                  label="Restart"
+                  onClick={async () => {
+                    await Effect.runPromise(resetGame(levelSlot(l)));
+                    play(levels.findIndex(r => r.def.id === l.id));
+                  }}
+                />
+              ) : (
+                <Button
+                  label={Option.isSome(result) ? 'Resume' : 'Play'}
+                  onClick={() => play(levels.findIndex(r => r.def.id === l.id))}
+                />
+              )}
               <Button label="Edit" onClick={() => setScreen({ t: 'edit', def: l })} />
-              {Option.isSome(result) && (
+              {Option.isSome(result) && !over(result) && (
                 <Button
                   label="Reset"
                   onClick={async () => {

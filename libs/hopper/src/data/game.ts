@@ -6,7 +6,10 @@ export const SWING = 10;
 export const MAX_HEARTS = 3;
 const HURT_FRAMES = 90;
 export const CLIMB_FRAMES = 28;
-const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+const ease = (k: number) => {
+  const c = Math.min(1, Math.max(0, k));
+  return c * c * (3 - 2 * c);
+};
 export const HANG_DROP = 26;
 const POP = 9;
 const LAUNCH = 10;
@@ -106,7 +109,7 @@ function updateRun(p: Player, input: Input) {
 
 function movePlayer(s: GameState, input: Input) {
   const p = s.player;
-  p.x = Math.max(0, p.x + p.vx);
+  p.x = Math.min(Math.max(0, p.x + p.vx), LEVEL_W - p.w);
   updateCubes(s, input.grab);
   if (p.climb) return;
   const solids = [...s.platforms, s.shelf, ...s.cubes.filter(c => !c.held), ...(s.open ? [] : [s.gate])];
@@ -183,13 +186,14 @@ function updateEnemies(s: GameState) {
   const p = s.player;
   if (p.hurt > 0) p.hurt--;
   const walls = s.platforms.slice(1);
+  const falling = p.vy > 0;
   for (const e of s.enemies) {
     if (e.dead) continue;
     updateEnemy(e, p, s.cooldown <= 0);
     fall(e, s.platforms);
     if (e.x < 0 || overlapsAny(e, walls)) e.dir = -e.dir;
     if (!overlaps(p, e)) continue;
-    if (p.vy > 0 && p.y + p.h - e.y < 16) {
+    if (falling && p.y + p.h - e.y < 16) {
       e.dead = true;
       p.vy = -8;
       s.score += 100;

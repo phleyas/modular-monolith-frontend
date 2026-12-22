@@ -751,6 +751,13 @@ function limbsOf(p: Player, t: number, dist: number, run: number, walk: number, 
   };
 }
 
+function drawShadow(g: CanvasRenderingContext2D, x: number, y: number, air: boolean) {
+  g.fillStyle = 'rgba(0,0,0,0.3)';
+  g.beginPath();
+  g.ellipse(x, y, air ? 6 : 9, air ? 1.5 : 2, 0, 0, Math.PI * 2);
+  g.fill();
+}
+
 export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, cooldown: number) {
   const swing = cooldown > 0 ? swordPose(cooldown) : null;
   const air = !p.ground;
@@ -774,10 +781,7 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
 
   const { legs, armAngles, hipY } = limbsOf(p, t, dist, run, walk, swing ? hipShift : null);
 
-  g.fillStyle = 'rgba(0,0,0,0.3)';
-  g.beginPath();
-  g.ellipse(p.x + p.w / 2, base, air ? 6 : 9, air ? 1.5 : 2, 0, 0, Math.PI * 2);
-  g.fill();
+  drawShadow(g, p.x + p.w / 2, base, air);
 
   const impact = impactOf(p);
   const stretch = air ? Math.min(0.08, Math.max(0, -p.vy) * 0.008) : 0;

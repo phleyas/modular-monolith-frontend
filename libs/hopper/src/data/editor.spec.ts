@@ -2,7 +2,7 @@ import { Schema } from 'effect';
 import fc from 'fast-check';
 import { clampPortal, clampPos, clampX, cubeSpot, landingSpot, PLATE_ON_SHELF, SNAP } from './editor';
 import { initialState, step } from './game';
-import { customLevel, GROUND, LEVEL_W, PORTAL_H, PORTAL_X, SLIME_H } from './level';
+import { customLevel, GROUND, LEVEL_W, PORTAL_H, SLIME_H } from './level';
 import { LevelDef } from './types';
 
 const coord = fc.integer({ min: -2000, max: 6000 });
@@ -67,7 +67,7 @@ describe('editor clamps', () => {
   it('keeps sliding pieces and the portal inside the level', () => {
     expect(clampX(-5, 36)).toBe(0);
     expect(clampX(99999, 36)).toBe(LEVEL_W - 40);
-    expect(clampPortal(99999)).toBe(PORTAL_X);
+    expect(clampPortal(99999)).toBe(LEVEL_W - 60);
     expect(clampPortal(-99)).toBe(0);
   });
 
@@ -103,7 +103,7 @@ describe('editor clamps', () => {
         expect(clampX(cx, w)).toBe(cx);
         const px = clampPortal(x);
         expect(px).toBeGreaterThanOrEqual(0);
-        expect(px).toBeLessThanOrEqual(PORTAL_X);
+        expect(px + 60).toBeLessThanOrEqual(LEVEL_W);
         expect(clampPortal(px)).toBe(px);
       })
     );

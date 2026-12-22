@@ -11,7 +11,10 @@ export interface Slot {
   readonly key: string;
   readonly fresh: () => GameState;
 }
-export const randomSlot: Slot = { key: 'hopper:save', fresh: () => initialState() };
+export const draftSlot = (def: LevelDef): Slot => ({
+  key: 'hopper:save',
+  fresh: () => initialState(0, customLevel(def)),
+});
 export const slotKey = (levelId: string) => `hopper:save:${levelId}`;
 export const levelSlot = (def: LevelDef): Slot => ({
   key: slotKey(def.id),

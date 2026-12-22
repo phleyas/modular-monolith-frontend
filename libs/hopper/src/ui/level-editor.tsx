@@ -4,7 +4,6 @@ import { clampPortal, clampPos, clampX, cubeSpot, landingSpot, PLATE_ON_SHELF } 
 import {
   BLOCK,
   DEFAULT_PUZZLE,
-  finaleAt,
   generateLevel,
   GROUND,
   HOLE_W,
@@ -16,13 +15,13 @@ import {
   PUZZLE,
   SLIME_H,
   slimePoint,
+  toDef,
 } from '../data/level';
 import type { LevelDef } from '../data/types';
 import { holeColor, STYLE } from './render/world';
 import { saveLevel } from './levels';
 
 const SCALE = 0.5;
-const FINALE_SHIFT = 1400;
 const colors = (kind: keyof typeof STYLE) =>
   ({ '--top': STYLE[kind].top, '--bottom': STYLE[kind].bottom, '--edge': STYLE[kind].edge } as CSSProperties);
 const PLATFORM = 'border-t-2 border-(--edge) bg-linear-to-b from-(--top) to-(--bottom)';
@@ -85,7 +84,11 @@ const MOVE: Record<string, Place> = {
   },
 };
 
-export function LevelEditor({ initial, onClose }: Readonly<{ initial: LevelDef; onClose: () => void }>) {
+export function LevelEditor({
+  initial,
+  onClose,
+  onPlay,
+}: Readonly<{ initial: LevelDef; onClose: () => void; onPlay: (def: LevelDef) => void }>) {
   const [def, setDef] = useState(initial);
   const [error, setError] = useState('');
   const puzzle = def.puzzle ?? DEFAULT_PUZZLE;
@@ -127,16 +130,8 @@ export function LevelEditor({ initial, onClose }: Readonly<{ initial: LevelDef; 
   });
 
   const randomize = () => {
-    const l = generateLevel(Math.floor(Math.random() * 2 ** 32));
-    const finale = finaleAt(-Math.round((Math.random() * FINALE_SHIFT) / 8) * 8);
-    const start = finale.puzzle.cubes[0].x - 40;
-    setDef(d => ({
-      ...d,
-      ...finale,
-      platforms: l.platforms.slice(1).filter(p => p.x + p.w < start),
-      gems: l.gems.filter(g => g.x < start),
-      slimeXs: l.slimes.filter(sl => sl.x < start - 20),
-    }));
+    const l = toDef(generateLevel(Math.floor(Math.random() * 2 ** 32)));
+    setDef(d => ({ ...d, ...l }));
   };
 
   const save = async () => {
@@ -168,6 +163,7 @@ export function LevelEditor({ initial, onClose }: Readonly<{ initial: LevelDef; 
             label="Clear"
             onClick={() => setDef(d => ({ ...d, platforms: [], gems: [], slimeXs: [], holes: [] }))}
           />
+          <Button label="Play" onClick={() => onPlay(def)} />
           <Button label="Cancel" onClick={onClose} />
           <Button label="Save" onClick={save} />
         </div>

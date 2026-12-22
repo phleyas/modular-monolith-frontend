@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { step } from '../data/game';
-import type { GameState, Platform } from '../data/types';
+import type { GameState, Input, Platform } from '../data/types';
 import { ATTACK, GRAB, JUMP, LEFT, RIGHT } from './input';
 import { draw } from './render/draw';
 import { loadGame, saveGame, storage, type Slot } from './save';
@@ -29,6 +29,14 @@ const listenToKeys = (onKey: (code: string, pressed: boolean) => void) =>
         window.removeEventListener('keydown', onDown);
         window.removeEventListener('keyup', onUp);
       })
+  );
+
+const exposeForDev = (hook: () => object) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      if (import.meta.env.DEV) Object.assign(window, { hopper: hook() });
+    }),
+    () => Effect.sync(() => delete (window as { hopper?: unknown }).hopper)
   );
 
 export interface Control {
@@ -91,6 +99,7 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
     let shake = 0;
     const particles: Particle[] = [];
     const down = new Set<string>();
+    const held: Partial<Input> = {};
     yield* listenToKeys((code, pressed) => {
       if (pressed) down.add(code);
       else down.delete(code);
@@ -102,7 +111,7 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
       save = true;
     });
 
-    const tick = Effect.sync(() => {
+    const advance = () => {
       if (control.paused) {
         down.clear();
         return;
@@ -114,6 +123,7 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
         jump: JUMP.some(k => down.has(k)),
         attack: ATTACK.some(k => down.has(k)),
         grab: GRAB.some(k => down.has(k)),
+        ...held,
       });
       if (state.status !== before.status) control.onStatus?.(state.status);
       shake = Math.max(shake, effects(state, before, particles, t));
@@ -134,7 +144,20 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
         t % 30 === 0;
       shake *= 0.85;
       if (shake < 0.3) shake = 0;
-    });
+    };
+    const tick = Effect.sync(advance);
+
+    yield* exposeForDev(() => ({
+      state: () => state,
+      held,
+      run: (frames: number, input: Partial<Input> = {}) => {
+        Object.assign(held, input);
+        for (let f = 0; f < frames && state.status === 'play'; f++) advance();
+        for (const k of Object.keys(input)) delete held[k as keyof Input];
+        save = true;
+        return state;
+      },
+    }));
 
     return yield* nextFrame.pipe(
       Effect.andThen(tick),

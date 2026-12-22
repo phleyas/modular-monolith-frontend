@@ -2,8 +2,10 @@ import { expect, it } from '@effect/vitest';
 import { Effect, Option } from 'effect';
 import { KeyValueStore } from 'effect/persistence';
 import { initialState, step } from '../data/game';
-import { customLevel } from '../data/level';
-import { levelSlot, loadGame, loadResult, randomSlot, saveGame } from './save';
+import { customLevel, generateLevel, toDef } from '../data/level';
+import { draftSlot, levelSlot, loadGame, loadResult, saveGame } from './save';
+
+const randomSlot = draftSlot({ id: 'draft', name: '', ...toDef(generateLevel(7)) });
 
 it.effect('restores a running game exactly, and starts fresh when nothing is saved', () =>
   Effect.gen(function* () {

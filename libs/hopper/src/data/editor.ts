@@ -1,4 +1,4 @@
-import { GROUND, LEVEL_W, PORTAL_X } from './level';
+import { GROUND, LEVEL_W, PORTAL_W } from './level';
 import type { Box } from './types';
 
 const GRID = 8;
@@ -31,6 +31,6 @@ export const cubeSpot = (x: number, y: number, platforms: Box[], gateX: number) 
 
 export const clampX = inLevel;
 
-export const clampPortal = (x: number) => Math.min(Math.max(snap(x), 0), PORTAL_X);
+export const clampPortal = (x: number) => Math.min(Math.max(snap(x), 0), LEVEL_W - PORTAL_W);
 
 export const PLATE_ON_SHELF = 25;
