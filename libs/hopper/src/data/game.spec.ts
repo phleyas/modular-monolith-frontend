@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { HANG_DROP, initialState, overlaps, PORTAL_X, step, SWING } from './game';
-import { generateLevel, GROUND, LEVEL_W } from './level';
+import { generateLevel, GROUND, LEVEL_H, LEVEL_W } from './level';
 import type { Box, GameState, Input } from './types';
 
 const idle: Input = { left: false, right: false, jump: false, attack: false, grab: false };
@@ -45,13 +45,42 @@ describe('level generation', () => {
         const [ground, ...rest] = platforms;
         expect(ground.kind).toBe('ground');
         rest.forEach((p, i) => {
-          expect(p.y).toBeGreaterThanOrEqual(120);
+          expect(p.y).toBeGreaterThanOrEqual(80);
           expect(p.y).toBeLessThanOrEqual(GROUND - 90);
           expect(p.x + p.w).toBeLessThan(LEVEL_W);
           if (i > 0) expect(p.x).toBeGreaterThan(rest[i - 1].x + rest[i - 1].w);
         });
         for (const g of gems) expect(rest.some(p => g.x >= p.x && g.x <= p.x + p.w && g.y < p.y)).toBe(true);
         for (const x of slimeXs) expect(x).toBeLessThan(LEVEL_W);
+      })
+    );
+  });
+
+  it('uses the full height: some levels rise and some drop between neighbours, all inside the level', () => {
+    let up = 0;
+    let down = 0;
+    fc.assert(
+      fc.property(seed, s => {
+        const ps = generateLevel(s).platforms.slice(1);
+        ps.forEach((p, i) => {
+          expect(p.y).toBeLessThan(LEVEL_H);
+          if (i > 0) ps[i - 1].y > p.y ? up++ : ps[i - 1].y < p.y && down++;
+        });
+      })
+    );
+    expect(up).toBeGreaterThan(50);
+    expect(down).toBeGreaterThan(50);
+  });
+
+  it('climbs well above the starting ground in every level', () => {
+    fc.assert(
+      fc.property(seed, s => {
+        const top = Math.min(
+          ...generateLevel(s)
+            .platforms.slice(1)
+            .map(p => p.y)
+        );
+        expect(GROUND - top).toBeGreaterThan(250);
       })
     );
   });

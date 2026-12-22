@@ -1,5 +1,5 @@
 import { updateEnemy } from './enemy';
-import { generateLevel, GROUND, LEVEL_W, PUZZLE } from './level';
+import { generateLevel, GROUND, LEVEL_H, LEVEL_W, PUZZLE } from './level';
 import type { Box, GameState, Input, Player } from './types';
 
 export const SWING = 10;
@@ -206,7 +206,7 @@ export function step(s: GameState, input: Input): void {
   swingSword(s, input.attack);
   updateEnemies(s);
   collect(s);
-  if (p.y > 360) s.status = 'dead';
+  if (p.y > LEVEL_H + 60) s.status = 'dead';
   // the portal is sealed until the key gem is collected
   if (!s.key.got) p.x = Math.min(p.x, PORTAL_X);
   else if (p.x > PORTAL_X) s.status = 'win';
@@ -217,7 +217,7 @@ export function initialState(seed = Math.floor(Math.random() * 2 ** 32)): GameSt
   return {
     player: {
       x: 50,
-      y: 100,
+      y: GROUND - 230,
       w: 24,
       h: 30,
       vx: 0,

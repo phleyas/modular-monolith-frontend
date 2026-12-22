@@ -1,11 +1,15 @@
 import type { Platform, PlatformKind } from './types';
 
-export const GROUND = 330;
+export const GROUND = 1050;
 export const LEVEL_W = 3200;
+export const LEVEL_H = 1080;
 const BLOCK = 32;
-const MIN_TOP = 120;
+const MIN_TOP = 80;
 const MAX_RISE = 80;
+const MAX_DROP = 100;
 const MAX_GAP = 110;
+const PEAK = 400; // how far above the start the path climbs at its highest point
+const WANDER = 40; // random drift around the climb
 
 // Test chamber at the end of the level. The shelf is higher than a jump, so a cube must be carried under it as a
 // step; the second cube is carried up to the shelf's plate, the first one goes on the ground plate. Both plates open the gate.
@@ -59,8 +63,9 @@ export function rng(seed: number) {
   };
 }
 
-// Each platform is placed within jump range (MAX_RISE up, MAX_GAP across) of the one before it,
+// Each platform is placed within jump range (MAX_RISE up, MAX_DROP down, MAX_GAP across) of the one before it,
 // and the first within range of the ground, so every platform is reachable by induction.
+// The path climbs toward a peak and descends again, so the level uses the height instead of hugging the ground.
 export function generateLevel(seed: number): Level {
   const rnd = rng(seed);
   const platforms: Platform[] = [{ x: 0, y: GROUND, w: LEVEL_W, h: 30, kind: 'ground' }];
@@ -70,8 +75,11 @@ export function generateLevel(seed: number): Level {
   while (x < LEVEL_W - 700) {
     const k = pickKind(rnd());
     const w = (k.blocks[0] + Math.floor(rnd() * (k.blocks[1] - k.blocks[0] + 1))) * BLOCK;
-    const rise = rnd() * (MAX_RISE + 25) - 25;
-    const top = Math.round(Math.min(GROUND - 90, Math.max(MIN_TOP, prevTop - rise)));
+    // the path climbs toward a peak mid-level and comes back down, drifting around that arc; each step stays within
+    // jump range (rise) or a safe drop
+    const wanted = GROUND - 90 - PEAK * Math.sin((Math.PI * x) / (LEVEL_W - 700)) + (rnd() - 0.5) * 2 * WANDER;
+    const step = Math.min(MAX_DROP, Math.max(-MAX_RISE, wanted - prevTop));
+    const top = Math.round(Math.min(GROUND - 90, Math.max(MIN_TOP, prevTop + step)));
     platforms.push({ x: Math.round(x), y: top, w, h: k.h, kind: k.kind });
     if (rnd() < 0.5) gems.push({ x: Math.round(x + w / 2 - 8), y: top - 30 });
     x += w + 50 + rnd() * (MAX_GAP - 50);
