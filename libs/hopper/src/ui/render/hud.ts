@@ -1,4 +1,5 @@
 import { H, W } from '../constants';
+import { MAX_HEARTS } from '../../data/game';
 import type { GameState } from '../../data/types';
 
 export function drawHud(g: CanvasRenderingContext2D, s: GameState) {
@@ -13,6 +14,11 @@ export function drawHud(g: CanvasRenderingContext2D, s: GameState) {
   if (s.open) hint = '\u2606 TAKE THE GOLDEN STAR';
   if (s.key.got) hint = '\u2605 PORTAL OPEN';
   g.fillText(hint, 12, 48);
+  g.font = 'bold 20px monospace';
+  for (let i = 0; i < MAX_HEARTS; i++) {
+    g.fillStyle = i < s.player.hearts ? '#ff4d6d' : 'rgba(255,255,255,0.25)';
+    g.fillText('\u2665', W - 28 - i * 24, 26);
+  }
   g.font = 'bold 16px monospace';
   if (s.status !== 'play') {
     g.fillStyle = 'rgba(0,0,0,0.5)';

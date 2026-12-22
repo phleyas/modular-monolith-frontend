@@ -25,6 +25,10 @@ export interface Player extends Box {
   facing: number;
   walk: number;
   run: number;
+  climb?: { x0: number; y0: number; x: number; y: number; t: number }; // mantle from (x0,y0) to (x,y), t in frames
+  hearts: number;
+  hurt: number; // frames of invulnerability left after a hit
+  hang: number; // frames spent hanging on a ledge, 0 when not
 }
 export interface Coin extends Box {
   got: boolean;

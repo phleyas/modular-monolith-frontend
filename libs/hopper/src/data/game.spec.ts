@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { initialState, overlaps, PORTAL_X, step, SWING } from './game';
+import { HANG_DROP, initialState, overlaps, PORTAL_X, step, SWING } from './game';
 import { generateLevel, GROUND, LEVEL_W } from './level';
 import type { Box, GameState, Input } from './types';
 
@@ -18,10 +18,11 @@ const inputs = fc.array(input, { maxLength: 300 });
 // Jump at full running speed from `x` on top of `fromY`, holding Right for `hold` frames; true if we land on `to`.
 const jumpLands = (sim: GameState, fromY: number, x: number, hold: number, to: Box) => {
   const p = sim.player;
-  Object.assign(p, { x, y: fromY - p.h, vx: 0, vy: 0, ground: true, run: 1 });
+  Object.assign(p, { x, y: fromY - p.h, vx: 0, vy: 0, ground: true, run: 1, hang: 0, climb: undefined });
   sim.status = 'play';
   for (let f = 0; f < 120; f++) {
     step(sim, { ...idle, right: f < hold, jump: f === 0 });
+    if (p.hang && p.y === to.y + HANG_DROP) return true; // caught its ledge
     if (p.ground && p.y + p.h === to.y) return p.x + p.w > to.x && p.x < to.x + to.w;
   }
   return false;
@@ -200,12 +201,31 @@ describe('step', () => {
     );
   });
 
-  it('touching a slime from the side without swinging kills the player', () => {
+  it('touching a slime costs a heart, grants brief invulnerability, and the last heart kills', () => {
+    const state = initialState(1);
+    const p = state.player;
+    Object.assign(p, { x: 1000, y: GROUND - p.h, ground: true });
+    const e = state.enemies[0];
+    Object.assign(e, { vx: 0, x: p.x, y: GROUND - e.h });
+    step(state, idle);
+    expect(p.hearts).toBe(2);
+    expect(state.status).toBe('play');
+    Object.assign(p, { x: 1000, y: GROUND - p.h, ground: true });
+    step(state, idle);
+    expect(p.hearts).toBe(2);
+    p.hurt = 0;
+    p.hearts = 1;
+    Object.assign(p, { x: 1000, y: GROUND - p.h, ground: true });
+    step(state, idle);
+    expect(state.status).toBe('dead');
+  });
+
+  it('touching a slime from the side without swinging kills a one-heart player', () => {
     fc.assert(
       fc.property(seed, fc.integer({ min: 0, max: 20 }), (s, dx) => {
         const state = initialState(s);
         const p = state.player;
-        Object.assign(p, { x: 1000, y: GROUND - p.h, ground: true });
+        Object.assign(p, { x: 1000, y: GROUND - p.h, ground: true, hearts: 1 });
         const e = state.enemies[0];
         e.vx = 0;
         e.x = p.x + dx;
@@ -220,7 +240,7 @@ describe('step', () => {
   const duel = (s: number, slimeDir: number, side: number, dist: number) => {
     const state = initialState(s);
     const p = state.player;
-    Object.assign(p, { x: 1000, y: GROUND - p.h, ground: true });
+    Object.assign(p, { x: 1000, y: GROUND - p.h, ground: true, hearts: 1 });
     const e = state.enemies[0];
     state.enemies = [e];
     Object.assign(e, { dir: slimeDir, vx: slimeDir * e.speed, mode: 'patrol', alert: 0, timer: 100 });
@@ -481,5 +501,70 @@ describe('cube puzzle', () => {
         }
       })
     );
+  });
+});
+
+describe('ledge grab', () => {
+  const setup = () => {
+    const s = initialState(1);
+    s.enemies = [];
+    s.platforms = [s.platforms[0], { x: 500, y: 200, w: 100, h: 16, kind: 'stone' }];
+    // falling just left of the platform, hands (26px above the hitbox top) just below its top edge
+    Object.assign(s.player, { x: 500 - 24 - 3, y: 229, vx: 0, vy: 3, ground: false, facing: 1, hang: 0 });
+    return s;
+  };
+
+  it('hangs when pushing into a ledge while falling past its top, and stays put', () => {
+    const s = setup();
+    for (let i = 0; i < 5; i++) step(s, { ...idle, right: true });
+    expect(s.player.hang).toBeGreaterThan(0);
+    const y = s.player.y;
+    for (let i = 0; i < 30; i++) step(s, idle);
+    expect(s.player.hang).toBeGreaterThan(0);
+    expect(s.player.y).toBe(y);
+  });
+
+  it('grabs without pushing when close, and not when too far away', () => {
+    const s = setup();
+    for (let i = 0; i < 5; i++) step(s, idle);
+    expect(s.player.hang).toBeGreaterThan(0);
+    const far = setup();
+    far.player.x -= 30;
+    for (let i = 0; i < 5; i++) step(far, idle);
+    expect(far.player.hang).toBe(0);
+  });
+
+  it('lets go when pushing away', () => {
+    const s = setup();
+    for (let i = 0; i < 5; i++) step(s, { ...idle, right: true });
+    step(s, { ...idle, left: true });
+    expect(s.player.hang).toBe(0);
+  });
+
+  it('mantles onto the ledge by pushing into it, or with jump', () => {
+    for (const i of [{ right: true }, { jump: true }]) {
+      const s = setup();
+      for (let f = 0; f < 5; f++) step(s, { ...idle, right: true });
+      let teleported = false;
+      for (let f = 0; f < 50 && s.player.hang; f++) {
+        const { x, y } = s.player;
+        step(s, { ...idle, ...i });
+        if (Math.abs(s.player.y - y) > 5 || Math.abs(s.player.x - x) > 12) teleported = true;
+      }
+      expect(teleported).toBe(false);
+      step(s, idle);
+      expect(s.player.hang).toBe(0);
+      expect(s.player.y + s.player.h).toBe(200);
+      expect(s.player.ground).toBe(true);
+    }
+  });
+
+  it('stays hanging, never stuck inside a solid, when a platform is overhead', () => {
+    const s = setup();
+    s.platforms.push({ x: 480, y: 150, w: 200, h: 40, kind: 'slab' });
+    for (let f = 0; f < 15; f++) step(s, { ...idle, right: true });
+    expect(s.player.hang).toBeGreaterThan(0);
+    step(s, { ...idle, left: true });
+    expect(s.player.hang).toBe(0);
   });
 });

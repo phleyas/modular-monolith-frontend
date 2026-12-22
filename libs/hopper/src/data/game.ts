@@ -3,6 +3,11 @@ import { generateLevel, GROUND, LEVEL_W, PUZZLE } from './level';
 import type { Box, GameState, Input, Player } from './types';
 
 export const SWING = 10;
+export const MAX_HEARTS = 3;
+const HURT_FRAMES = 90;
+export const CLIMB_FRAMES = 28;
+const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+export const HANG_DROP = 26; // hitbox top below the ledge when hanging; the drawn arms reach about this far above it
 export const PORTAL_X = LEVEL_W - 120;
 export const swordBox = (p: Player): Box => ({ x: p.facing > 0 ? p.x + p.w : p.x - 34, y: p.y + 6, w: 34, h: 14 });
 
@@ -58,6 +63,24 @@ function updateCubes(s: GameState, grab: boolean) {
 // Left/right input builds from a walk into a run; stopping on the ground resets it.
 function updateRun(p: Player, input: Input) {
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  if (p.hang) {
+    if (p.climb) {
+      // heave up the wall first, then swing the body over the edge
+      const c = p.climb;
+      const u = ++c.t / CLIMB_FRAMES;
+      p.y = c.y0 + (c.y - c.y0) * ease(u / 0.7);
+      p.x = c.x0 + (c.x - c.x0) * ease((u - 0.55) / 0.45);
+      if (u >= 1) Object.assign(p, { hang: 0, climb: undefined, ground: true });
+      p.vx = p.vy = 0;
+      return;
+    }
+    if (dir && dir !== p.facing) p.hang = 0; // pushing away lets go
+    else {
+      p.hang++;
+      Object.assign(p, { vx: 0, vy: 0, run: 0 });
+      return;
+    }
+  }
   if (dir) p.run += (1 - p.run) * 0.05;
   else if (p.ground) p.run = 0;
   p.vx = dir * 3.5 * (0.4 + 0.6 * p.run);
@@ -76,6 +99,7 @@ function movePlayer(s: GameState, input: Input) {
   const p = s.player;
   p.x = Math.max(0, p.x + p.vx);
   updateCubes(s, input.grab);
+  if (p.climb) return; // the mantle moves through the ledge on purpose; collisions would shove the player out
   const solids = [...s.platforms, s.shelf, ...s.cubes.filter(c => !c.held), ...(s.open ? [] : [s.gate])];
   for (const b of solids) if (overlaps(p, b)) p.x = p.vx > 0 ? b.x - p.w : b.x + b.w;
   p.y += p.vy;
@@ -87,6 +111,38 @@ function movePlayer(s: GameState, input: Input) {
       p.ground = true;
     } else p.y = b.y + b.h;
     p.vy = 0;
+  }
+  if (p.hang) mantle(s, input);
+  else grabLedge(s, (input.right ? 1 : 0) - (input.left ? 1 : 0));
+}
+
+// After a short hang, jump or pushing into the ledge mantles onto it; if something is overhead you stay hanging.
+function mantle(s: GameState, input: Input) {
+  const p = s.player;
+  if (p.hang < 6 || !(input.jump || (p.facing > 0 ? input.right : input.left))) return;
+  const ledge = [...s.platforms, s.shelf].find(
+    b => p.y === b.y + HANG_DROP && Math.abs(p.facing > 0 ? b.x - p.x - p.w : p.x - b.x - b.w) <= 1
+  );
+  if (!ledge) return;
+  const up = { x: p.facing > 0 ? ledge.x : ledge.x + ledge.w - p.w, y: ledge.y - p.h, w: p.w, h: p.h };
+  if (overlapsAny(up, [...s.platforms, s.shelf])) return;
+  p.climb = { x0: p.x, y0: p.y, x: up.x, y: up.y, t: 0 };
+}
+
+// Falling beside a platform's edge with the hands level with its top, while pushing into it, grabs the ledge.
+function grabLedge(s: GameState, dir: number) {
+  const p = s.player;
+  if (p.ground || p.vy <= 0) return;
+  for (const b of [...s.platforms, s.shelf]) {
+    // reaches toward whichever side is pushed, or the facing side if none; a wider window than a pixel-perfect edge
+    const side = dir || p.facing;
+    const gap = side > 0 ? b.x - (p.x + p.w) : p.x - (b.x + b.w);
+    const reach = p.y - b.y - HANG_DROP; // how far the hands have dropped past the ledge top
+    if (gap >= -6 && gap <= 14 && reach >= -14 && reach <= 10 + p.vy) {
+      const x = side > 0 ? b.x - p.w : b.x + b.w;
+      Object.assign(p, { hang: 1, facing: side, vx: 0, vy: 0, x, y: b.y + HANG_DROP });
+      return;
+    }
   }
 }
 
@@ -102,9 +158,10 @@ function swingSword(s: GameState, attack: boolean) {
     }
 }
 
-// Slimes act, and touching one is fatal unless you land on it from above.
+// Slimes act, and touching one costs a heart (then brief invulnerability) unless you land on it from above.
 function updateEnemies(s: GameState) {
   const p = s.player;
+  if (p.hurt > 0) p.hurt--;
   const walls = s.platforms.slice(1);
   for (const e of s.enemies) {
     if (e.dead) continue;
@@ -115,7 +172,14 @@ function updateEnemies(s: GameState) {
       e.dead = true;
       p.vy = -8;
       s.score += 100;
-    } else s.status = 'dead';
+    } else if (p.hurt <= 0) {
+      p.hearts--;
+      p.hurt = HURT_FRAMES;
+      p.vy = -6;
+      p.hang = 0;
+      p.climb = undefined;
+      if (p.hearts <= 0) s.status = 'dead';
+    }
   }
 }
 
@@ -151,7 +215,21 @@ export function step(s: GameState, input: Input): void {
 export function initialState(seed = Math.floor(Math.random() * 2 ** 32)): GameState {
   const level = generateLevel(seed);
   return {
-    player: { x: 50, y: 100, w: 24, h: 30, vx: 0, vy: 0, ground: false, facing: 1, walk: 0, run: 0 },
+    player: {
+      x: 50,
+      y: 100,
+      w: 24,
+      h: 30,
+      vx: 0,
+      vy: 0,
+      ground: false,
+      facing: 1,
+      walk: 0,
+      run: 0,
+      hearts: MAX_HEARTS,
+      hurt: 0,
+      hang: 0,
+    },
     platforms: level.platforms,
     enemies: level.slimeXs.map((x, i) => ({
       x,

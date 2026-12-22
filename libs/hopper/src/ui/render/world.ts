@@ -2,7 +2,7 @@ import { GROUND, LEVEL_W } from '../../data/level';
 import { BODY } from './body';
 import { BLADE, bladeY, KOIGUCHI, SHOULDER, solveArm, swordPose } from './sword';
 import { armPose, gait, solveLeg, strideLength } from './gait';
-import { overlaps } from '../../data/game';
+import { CLIMB_FRAMES, overlaps } from '../../data/game';
 import type { Box, Coin, Cube, Enemy, GameState, Platform, Player } from '../../data/types';
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -452,7 +452,29 @@ function groundLeg(dist: number, side: -1 | 1, run: number, walk: number, hipShi
   return { ...solveLeg(fx, fy), side, roll: g0.roll * walk };
 }
 
-function airLeg(vy: number, side: -1 | 1) {
+// 0..1 progress of a mantle, undefined unless the player is pulling up
+const climbOf = (p: Player) => (p.climb ? p.climb.t / CLIMB_FRAMES : undefined);
+
+// Where the planted hands are relative to the shoulder (local units), from how far the body has risen and moved forward.
+function gripOf(p: Player) {
+  if (!p.climb) return undefined;
+  const rise = (p.climb.y0 - p.y) / SCALE;
+  const fwd = ((p.x - p.climb.x0) * p.facing) / SCALE;
+  return { x: 9.4 - fwd, y: -16.5 + rise };
+}
+
+function airLeg(vy: number, side: -1 | 1, hang = false, climb?: number) {
+  if (climb !== undefined) {
+    // legs scramble: the front knee comes up onto the ledge, the back leg trails
+    const k = Math.min(1, climb / 0.6);
+    const front = side === 1;
+    return {
+      ...solveLeg(lerp(2, front ? 13 : -3, k), lerp(29, front ? 15 : 24, k)),
+      side,
+      roll: front ? -0.4 * k : 0.2,
+    };
+  }
+  if (hang) vy = 0.5;
   const rising = vy < 0;
   const ang = rising ? 0.9 : 0.25;
   const fx = Math.sin(ang * side * 0.7 + 0.15) * 15;
@@ -461,7 +483,20 @@ function airLeg(vy: number, side: -1 | 1) {
 }
 
 // arms thrown up and back while rising, spread out for balance while falling
-function airArm(vy: number, side: -1 | 1) {
+function airArm(vy: number, side: -1 | 1, hang = false, grip?: { x: number; y: number }) {
+  if (grip) {
+    // hands stay planted on the ledge while the body rises past them, so the elbows fold back and down
+    const sx = side === 1 ? SHOULDER.x : -3;
+    return solveArm(
+      sx,
+      SHOULDER.y,
+      sx + grip.x - (side === 1 ? 0 : 3),
+      SHOULDER.y + grip.y,
+      BODY.upperArm,
+      BODY.foreArm
+    );
+  }
+  if (hang) return { upper: side === 1 ? 2.62 : 2.55, lower: side === 1 ? 2.62 : 2.55 }; // hands reach the ledge edge
   const front = side === 1;
   if (vy < 0) return { upper: front ? 2.4 : 1.7, lower: front ? 2.9 : 2.2 };
   return { upper: front ? 0.9 : -0.6, lower: front ? 1.3 : -0.9 };
@@ -648,17 +683,19 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   const hunchWave = lerp(Math.sin(t / 70) * 0.015, Math.sin(2 * phase - 0.6) * 0.06, walk);
   const headWave = lerp(Math.sin(t / 37) * 0.03, Math.sin(2 * phase - 1.5) * 0.1, walk);
   const headDip = lerp(breathe * 0.2, Math.cos(2 * phase - 1.8) * 0.9, walk);
-  const hunch = baseHunch(air, p.vy, breathe, run, walk) + hunchWave + (swing?.lean ?? 0);
+  const hunch =
+    (p.hang ? (climbOf(p) ?? 0) * 0.5 : baseHunch(air, p.vy, breathe, run, walk)) + hunchWave + (swing?.lean ?? 0);
   const headTilt = 0.05 + speed * 0.1 + (air && p.vy > 0 ? 0.05 : 0) + headWave;
   const { hemBack, hemFront, hemLift } = hemMotion(p.vy, t, dist, speed, run, walk, air);
   const base = p.y + p.h;
 
   const slashShift = swing ? hipShift : null;
   const legs = ([-1, 1] as const).map(side => {
-    if (air) return airLeg(p.vy, side);
+    if (air) return airLeg(p.vy, side, !!p.hang, climbOf(p));
     return groundLeg(dist, side, run, walk, slashShift);
   });
-  const armAngles = (side: -1 | 1) => (air ? airArm(p.vy, side) : walkArm(t, dist, side, run, walk));
+  const armAngles = (side: -1 | 1) =>
+    air ? airArm(p.vy, side, !!p.hang, gripOf(p)) : walkArm(t, dist, side, run, walk);
   const hipY = air ? -27 : -lerp(HIP_STAND, gait(dist, -1, SCALE, run).hip, walk);
 
   g.fillStyle = 'rgba(0,0,0,0.3)';
