@@ -45,6 +45,7 @@ export interface Control {
   paused: boolean;
   onHud?: (hud: Hud) => void;
   onNext?: () => void;
+  touch?: Partial<Record<keyof Input, boolean>>;
 }
 const snapshot = (state: GameState) => ({
   dead: state.enemies.map(enemy => enemy.dead),
@@ -119,12 +120,13 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         return;
       }
       const before = snapshot(state);
+      const touch = control.touch ?? {};
       step(state, {
-        left: LEFT.some(keyName => down.has(keyName)),
-        right: RIGHT.some(keyName => down.has(keyName)),
-        jump: JUMP.some(keyName => down.has(keyName)),
-        attack: ATTACK.some(keyName => down.has(keyName)),
-        grab: GRAB.some(keyName => down.has(keyName)),
+        left: !!touch.left || LEFT.some(keyName => down.has(keyName)),
+        right: !!touch.right || RIGHT.some(keyName => down.has(keyName)),
+        jump: !!touch.jump || JUMP.some(keyName => down.has(keyName)),
+        attack: !!touch.attack || ATTACK.some(keyName => down.has(keyName)),
+        grab: !!touch.grab || GRAB.some(keyName => down.has(keyName)),
         ...held,
       });
       shake = Math.max(shake, effects(state, before, particles, time));

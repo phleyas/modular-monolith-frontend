@@ -21,6 +21,7 @@ import {
 import type { LevelDef } from '../data/types';
 import { holeColor, STYLE } from './render/world';
 import { saveLevel } from './levels';
+import { WIDE } from './constants';
 
 const SCALE = 0.5;
 const colors = (kind: keyof typeof STYLE) =>
@@ -159,7 +160,7 @@ export function LevelEditor({
     'flex cursor-grab select-none flex-col items-center gap-1 rounded-lg border border-gray-300 bg-white p-2 text-xs text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white';
   const empty = !def.platforms.length && !def.gems.length && !def.slimeXs.length;
   return (
-    <section className="flex w-full max-w-5xl flex-col gap-4 p-4">
+    <section className={`flex ${WIDE} flex-col gap-4 p-4`}>
       <Card className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-48 flex-1">

@@ -32,8 +32,9 @@ export function draw(ctx: CanvasRenderingContext2D, state: GameState, time: numb
   const banner = state.status === 'play' || (state.status === 'win' && prev.enter < 1);
   prev.end = banner ? 0 : Math.min(1, prev.end + 0.05);
   smooth.set(state, prev);
-  const cam = Math.round(prev.cam);
-  const camY = Math.round(prev.camY);
+  const px = ctx.getTransform().a || 1;
+  const cam = Math.round(prev.cam * px) / px;
+  const camY = Math.round(prev.camY * px) / px;
   const shakeX = Math.round((Math.random() - 0.5) * shake * 2);
   const shakeY = Math.round((Math.random() - 0.5) * shake * 2);
   ctx.fillStyle = '#1b1646';
