@@ -1,7 +1,9 @@
 import { Effect } from 'effect';
 import { initialState, step } from '../data/game';
+import type { Platform } from '../data/types';
 import { ATTACK, GRAB, JUMP, LEFT, RIGHT } from './input';
 import { draw } from './render/draw';
+import { loadGame, saveGame, storage } from './save';
 import { burst, dust, Particle, updateParticles } from './render/particles';
 
 const nextFrame = Effect.callback<void>(resume => {
@@ -31,20 +33,29 @@ const listenToKeys = (onKey: (code: string, pressed: boolean) => void) =>
 
 export const runGame = (g: CanvasRenderingContext2D) =>
   Effect.gen(function* () {
-    let state = initialState();
+    let state = yield* loadGame;
     let t = 0;
+    let save = false;
+    let platform: Platform | undefined;
     let shake = 0;
     const particles: Particle[] = [];
     const down = new Set<string>();
     yield* listenToKeys((code, pressed) => {
       if (pressed) down.add(code);
       else down.delete(code);
-      if (pressed && code === 'Enter' && state.status !== 'play') state = initialState();
+      if (pressed && code === 'Enter' && state.status !== 'play') {
+        state = initialState();
+        platform = undefined;
+        save = true;
+      }
     });
 
     const tick = Effect.sync(() => {
       const deadBefore = state.enemies.map(e => e.dead);
       const gotBefore = state.coins.map(c => c.got);
+      const statusBefore = state.status;
+      const heartsBefore = state.player.hearts;
+      const scoreBefore = state.score;
       const keyBefore = state.key.got;
       const { ground: wasGround, vy: fallSpeed, hurt: hurtBefore } = state.player;
       step(state, {
@@ -68,6 +79,13 @@ export const runGame = (g: CanvasRenderingContext2D) =>
         shake = Math.max(shake, 5);
       }
       const p = state.player;
+      const standingOn = p.ground
+        ? [...state.platforms, state.shelf].find(b => p.y + p.h === b.y && p.x < b.x + b.w && p.x + p.w > b.x)
+        : undefined;
+      if (standingOn && standingOn !== platform) {
+        platform = standingOn;
+        save = true;
+      }
       if (p.hurt > hurtBefore) shake = Math.max(shake, 7);
       if (p.ground && !wasGround && fallSpeed > 2) dust(particles, p.x + p.w / 2, p.y + p.h, 8);
       if (!p.ground && wasGround) dust(particles, p.x + p.w / 2, p.y + p.h, 4);
@@ -75,9 +93,25 @@ export const runGame = (g: CanvasRenderingContext2D) =>
       if (p.ground && p.run > 0.6 && p.vx && t % 9 === 0) dust(particles, p.x + p.w / 2 - p.facing * 6, p.y + p.h, 1);
       updateParticles(particles);
       draw(g, state, t++, particles, shake);
+      // events that matter are saved at once; plain movement and puzzle progress ride on the timer
+      save ||=
+        state.status !== statusBefore ||
+        state.player.hearts !== heartsBefore ||
+        state.score !== scoreBefore ||
+        t % 30 === 0;
       shake *= 0.85;
       if (shake < 0.3) shake = 0;
     });
 
-    return yield* nextFrame.pipe(Effect.andThen(tick), Effect.forever);
-  }).pipe(Effect.scoped);
+    return yield* nextFrame.pipe(
+      Effect.andThen(tick),
+      Effect.andThen(
+        Effect.suspend(() => {
+          if (!save) return Effect.void;
+          save = false;
+          return saveGame(state);
+        })
+      ),
+      Effect.forever
+    );
+  }).pipe(Effect.scoped, Effect.provide(storage));
