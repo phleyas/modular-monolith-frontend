@@ -2,7 +2,7 @@ import { H, W } from '../constants';
 import { MAX_HEARTS } from '../../data/game';
 import type { GameState } from '../../data/types';
 
-export function drawHud(g: CanvasRenderingContext2D, s: GameState, end = 1, t = 0) {
+export function drawHud(g: CanvasRenderingContext2D, s: GameState, end = 1, t = 0, hasNext = false) {
   g.fillStyle = 'rgba(0,0,0,0.35)';
   g.fillRect(6, 6, 300, 26 + 14);
   g.fillStyle = '#fff';
@@ -41,7 +41,8 @@ export function drawHud(g: CanvasRenderingContext2D, s: GameState, end = 1, t = 
     g.restore();
     g.fillStyle = '#fff';
     g.font = '16px monospace';
-    g.fillText('Press Enter to restart', W / 2, 200 + (1 - k) * 12);
+    const hint = s.status === 'win' && hasNext ? 'Press Enter for the next level' : 'Press Enter to restart';
+    g.fillText(hint, W / 2, 200 + (1 - k) * 12);
     g.textAlign = 'left';
     g.globalAlpha = 1;
   }

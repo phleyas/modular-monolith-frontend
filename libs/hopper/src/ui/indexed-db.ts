@@ -9,7 +9,7 @@ const fail = (method: string, key?: string) => (cause: unknown) =>
 const request = <T>(r: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
     r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
+    r.onerror = () => reject(r.error ?? new Error('IndexedDB request failed'));
   });
 
 const open = (name: string) =>

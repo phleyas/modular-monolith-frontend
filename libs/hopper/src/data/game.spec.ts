@@ -457,6 +457,22 @@ describe('step', () => {
     expect(e.x).toBeGreaterThan(1300);
   });
 
+  it('a slime chasing the player walks over a hole instead of falling in, so it never bounces between the mouths', () => {
+    const s = holed();
+    const e = s.enemies[0];
+    Object.assign(e, { x: 1150, speed: 0.7, mode: 'chase', alert: 90, dir: 1 });
+    Object.assign(s.player, { x: 1300 });
+    let teleports = 0;
+    for (let f = 0; f < 900; f++) {
+      const x = e.x;
+      step(s, idle);
+      s.player.hurt = 99;
+      if (Math.abs(e.x - x) > 60) teleports++;
+    }
+    expect(teleports).toBe(0);
+    expect(e.x).toBeGreaterThan(1200);
+  });
+
   it('a held cube rides through a hole with the player', () => {
     const s = initialState(0);
     s.enemies = [];

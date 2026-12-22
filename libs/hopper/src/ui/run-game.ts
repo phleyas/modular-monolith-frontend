@@ -34,7 +34,53 @@ const listenToKeys = (onKey: (code: string, pressed: boolean) => void) =>
 export interface Control {
   paused: boolean;
   onStatus?: (status: GameState['status']) => void;
+  onNext?: () => void;
 }
+const snapshot = (s: GameState) => ({
+  dead: s.enemies.map(e => e.dead),
+  got: s.coins.map(c => c.got),
+  status: s.status,
+  hearts: s.player.hearts,
+  score: s.score,
+  key: s.key.got,
+  ground: s.player.ground,
+  vy: s.player.vy,
+  hurt: s.player.hurt,
+  x: s.player.x,
+  y: s.player.y,
+});
+
+function effects(s: GameState, before: ReturnType<typeof snapshot>, particles: Particle[], t: number) {
+  let shake = 0;
+  s.enemies.forEach((e, i) => {
+    if (!e.dead || before.dead[i]) return;
+    burst(particles, e.x + 12, e.y + 12, '#f15bb5', 18);
+    shake = 4;
+  });
+  s.coins.forEach((c, i) => {
+    if (c.got && !before.got[i]) burst(particles, c.x + 8, c.y + 8, '#7de2d1', 10);
+  });
+  if (s.status === 'win' && before.status !== 'win') {
+    burst(particles, s.portalX + 30, s.portalY - 40, '#7de2d1', 36);
+    shake = Math.max(shake, 4);
+  }
+  if (s.key.got && !before.key) {
+    burst(particles, s.key.x + 10, s.key.y + 10, '#ffd166', 28);
+    shake = Math.max(shake, 5);
+  }
+  const p = s.player;
+  if (p.hurt > before.hurt) shake = 7;
+  if (Math.abs(p.x - before.x) > 60 || Math.abs(p.y - before.y) > 60) {
+    burst(particles, before.x + p.w / 2, before.y + p.h, '#c9b6ff', 14);
+    burst(particles, p.x + p.w / 2, p.y + p.h, '#c9b6ff', 14);
+  }
+  const feet = p.x + p.w / 2;
+  if (p.ground && !before.ground && before.vy > 2) dust(particles, feet, p.y + p.h, 8);
+  if (!p.ground && before.ground) dust(particles, feet, p.y + p.h, 4);
+  if (p.ground && p.run > 0.6 && p.vx && t % 9 === 0) dust(particles, feet - p.facing * 6, p.y + p.h, 1);
+  return shake;
+}
+
 export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Control) =>
   Effect.gen(function* () {
     let state = yield* loadGame(slot);
@@ -48,12 +94,12 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
     yield* listenToKeys((code, pressed) => {
       if (pressed) down.add(code);
       else down.delete(code);
-      if (pressed && code === 'Enter' && state.status !== 'play' && !control.paused) {
-        state = slot.fresh();
-        control.onStatus?.(state.status);
-        platform = undefined;
-        save = true;
-      }
+      if (!pressed || code !== 'Enter' || state.status === 'play' || control.paused) return;
+      if (state.status === 'win' && control.onNext) return control.onNext();
+      state = slot.fresh();
+      control.onStatus?.(state.status);
+      platform = undefined;
+      save = true;
     });
 
     const tick = Effect.sync(() => {
@@ -61,13 +107,7 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
         down.clear();
         return;
       }
-      const deadBefore = state.enemies.map(e => e.dead);
-      const gotBefore = state.coins.map(c => c.got);
-      const statusBefore = state.status;
-      const heartsBefore = state.player.hearts;
-      const scoreBefore = state.score;
-      const keyBefore = state.key.got;
-      const { ground: wasGround, vy: fallSpeed, hurt: hurtBefore, x: xBefore, y: yBefore } = state.player;
+      const before = snapshot(state);
       step(state, {
         left: LEFT.some(k => down.has(k)),
         right: RIGHT.some(k => down.has(k)),
@@ -75,24 +115,8 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
         attack: ATTACK.some(k => down.has(k)),
         grab: GRAB.some(k => down.has(k)),
       });
-      state.enemies.forEach((e, i) => {
-        if (e.dead && !deadBefore[i]) {
-          burst(particles, e.x + 12, e.y + 12, '#f15bb5', 18);
-          shake = Math.max(shake, 4);
-        }
-      });
-      state.coins.forEach((c, i) => {
-        if (c.got && !gotBefore[i]) burst(particles, c.x + 8, c.y + 8, '#7de2d1', 10);
-      });
-      if (state.status !== statusBefore) control.onStatus?.(state.status);
-      if (state.status === 'win' && statusBefore !== 'win') {
-        burst(particles, state.portalX + 30, state.portalY - 40, '#7de2d1', 36);
-        shake = Math.max(shake, 4);
-      }
-      if (state.key.got && !keyBefore) {
-        burst(particles, state.key.x + 10, state.key.y + 10, '#ffd166', 28);
-        shake = Math.max(shake, 5);
-      }
+      if (state.status !== before.status) control.onStatus?.(state.status);
+      shake = Math.max(shake, effects(state, before, particles, t));
       const p = state.player;
       const standingOn = p.ground
         ? [...state.platforms, state.shelf].find(b => p.y + p.h === b.y && p.x < b.x + b.w && p.x + p.w > b.x)
@@ -101,20 +125,12 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
         platform = standingOn;
         save = true;
       }
-      if (Math.abs(p.x - xBefore) > 60 || Math.abs(p.y - yBefore) > 60) {
-        burst(particles, xBefore + p.w / 2, yBefore + p.h, '#c9b6ff', 14);
-        burst(particles, p.x + p.w / 2, p.y + p.h, '#c9b6ff', 14);
-      }
-      if (p.hurt > hurtBefore) shake = Math.max(shake, 7);
-      if (p.ground && !wasGround && fallSpeed > 2) dust(particles, p.x + p.w / 2, p.y + p.h, 8);
-      if (!p.ground && wasGround) dust(particles, p.x + p.w / 2, p.y + p.h, 4);
-      if (p.ground && p.run > 0.6 && p.vx && t % 9 === 0) dust(particles, p.x + p.w / 2 - p.facing * 6, p.y + p.h, 1);
       updateParticles(particles);
-      draw(g, state, t++, particles, shake);
+      draw(g, state, t++, particles, shake, !!control.onNext);
       save ||=
-        state.status !== statusBefore ||
-        state.player.hearts !== heartsBefore ||
-        state.score !== scoreBefore ||
+        state.status !== before.status ||
+        state.player.hearts !== before.hearts ||
+        state.score !== before.score ||
         t % 30 === 0;
       shake *= 0.85;
       if (shake < 0.3) shake = 0;

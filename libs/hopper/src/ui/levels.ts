@@ -20,12 +20,14 @@ const store = Effect.map(KeyValueStore.KeyValueStore, kv => ({
 const run = <A>(e: Effect.Effect<A, unknown, KeyValueStore.KeyValueStore>) =>
   Effect.runPromise(e.pipe(Effect.provide(storage)));
 
+const readSeeded = (raw: string): string[] => (raw === '1' ? FIRST_SEED : JSON.parse(raw));
+
 export const listLevels = () =>
   run(
     Effect.gen(function* () {
       const { kv, levels } = yield* store;
       const raw = yield* kv.get(SEEDED);
-      const seeded: string[] = raw === undefined ? [] : raw === '1' ? FIRST_SEED : JSON.parse(raw);
+      const seeded: string[] = raw === undefined ? [] : readSeeded(raw);
       const fresh = BUILTIN_LEVELS.filter(l => !seeded.includes(l.id));
       if (fresh.length) {
         yield* Effect.forEach(fresh, l =>

@@ -1,17 +1,6 @@
 import { RECOVER, updateEnemy } from './enemy';
-import {
-  generateLevel,
-  GROUND,
-  HOLE_W,
-  LEVEL_H,
-  LEVEL_W,
-  PORTAL_H,
-  PORTAL_W,
-  PORTAL_X,
-  PUZZLE,
-  SLIME_H,
-} from './level';
-import type { Box, Enemy, GameState, Input, Player, Puzzle } from './types';
+import { generateLevel, GROUND, HOLE_W, LEVEL_H, LEVEL_W, PORTAL_H, PORTAL_W, PUZZLE, SLIME_H } from './level';
+import type { Box, Enemy, GameState, Hole, Input, Player, Puzzle } from './types';
 
 export const SWING = 10;
 export const MAX_HEARTS = 3;
@@ -21,12 +10,13 @@ const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 export const HANG_DROP = 26;
 const POP = 9;
 const LAUNCH = 10;
-export { PORTAL_X };
+export { PORTAL_X } from './level';
 export const swordBox = (p: Player): Box => ({ x: p.facing > 0 ? p.x + p.w : p.x - 34, y: p.y + 6, w: 34, h: 14 });
 
 export const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 const overlapsAny = (b: Box, others: Box[]) => others.some(o => overlaps(b, o));
+const pushedAside = (c: Box, b: Box) => (c.x + c.w / 2 < b.x + b.w / 2 ? b.x - c.w : b.x + b.w);
 
 function toggleGrab(s: GameState, blocked: (c: Box) => boolean) {
   const p = s.player;
@@ -61,37 +51,47 @@ function updateCubes(s: GameState, grab: boolean) {
       continue;
     }
     pushCube(s, c, blocked);
-    c.vy += 0.5;
-    c.y += c.vy;
-    for (const b of fixed) {
-      if (!overlaps(c, b)) continue;
-      if (c.y + c.h - c.vy <= b.y + 1) {
-        c.y = b.y - c.h;
-        c.vy = 0;
-      } else c.x = c.x + c.w / 2 < b.x + b.w / 2 ? b.x - c.w : b.x + b.w;
-    }
+    settleCube(c, fixed);
   }
+}
+
+function settleCube(c: GameState['cubes'][number], fixed: Box[]) {
+  c.vy += 0.5;
+  c.y += c.vy;
+  for (const b of fixed) {
+    if (!overlaps(c, b)) continue;
+    if (c.y + c.h - c.vy <= b.y + 1) {
+      c.y = b.y - c.h;
+      c.vy = 0;
+    } else c.x = pushedAside(c, b);
+  }
+}
+
+function climbStep(p: Player, c: NonNullable<Player['climb']>) {
+  const u = ++c.t / CLIMB_FRAMES;
+  p.y = c.y0 + (c.y - c.y0) * ease(u / 0.7);
+  p.x = c.x0 + (c.x - c.x0) * ease((u - 0.55) / 0.45);
+  if (u >= 1) Object.assign(p, { hang: 0, climb: undefined, ground: true });
+  p.vx = p.vy = 0;
+}
+
+function holdsOn(p: Player, dir: number) {
+  if (p.climb) {
+    climbStep(p, p.climb);
+    return true;
+  }
+  if (dir && dir !== p.facing) {
+    p.hang = 0;
+    return false;
+  }
+  p.hang++;
+  Object.assign(p, { vx: 0, vy: 0, run: 0 });
+  return true;
 }
 
 function updateRun(p: Player, input: Input) {
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-  if (p.hang) {
-    if (p.climb) {
-      const c = p.climb;
-      const u = ++c.t / CLIMB_FRAMES;
-      p.y = c.y0 + (c.y - c.y0) * ease(u / 0.7);
-      p.x = c.x0 + (c.x - c.x0) * ease((u - 0.55) / 0.45);
-      if (u >= 1) Object.assign(p, { hang: 0, climb: undefined, ground: true });
-      p.vx = p.vy = 0;
-      return;
-    }
-    if (dir && dir !== p.facing) p.hang = 0;
-    else {
-      p.hang++;
-      Object.assign(p, { vx: 0, vy: 0, run: 0 });
-      return;
-    }
-  }
+  if (p.hang && holdsOn(p, dir)) return;
   if (dir) p.run += (1 - p.run) * 0.05;
   else if (p.ground) p.run = 0;
   p.vx = dir * 3.5 * (0.4 + 0.6 * p.run);
@@ -111,6 +111,12 @@ function movePlayer(s: GameState, input: Input) {
   if (p.climb) return;
   const solids = [...s.platforms, s.shelf, ...s.cubes.filter(c => !c.held), ...(s.open ? [] : [s.gate])];
   for (const b of solids) if (overlaps(p, b)) p.x = p.vx > 0 ? b.x - p.w : b.x + b.w;
+  moveVertically(p, solids);
+  if (p.hang) mantle(s, input);
+  else grabLedge(s, (input.right ? 1 : 0) - (input.left ? 1 : 0));
+}
+
+function moveVertically(p: Player, solids: Box[]) {
   p.y += p.vy;
   p.ground = false;
   for (const b of solids) {
@@ -121,8 +127,6 @@ function movePlayer(s: GameState, input: Input) {
     } else p.y = b.y + b.h;
     p.vy = 0;
   }
-  if (p.hang) mantle(s, input);
-  else grabLedge(s, (input.right ? 1 : 0) - (input.left ? 1 : 0));
 }
 
 function mantle(s: GameState, input: Input) {
@@ -223,23 +227,32 @@ function launch(s: GameState, b: Box, exit: Box) {
 }
 
 function throughHoles(s: GameState) {
-  const bodies = [s.player, ...s.cubes.filter(c => !c.held), ...s.enemies.filter(e => !e.dead)];
+  const wandering = s.enemies.filter(e => !e.dead && e.mode === 'patrol');
+  const bodies = [s.player, ...s.cubes.filter(c => !c.held), ...wandering];
   const mouths = (s.holes ?? []).flatMap(h => [h, { from: h.to, to: h.from }]);
   const walls = [...s.platforms, s.shelf];
   for (const b of bodies)
-    for (const { from, to } of mouths) {
-      const mid = b.x + b.w / 2;
-      if (b.vy !== 0 || b.y + b.h !== from.y || mid < from.x || mid > from.x + HOLE_W) continue;
-      const side = mid < from.x + HOLE_W / 2 ? 1 : -1;
-      const out = (d: number) => ({ x: d > 0 ? to.x + HOLE_W + 2 : to.x - b.w - 2, y: to.y - b.h, w: b.w, h: b.h });
-      const spot = overlapsAny(out(side), walls) ? out(-side) : out(side);
-      Object.assign(b, { x: spot.x, y: spot.y, vy: -POP });
-      launch(s, b, { x: Math.min(to.x, spot.x), y: spot.y, w: HOLE_W + b.w + 2, h: b.h });
-      if (b !== s.player) continue;
-      Object.assign(b, { ground: false, hang: 0, climb: undefined });
-      const held = s.cubes.find(c => c.held);
-      if (held) Object.assign(held, { x: b.x + b.w / 2 - held.w / 2, y: b.y - held.h - 2 });
-    }
+    for (const { from, to } of mouths) if (onMouth(b, from)) teleport(s, b, exitSpot(b, from, to, walls), to);
+}
+
+const onMouth = (b: Box & { vy: number }, from: Hole['from']) => {
+  const mid = b.x + b.w / 2;
+  return b.vy === 0 && b.y + b.h === from.y && mid >= from.x && mid <= from.x + HOLE_W;
+};
+
+function exitSpot(b: Box, from: Hole['from'], to: Hole['to'], walls: Box[]) {
+  const side = b.x + b.w / 2 < from.x + HOLE_W / 2 ? 1 : -1;
+  const out = (d: number) => ({ x: d > 0 ? to.x + HOLE_W + 2 : to.x - b.w - 2, y: to.y - b.h, w: b.w, h: b.h });
+  return overlapsAny(out(side), walls) ? out(-side) : out(side);
+}
+
+function teleport(s: GameState, b: Box & { vy: number }, spot: Box, to: Hole['to']) {
+  Object.assign(b, { x: spot.x, y: spot.y, vy: -POP });
+  launch(s, b, { x: Math.min(to.x, spot.x), y: spot.y, w: HOLE_W + b.w + 2, h: b.h });
+  if (b !== s.player) return;
+  Object.assign(s.player, { ground: false, hang: 0, climb: undefined });
+  const held = s.cubes.find(c => c.held);
+  if (held) Object.assign(held, { x: b.x + b.w / 2 - held.w / 2, y: b.y - held.h - 2 });
 }
 
 export function step(s: GameState, input: Input): void {

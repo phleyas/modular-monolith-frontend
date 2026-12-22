@@ -1,11 +1,12 @@
 import { finaleAt, GROUND, PUZZLE } from './level';
 import type { LevelDef, Platform } from './types';
 
+const THICKNESS: Partial<Record<Platform['kind'], number>> = { ledge: 8, slab: 32, pillar: 64 };
 const p = (x: number, y: number, w: number, kind: Platform['kind'] = 'stone'): Platform => ({
   x,
   y,
   w,
-  h: kind === 'ledge' ? 8 : kind === 'slab' ? 32 : kind === 'pillar' ? 64 : 16,
+  h: THICKNESS[kind] ?? 16,
   kind,
 });
 const g = (x: number, y: number) => ({ x, y });

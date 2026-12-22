@@ -19,7 +19,14 @@ const smooth = new WeakMap<object, { cam: number; camY: number; goalY: number; e
 const EDGE = 70;
 const ENTER_FRAMES = 75;
 
-export function draw(g: CanvasRenderingContext2D, s: GameState, t: number, particles: Particle[], shake = 0) {
+export function draw(
+  g: CanvasRenderingContext2D,
+  s: GameState,
+  t: number,
+  particles: Particle[],
+  shake = 0,
+  hasNext = false
+) {
   const p = s.player;
   const target = Math.max(0, Math.min(p.x - 280 + p.facing * 60, LEVEL_W - W));
   const centred = Math.max(0, Math.min(p.y + p.h / 2 - H * 0.6, LEVEL_H - H));
@@ -62,7 +69,7 @@ export function draw(g: CanvasRenderingContext2D, s: GameState, t: number, parti
     g.fillStyle = `rgba(255,40,70,${((p.hurt - 75) / 15) * 0.3})`;
     g.fillRect(0, 0, W, H);
   }
-  drawHud(g, s, prev.end, t);
+  drawHud(g, s, prev.end, t, hasNext);
 }
 
 const ghosts = new WeakMap<object, Player>();

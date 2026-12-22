@@ -22,7 +22,7 @@ const startGame = (slot: Slot, control: Control) => (el: HTMLCanvasElement | nul
   };
 };
 
-function Game({ slot, onMenu, onNext }: { slot: Slot; onMenu: () => void; onNext?: () => void }) {
+function Game({ slot, onMenu, onNext }: Readonly<{ slot: Slot; onMenu: () => void; onNext?: () => void }>) {
   const [run, setRun] = useState(0);
   const [paused, setPaused] = useState(false);
   const [won, setWon] = useState(false);
@@ -39,6 +39,9 @@ function Game({ slot, onMenu, onNext }: { slot: Slot; onMenu: () => void; onNext
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [control, pause]);
+  useEffect(() => {
+    control.current.onNext = onNext;
+  }, [control, onNext]);
   const canvas = useCallback((el: HTMLCanvasElement | null) => startGame(slot, control.current)(el), [slot, control]);
   const reset = async () => {
     await Effect.runPromise(resetGame(slot));
@@ -49,23 +52,23 @@ function Game({ slot, onMenu, onNext }: { slot: Slot; onMenu: () => void; onNext
     <section className="flex flex-col items-center gap-2 p-4">
       <p className="text-sm text-gray-500 dark:text-gray-400">
         Arrows/WASD to move, Space/Up to jump. Stomp slimes or slash them with X/J/Shift, collect gems, grab the golden
-        gem to unseal the portal, then enter it. Esc pauses.
+        gem to unseal the portal, then enter it. Esc opens the menu.
       </p>
       <div className="relative w-full max-w-5xl">
         <canvas key={run} ref={canvas} className="aspect-video w-full rounded-lg" />
         {paused && (
           <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-gray-900/70">
             <Card className="flex !h-auto !w-64 flex-col items-stretch p-6">
-              <h2 className="mb-4 text-center text-2xl font-semibold text-gray-900 dark:text-white">Paused</h2>
+              <h2 className="mb-4 text-center text-2xl font-semibold text-gray-900 dark:text-white">Menu</h2>
               <Button label="Resume" onClick={() => pause(false)} />
               <Button label="Reset game" onClick={reset} />
-              <Button label="Back to menu" onClick={onMenu} />
+              <Button label="Levels list" onClick={onMenu} />
             </Card>
           </div>
         )}
       </div>
       <div className="flex gap-2">
-        <Button label="Pause" onClick={() => pause(true)} />
+        <Button label="Menu" onClick={() => pause(true)} />
         {won && onNext && <Button label="Next level" onClick={onNext} />}
       </div>
     </section>
@@ -139,7 +142,10 @@ export function HopperGame() {
             </td>
             <td className="px-6 py-4">{Option.match(result, { onNone: () => '–', onSome: r => r.score })}</td>
             <td className="flex gap-2 px-6 py-2 justify-end">
-              <Button label="Play" onClick={() => play(levels.findIndex(r => r.def.id === l.id))} />
+              <Button
+                label={Option.exists(result, r => r.status === 'play') ? 'Resume' : 'Play'}
+                onClick={() => play(levels.findIndex(r => r.def.id === l.id))}
+              />
               <Button label="Edit" onClick={() => setScreen({ t: 'edit', def: l })} />
               {Option.isSome(result) && (
                 <Button

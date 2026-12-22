@@ -30,7 +30,62 @@ type Item = { t: 'p' | 'g' | 's' | 'h'; i: number };
 const SLIME = { w: 24, h: SLIME_H };
 const GEM = 16;
 
-export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: () => void }) {
+type Draft = { -readonly [K in keyof LevelDef]: LevelDef[K] };
+type Place = (n: Draft, at: { x: number; y: number }, i: number) => void;
+const puzzleOf = (n: LevelDef) => n.puzzle ?? DEFAULT_PUZZLE;
+const surfaces = (n: LevelDef) => [...n.platforms, { ...PUZZLE.shelf, ...puzzleOf(n).shelf }];
+
+const addPlatform = (kind: string): Place | undefined => {
+  const k = KINDS.find(k => k.kind === kind);
+  if (!k) return undefined;
+  const w = k.blocks[0] * BLOCK;
+  return (n, at) => n.platforms.push({ ...clampPos(at.x - w / 2, at.y - k.h / 2, w), w, h: k.h, kind: k.kind });
+};
+
+const ADD: Record<string, Place> = {
+  gem: (n, at) => n.gems.push(clampPos(at.x - GEM / 2, at.y - GEM / 2, GEM)),
+  slime: (n, at) => n.slimeXs.push(landingSpot(at.x - SLIME.w / 2, at.y, SLIME.w, SLIME.h, n.platforms)),
+};
+
+const MOVE: Record<string, Place> = {
+  portal: (n, at) => {
+    const spot = landingSpot(at.x - PORTAL_W / 2, at.y, PORTAL_W, PORTAL_H, surfaces(n));
+    n.portalX = clampPortal(spot.x);
+    n.portalY = spot.y + PORTAL_H;
+  },
+  key: (n, at) => (n.key = clampPos(at.x - 10, at.y - 10, 20)),
+  cube: (n, at, i) => {
+    const puzzle = puzzleOf(n);
+    const cubes = [...puzzle.cubes];
+    cubes[i] = cubeSpot(at.x - 14, at.y, surfaces(n), puzzle.gateX);
+    n.puzzle = { ...puzzle, cubes };
+  },
+  shelf: (n, at) => {
+    const puzzle = puzzleOf(n);
+    const shelf = clampPos(at.x - PUZZLE.shelf.w / 2, at.y - PUZZLE.shelf.h / 2, PUZZLE.shelf.w);
+    n.puzzle = { ...puzzle, shelf, plateX: [puzzle.plateX[0], shelf.x + PLATE_ON_SHELF] };
+  },
+  plate: (n, at) => {
+    const puzzle = puzzleOf(n);
+    const plate = landingSpot(at.x - 18, at.y, 36, 6, surfaces(n));
+    n.puzzle = { ...puzzle, plateX: [plate.x, puzzle.plateX[1]], plateY: plate.y };
+  },
+  gate: (n, at) => (n.puzzle = { ...puzzleOf(n), gateX: clampX(at.x - 8, 16) }),
+  p: (n, at, i) => {
+    const p = n.platforms[i];
+    n.platforms[i] = { ...p, ...clampPos(at.x - p.w / 2, at.y - p.h / 2, p.w) };
+  },
+  g: (n, at, i) => (n.gems[i] = clampPos(at.x - GEM / 2, at.y - GEM / 2, GEM)),
+  s: (n, at, i) => (n.slimeXs[i] = landingSpot(at.x - SLIME.w / 2, at.y, SLIME.w, SLIME.h, n.platforms)),
+  h: (n, at, i) => {
+    const spot = landingSpot(at.x - HOLE_W / 2, at.y, HOLE_W, 0, surfaces(n));
+    const holes = [...(n.holes ?? [])];
+    holes[i >> 1] = { ...holes[i >> 1], [i % 2 ? 'to' : 'from']: spot };
+    n.holes = holes;
+  },
+};
+
+export function LevelEditor({ initial, onClose }: Readonly<{ initial: LevelDef; onClose: () => void }>) {
   const [def, setDef] = useState(initial);
   const [error, setError] = useState('');
   const puzzle = def.puzzle ?? DEFAULT_PUZZLE;
@@ -40,64 +95,13 @@ export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: 
 
   const drop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-    const data = e.dataTransfer.getData('text/plain');
     const r = e.currentTarget.getBoundingClientRect();
-    const px = (e.clientX - r.left) / SCALE;
-    const py = (e.clientY - r.top) / SCALE;
-    const [op, kind, idx] = data.split(':');
+    const at = { x: (e.clientX - r.left) / SCALE, y: (e.clientY - r.top) / SCALE };
+    const [op, kind, idx] = e.dataTransfer.getData('text/plain').split(':');
+    const place = op === 'new' ? ADD[kind] ?? addPlatform(kind) : MOVE[kind];
     setDef(d => {
-      const n = { ...d, platforms: [...d.platforms], gems: [...d.gems], slimeXs: [...d.slimeXs] };
-      if (op === 'new' && kind !== 'gem' && kind !== 'slime') {
-        const k = KINDS.find(k => k.kind === kind)!;
-        const w = k.blocks[0] * BLOCK;
-        n.platforms.push({ ...clampPos(px - w / 2, py - k.h / 2, w), w, h: k.h, kind: k.kind });
-      } else if (op === 'new' && kind === 'gem') {
-        n.gems.push(clampPos(px - GEM / 2, py - GEM / 2, GEM));
-      } else if (op === 'new' && kind === 'slime') {
-        n.slimeXs.push(landingSpot(px - SLIME.w / 2, py, SLIME.w, SLIME.h, d.platforms));
-      } else if (op === 'move' && kind === 'portal') {
-        const spot = landingSpot(px - PORTAL_W / 2, py, PORTAL_W, PORTAL_H, [
-          ...d.platforms,
-          { ...PUZZLE.shelf, ...puzzle.shelf },
-        ]);
-        n.portalX = clampPortal(spot.x);
-        n.portalY = spot.y + PORTAL_H;
-      } else if (op === 'move' && kind === 'key') {
-        n.key = clampPos(px - 10, py - 10, 20);
-      } else if (op === 'move' && kind === 'cube') {
-        const cubes = [...puzzle.cubes];
-        cubes[Number(idx)] = cubeSpot(
-          px - 14,
-          py,
-          [...d.platforms, { ...PUZZLE.shelf, ...puzzle.shelf }],
-          puzzle.gateX
-        );
-        n.puzzle = { ...puzzle, cubes };
-      } else if (op === 'move' && kind === 'shelf') {
-        const shelf = clampPos(px - PUZZLE.shelf.w / 2, py - PUZZLE.shelf.h / 2, PUZZLE.shelf.w);
-        n.puzzle = { ...puzzle, shelf, plateX: [puzzle.plateX[0], shelf.x + PLATE_ON_SHELF] };
-      } else if (op === 'move' && kind === 'plate') {
-        const plate = landingSpot(px - 18, py, 36, 6, [...d.platforms, { ...PUZZLE.shelf, ...puzzle.shelf }]);
-        n.puzzle = { ...puzzle, plateX: [plate.x, puzzle.plateX[1]], plateY: plate.y };
-      } else if (op === 'move' && kind === 'gate') {
-        n.puzzle = { ...puzzle, gateX: clampX(px - 8, 16) };
-      } else if (op === 'move') {
-        const i = Number(idx);
-        if (kind === 'p') {
-          const p = n.platforms[i];
-          n.platforms[i] = { ...p, ...clampPos(px - p.w / 2, py - p.h / 2, p.w) };
-        } else if (kind === 'g') n.gems[i] = clampPos(px - GEM / 2, py - GEM / 2, GEM);
-        else if (kind === 's') n.slimeXs[i] = landingSpot(px - SLIME.w / 2, py, SLIME.w, SLIME.h, d.platforms);
-        else {
-          const spot = landingSpot(px - HOLE_W / 2, py, HOLE_W, 0, [
-            ...d.platforms,
-            { ...PUZZLE.shelf, ...puzzle.shelf },
-          ]);
-          const holes = [...(d.holes ?? [])];
-          holes[i >> 1] = { ...holes[i >> 1], [i % 2 ? 'to' : 'from']: spot };
-          n.holes = holes;
-        }
-      }
+      const n: Draft = { ...d, platforms: [...d.platforms], gems: [...d.gems], slimeXs: [...d.slimeXs] };
+      place?.(n, at, Number(idx));
       return n;
     });
   };
@@ -205,7 +209,7 @@ export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: 
             <div className={`absolute ${PLATFORM}`} style={{ ...colors('ground'), ...box(0, GROUND, LEVEL_W, 30) }} />
             {puzzle.cubes.map((c, i) => (
               <div
-                key={`c${i}`}
+                key={`c${c.x},${c.y}`}
                 {...drag(`move:cube:${i}`)}
                 title="Cube: drag to move"
                 className="absolute cursor-grab bg-amber-600"
@@ -253,7 +257,7 @@ export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: 
             )}
             {def.platforms.map((p, i) => (
               <div
-                key={`p${i}`}
+                key={`p${p.x},${p.y},${p.w},${p.kind}`}
                 {...drag(`move:p:${i}`)}
                 title="Drag to move, double-click to remove"
                 onDoubleClick={() => remove({ t: 'p', i })}
@@ -263,7 +267,7 @@ export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: 
             ))}
             {def.gems.map((g, i) => (
               <div
-                key={`g${i}`}
+                key={`g${g.x},${g.y}`}
                 {...drag(`move:g:${i}`)}
                 title="Drag to move, double-click to remove"
                 onDoubleClick={() => remove({ t: 'g', i })}
@@ -274,7 +278,7 @@ export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: 
             {(def.holes ?? []).flatMap((h, i) =>
               [h.from, h.to].map((m, end) => (
                 <div
-                  key={`h${i}${end}`}
+                  key={`h${m.x},${m.y}`}
                   {...drag(`move:h:${i * 2 + end}`)}
                   title={`Hole: drag to move, double-click to remove the pair`}
                   onDoubleClick={() => remove({ t: 'h', i })}
@@ -284,7 +288,7 @@ export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: 
             )}
             {def.slimeXs.map(slimePoint).map((sl, i) => (
               <div
-                key={`s${i}`}
+                key={`s${sl.x},${sl.y}`}
                 {...drag(`move:s:${i}`)}
                 title="Drag to move, double-click to remove"
                 onDoubleClick={() => remove({ t: 's', i })}

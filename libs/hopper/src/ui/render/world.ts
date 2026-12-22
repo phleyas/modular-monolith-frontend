@@ -563,22 +563,24 @@ function airLeg(vy: number, side: -1 | 1, hang = false, climb?: number) {
   return { ...solveLeg(fx, fy), side, roll: rising ? -0.4 : 0.3 };
 }
 
+const AIR_ARMS = {
+  hang: { front: { upper: 2.62, lower: 2.62 }, back: { upper: 2.55, lower: 2.55 } },
+  rise: { front: { upper: 2.4, lower: 2.9 }, back: { upper: 1.7, lower: 2.2 } },
+  fall: { front: { upper: 0.9, lower: 1.3 }, back: { upper: -0.6, lower: -0.9 } },
+};
+
+function gripArm(side: -1 | 1, grip: { x: number; y: number }) {
+  const sx = side === 1 ? SHOULDER.x : -3;
+  const gx = sx + grip.x - (side === 1 ? 0 : 3);
+  return solveArm(sx, SHOULDER.y, gx, SHOULDER.y + grip.y, BODY.upperArm, BODY.foreArm);
+}
+
 function airArm(vy: number, side: -1 | 1, hang = false, grip?: { x: number; y: number }) {
-  if (grip) {
-    const sx = side === 1 ? SHOULDER.x : -3;
-    return solveArm(
-      sx,
-      SHOULDER.y,
-      sx + grip.x - (side === 1 ? 0 : 3),
-      SHOULDER.y + grip.y,
-      BODY.upperArm,
-      BODY.foreArm
-    );
-  }
-  if (hang) return { upper: side === 1 ? 2.62 : 2.55, lower: side === 1 ? 2.62 : 2.55 };
-  const front = side === 1;
-  if (vy < 0) return { upper: front ? 2.4 : 1.7, lower: front ? 2.9 : 2.2 };
-  return { upper: front ? 0.9 : -0.6, lower: front ? 1.3 : -0.9 };
+  if (grip) return gripArm(side, grip);
+  let pose = AIR_ARMS.fall;
+  if (hang) pose = AIR_ARMS.hang;
+  else if (vy < 0) pose = AIR_ARMS.rise;
+  return side === 1 ? pose.front : pose.back;
 }
 
 function baseHunch(air: boolean, vy: number, breathe: number, run: number, walk: number) {
@@ -730,6 +732,25 @@ function drawBackArm(
   drawArm(g, sx, SHOULDER.y, arm.upper, arm.lower, '#16181c', swing ? 0 : open);
 }
 
+function hunchOf(p: Player, air: boolean, breathe: number, run: number, walk: number) {
+  return p.hang ? (climbOf(p) ?? 0) * 0.5 : baseHunch(air, p.vy, breathe, run, walk);
+}
+
+function limbsOf(p: Player, t: number, dist: number, run: number, walk: number, slashShift: number | null) {
+  const sides = [-1, 1] as const;
+  if (!p.ground)
+    return {
+      legs: sides.map(side => airLeg(p.vy, side, !!p.hang, climbOf(p))),
+      armAngles: (side: -1 | 1) => airArm(p.vy, side, !!p.hang, gripOf(p)),
+      hipY: -27,
+    };
+  return {
+    legs: sides.map(side => groundLeg(dist, side, run, walk, slashShift)),
+    armAngles: (side: -1 | 1) => walkArm(t, dist, side, run, walk),
+    hipY: -lerp(HIP_STAND, gait(dist, -1, SCALE, run).hip, walk),
+  };
+}
+
 export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, cooldown: number) {
   const swing = cooldown > 0 ? swordPose(cooldown) : null;
   const air = !p.ground;
@@ -746,20 +767,12 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   const hunchWave = lerp(Math.sin(t / 70) * 0.015, Math.sin(2 * phase - 0.6) * 0.06, walk);
   const headWave = lerp(Math.sin(t / 37) * 0.03, Math.sin(2 * phase - 1.5) * 0.1, walk);
   const headDip = lerp(breathe * 0.2, Math.cos(2 * phase - 1.8) * 0.9, walk);
-  const hunch =
-    (p.hang ? (climbOf(p) ?? 0) * 0.5 : baseHunch(air, p.vy, breathe, run, walk)) + hunchWave + (swing?.lean ?? 0);
+  const hunch = hunchOf(p, air, breathe, run, walk) + hunchWave + (swing?.lean ?? 0);
   const headTilt = 0.05 + speed * 0.1 + (air && p.vy > 0 ? 0.05 : 0) + headWave;
   const { hemBack, hemFront, hemLift } = hemMotion(p.vy, t, dist, speed, run, walk, air);
   const base = p.y + p.h;
 
-  const slashShift = swing ? hipShift : null;
-  const legs = ([-1, 1] as const).map(side => {
-    if (air) return airLeg(p.vy, side, !!p.hang, climbOf(p));
-    return groundLeg(dist, side, run, walk, slashShift);
-  });
-  const armAngles = (side: -1 | 1) =>
-    air ? airArm(p.vy, side, !!p.hang, gripOf(p)) : walkArm(t, dist, side, run, walk);
-  const hipY = air ? -27 : -lerp(HIP_STAND, gait(dist, -1, SCALE, run).hip, walk);
+  const { legs, armAngles, hipY } = limbsOf(p, t, dist, run, walk, swing ? hipShift : null);
 
   g.fillStyle = 'rgba(0,0,0,0.3)';
   g.beginPath();
