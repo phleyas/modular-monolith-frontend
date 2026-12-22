@@ -1,10 +1,10 @@
 import { Schema } from 'effect';
 
-const num = Schema.mutableKey(Schema.Number);
-const bool = Schema.mutableKey(Schema.Boolean);
-const list = <S extends Schema.Constraint>(s: S) => Schema.mutableKey(Schema.mutable(Schema.Array(s)));
+const mutableNumber = Schema.mutableKey(Schema.Number);
+const mutableBoolean = Schema.mutableKey(Schema.Boolean);
+const list = <S extends Schema.Constraint>(item: S) => Schema.mutableKey(Schema.mutable(Schema.Array(item)));
 
-export const Box = Schema.Struct({ x: num, y: num, w: num, h: num });
+export const Box = Schema.Struct({ x: mutableNumber, y: mutableNumber, w: mutableNumber, h: mutableNumber });
 export type Box = typeof Box.Type;
 
 export const PlatformKind = Schema.Literals(['ground', 'stone', 'slab', 'ledge', 'pillar', 'moss', 'ice']);
@@ -18,47 +18,53 @@ export type EnemyMode = typeof EnemyMode.Type;
 
 export const Enemy = Schema.Struct({
   ...Box.fields,
-  vx: num,
-  vy: num,
-  speed: num,
-  dir: num,
+  vx: mutableNumber,
+  vy: mutableNumber,
+  speed: mutableNumber,
+  dir: mutableNumber,
   mode: Schema.mutableKey(EnemyMode),
-  timer: num,
-  alert: num,
-  dead: bool,
+  timer: mutableNumber,
+  alert: mutableNumber,
+  dead: mutableBoolean,
 });
 export type Enemy = typeof Enemy.Type;
 
-export const Climb = Schema.Struct({ x0: num, y0: num, x: num, y: num, t: num });
+export const Climb = Schema.Struct({
+  x0: mutableNumber,
+  y0: mutableNumber,
+  x: mutableNumber,
+  y: mutableNumber,
+  t: mutableNumber,
+});
 export type Climb = typeof Climb.Type;
 
 export const Player = Schema.Struct({
   ...Box.fields,
-  vx: num,
-  vy: num,
-  ground: bool,
-  facing: num,
-  walk: num,
-  run: num,
+  vx: mutableNumber,
+  vy: mutableNumber,
+  ground: mutableBoolean,
+  facing: mutableNumber,
+  walk: mutableNumber,
+  run: mutableNumber,
   climb: Schema.mutableKey(Schema.optional(Climb)),
-  hearts: num,
-  hurt: num,
-  hang: num,
+  hearts: mutableNumber,
+  hurt: mutableNumber,
+  hang: mutableNumber,
 });
 export type Player = typeof Player.Type;
 
-export const Coin = Schema.Struct({ ...Box.fields, got: bool });
+export const Coin = Schema.Struct({ ...Box.fields, got: mutableBoolean });
 export type Coin = typeof Coin.Type;
 
-export const Cube = Schema.Struct({ ...Box.fields, vy: num, held: bool });
+export const Cube = Schema.Struct({ ...Box.fields, vy: mutableNumber, held: mutableBoolean });
 export type Cube = typeof Cube.Type;
 
-const Point = Schema.Struct({ x: num, y: num });
+const Point = Schema.Struct({ x: mutableNumber, y: mutableNumber });
 
 export const Hole = Schema.Struct({ from: Point, to: Point });
 export type Hole = typeof Hole.Type;
 
-export const Pit = Schema.Struct({ x: num, w: num });
+export const Pit = Schema.Struct({ x: mutableNumber, w: mutableNumber });
 export type Pit = typeof Pit.Type;
 
 export const Status = Schema.Literals(['play', 'dead', 'win']);
@@ -66,8 +72,8 @@ export type Status = typeof Status.Type;
 
 export const GameState = Schema.Struct({
   player: Schema.mutableKey(Player),
-  portalX: num,
-  portalY: num,
+  portalX: mutableNumber,
+  portalY: mutableNumber,
   platforms: list(Platform),
   enemies: list(Enemy),
   coins: list(Coin),
@@ -77,10 +83,10 @@ export const GameState = Schema.Struct({
   shelf: Schema.mutableKey(Platform),
   holes: Schema.mutableKey(Schema.optional(Schema.mutable(Schema.Array(Hole)))),
   gate: Schema.mutableKey(Box),
-  open: bool,
-  grabbed: bool,
-  cooldown: num,
-  score: num,
+  open: mutableBoolean,
+  grabbed: mutableBoolean,
+  cooldown: mutableNumber,
+  score: mutableNumber,
   status: Schema.mutableKey(Status),
 });
 export type GameState = typeof GameState.Type;
@@ -90,7 +96,7 @@ export const Puzzle = Schema.Struct({
   shelf: Point,
   plateX: list(Schema.Number),
   plateY: Schema.optional(Schema.Number),
-  gateX: num,
+  gateX: mutableNumber,
 });
 export type Puzzle = typeof Puzzle.Type;
 
@@ -98,9 +104,9 @@ export const LevelDef = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   platforms: list(Platform),
-  gems: list(Schema.Struct({ x: num, y: num })),
+  gems: list(Schema.Struct({ x: mutableNumber, y: mutableNumber })),
   slimeXs: list(Schema.Union([Schema.Number, Point])),
-  key: Schema.optional(Schema.Struct({ x: num, y: num })),
+  key: Schema.optional(Schema.Struct({ x: mutableNumber, y: mutableNumber })),
   portalX: Schema.optional(Schema.Number),
   portalY: Schema.optional(Schema.Number),
   puzzle: Schema.optional(Puzzle),

@@ -12,38 +12,40 @@ const REPLACES: Record<string, string[]> = {
 };
 const FIRST_SEED = ['builtin-first-steps', 'builtin-sky-tower', 'builtin-slime-gauntlet'];
 
-const store = Effect.map(KeyValueStore.KeyValueStore, kv => ({
-  kv,
-  levels: KeyValueStore.toSchemaStore(kv, LevelDef),
+const store = Effect.map(KeyValueStore.KeyValueStore, kvStore => ({
+  kv: kvStore,
+  levels: KeyValueStore.toSchemaStore(kvStore, LevelDef),
 }));
 
-const run = <A>(e: Effect.Effect<A, unknown, KeyValueStore.KeyValueStore>) =>
-  Effect.runPromise(e.pipe(Effect.provide(storage)));
+const run = <A>(effect: Effect.Effect<A, unknown, KeyValueStore.KeyValueStore>) =>
+  Effect.runPromise(effect.pipe(Effect.provide(storage)));
 
 const readSeeded = (raw: string): string[] => (raw === '1' ? FIRST_SEED : JSON.parse(raw));
 
 export const listLevels = () =>
   run(
     Effect.gen(function* () {
-      const { kv, levels } = yield* store;
-      const raw = yield* kv.get(SEEDED);
+      const { kv: kvStore, levels } = yield* store;
+      const raw = yield* kvStore.get(SEEDED);
       const seeded: string[] = raw === undefined ? [] : readSeeded(raw);
-      const fresh = BUILTIN_LEVELS.filter(l => !seeded.includes(l.id));
+      const fresh = BUILTIN_LEVELS.filter(level => !seeded.includes(level.id));
       if (fresh.length) {
-        yield* Effect.forEach(fresh, l =>
+        yield* Effect.forEach(fresh, level =>
           Effect.gen(function* () {
-            yield* levels.set(PREFIX + l.id, l);
-            for (const old of REPLACES[l.id] ?? [])
-              yield* Effect.forEach([PREFIX + old, slotKey(old)], k => kv.remove(k));
+            yield* levels.set(PREFIX + level.id, level);
+            for (const old of REPLACES[level.id] ?? [])
+              yield* Effect.forEach([PREFIX + old, slotKey(old)], storageKey => kvStore.remove(storageKey));
           })
         );
-        yield* kv.set(SEEDED, JSON.stringify([...seeded, ...fresh.map(l => l.id)]));
+        yield* kvStore.set(SEEDED, JSON.stringify([...seeded, ...fresh.map(level => level.id)]));
       }
-      const keys = (yield* kv.keys).filter(k => k.startsWith(PREFIX));
-      const found = yield* Effect.forEach(keys, k =>
-        levels.get(k).pipe(Effect.catch(() => Effect.succeed(Option.none())))
+      const keys = (yield* kvStore.keys).filter(storageKey => storageKey.startsWith(PREFIX));
+      const found = yield* Effect.forEach(keys, storageKey =>
+        levels.get(storageKey).pipe(Effect.catch(() => Effect.succeed(Option.none())))
       );
-      return found.flatMap(o => (Option.isSome(o) ? [o.value] : [])).sort((a, b) => a.name.localeCompare(b.name));
+      return found
+        .flatMap(maybeLevel => (Option.isSome(maybeLevel) ? [maybeLevel.value] : []))
+        .sort((first, second) => first.name.localeCompare(second.name));
     })
   );
 

@@ -6,10 +6,10 @@ describe('customLevel finale', () => {
   const base = { platforms: [], gems: [], slimeXs: [] };
 
   it('uses the default finale when none is given', () => {
-    const s = initialState(0, customLevel(base));
-    expect(s.portalX).toBe(PORTAL_X);
-    expect(s.gate.x).toBe(PUZZLE.gate.x);
-    expect(s.key).toMatchObject(PUZZLE.key);
+    const state = initialState(0, customLevel(base));
+    expect(state.portalX).toBe(PORTAL_X);
+    expect(state.gate.x).toBe(PUZZLE.gate.x);
+    expect(state.key).toMatchObject(PUZZLE.key);
   });
 
   it('moves the puzzle, key gem and portal where the level says', () => {
@@ -23,19 +23,19 @@ describe('customLevel finale', () => {
       plateX: [600, 425],
       gateX: 700,
     };
-    const s = initialState(0, customLevel({ ...base, puzzle, portalX: 2000, key: { x: 500, y: 600 } }));
-    expect(s.portalX).toBe(2000);
-    expect(s.gate.x).toBe(700);
-    expect(s.cubes.map(c => c.x)).toEqual([100, 200]);
-    expect(s.shelf).toMatchObject({ x: 400, y: 800 });
-    expect(s.plates.map(p => p.x)).toEqual([600, 425]);
-    expect(s.plates[1].y).toBe(800 - s.plates[1].h);
-    expect(s.key).toMatchObject({ x: 500, y: 600 });
+    const state = initialState(0, customLevel({ ...base, puzzle, portalX: 2000, key: { x: 500, y: 600 } }));
+    expect(state.portalX).toBe(2000);
+    expect(state.gate.x).toBe(700);
+    expect(state.cubes.map(cube => cube.x)).toEqual([100, 200]);
+    expect(state.shelf).toMatchObject({ x: 400, y: 800 });
+    expect(state.plates.map(plate => plate.x)).toEqual([600, 425]);
+    expect(state.plates[1].y).toBe(800 - state.plates[1].h);
+    expect(state.key).toMatchObject({ x: 500, y: 600 });
   });
 
   it('a raised floor plate and portal stay where they were placed', () => {
     const shelf = { x: 1000, y: 700, w: 200, h: 16, kind: 'stone' as const };
-    const s = initialState(
+    const state = initialState(
       0,
       customLevel({
         ...base,
@@ -45,34 +45,36 @@ describe('customLevel finale', () => {
         puzzle: { ...DEFAULT_PUZZLE, plateY: 694 },
       })
     );
-    expect(s.plates[0].y).toBe(694);
-    expect(s.portalY).toBe(700);
+    expect(state.plates[0].y).toBe(694);
+    expect(state.portalY).toBe(700);
     const idle = { left: false, right: false, jump: false, attack: false, grab: false };
-    s.enemies = [];
-    s.key.got = true;
-    Object.assign(s.player, { x: 1150, y: GROUND - s.player.h, ground: true });
-    step(s, idle);
-    expect(s.status).toBe('play');
-    Object.assign(s.player, { x: 1150, y: 700 - s.player.h, ground: true });
-    step(s, idle);
-    expect(s.status).toBe('win');
+    state.enemies = [];
+    state.key.got = true;
+    Object.assign(state.player, { x: 1150, y: GROUND - state.player.h, ground: true });
+    step(state, idle);
+    expect(state.status).toBe('play');
+    Object.assign(state.player, { x: 1150, y: 700 - state.player.h, ground: true });
+    step(state, idle);
+    expect(state.status).toBe('win');
   });
 
   it('a shifted finale keeps its layout and still opens the gate and wins', () => {
     expect(finaleAt(0)).toEqual({ key: PUZZLE.key, portalX: PORTAL_X, portalY: GROUND, puzzle: DEFAULT_PUZZLE });
     fc.assert(
       fc.property(fc.integer({ min: -1400, max: 0 }), dx => {
-        const s = initialState(0, customLevel({ ...base, ...finaleAt(dx) }));
+        const state = initialState(0, customLevel({ ...base, ...finaleAt(dx) }));
         const idle = { left: false, right: false, jump: false, attack: false, grab: false };
-        s.enemies = [];
-        expect(s.portalX - s.gate.x).toBe(PORTAL_X - PUZZLE.gate.x);
-        s.cubes.forEach((c, i) => Object.assign(c, { x: s.plates[i].x + 4, y: s.plates[i].y - c.h }));
-        Object.assign(s.player, { x: s.gate.x - 60, y: GROUND - s.player.h, ground: true });
-        for (let f = 0; f < 30; f++) step(s, idle);
-        expect(s.open).toBe(true);
-        for (let f = 0; f < 200 && s.status === 'play'; f++) step(s, { ...idle, right: true });
-        expect(s.key.got).toBe(true);
-        expect(s.status).toBe('win');
+        state.enemies = [];
+        expect(state.portalX - state.gate.x).toBe(PORTAL_X - PUZZLE.gate.x);
+        state.cubes.forEach((cube, i) =>
+          Object.assign(cube, { x: state.plates[i].x + 4, y: state.plates[i].y - cube.h })
+        );
+        Object.assign(state.player, { x: state.gate.x - 60, y: GROUND - state.player.h, ground: true });
+        for (let frame = 0; frame < 30; frame++) step(state, idle);
+        expect(state.open).toBe(true);
+        for (let tick = 0; tick < 200 && state.status === 'play'; tick++) step(state, { ...idle, right: true });
+        expect(state.key.got).toBe(true);
+        expect(state.status).toBe('win');
       })
     );
   });
@@ -83,14 +85,17 @@ describe('customLevel finale', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 3170 }), fc.integer({ min: 0, max: GROUND - 28 }), (x, y) => {
         const cubes = [{ x, y }, DEFAULT_PUZZLE.cubes[1]];
-        const s = initialState(0, customLevel({ ...base, platforms: [pillar], puzzle: { ...DEFAULT_PUZZLE, cubes } }));
-        s.enemies = [];
-        Object.assign(s.player, { x: 100, y: GROUND - s.player.h });
-        for (let f = 0; f < 150; f++) step(s, idle);
-        const c = s.cubes[0];
-        expect(c.y).toBeGreaterThanOrEqual(0);
-        expect(c.y + c.h).toBeLessThanOrEqual(GROUND);
-        expect(overlaps(c, s.gate)).toBe(false);
+        const state = initialState(
+          0,
+          customLevel({ ...base, platforms: [pillar], puzzle: { ...DEFAULT_PUZZLE, cubes } })
+        );
+        state.enemies = [];
+        Object.assign(state.player, { x: 100, y: GROUND - state.player.h });
+        for (let frame = 0; frame < 150; frame++) step(state, idle);
+        const cube = state.cubes[0];
+        expect(cube.y).toBeGreaterThanOrEqual(0);
+        expect(cube.y + cube.h).toBeLessThanOrEqual(GROUND);
+        expect(overlaps(cube, state.gate)).toBe(false);
       })
     );
   });
@@ -99,14 +104,14 @@ describe('customLevel finale', () => {
     const idle = { left: false, right: false, jump: false, attack: false, grab: false };
     fc.assert(
       fc.property(fc.integer({ min: 0, max: PORTAL_X }), fc.boolean(), (portalX, right) => {
-        const s = initialState(0, customLevel({ ...base, portalX }));
-        s.enemies = [];
-        const c = s.cubes[0];
-        Object.assign(s.player, { x: right ? c.x - 60 : c.x + 60, y: GROUND - s.player.h, ground: true });
-        for (let f = 0; f < 40; f++) {
-          const x = c.x;
-          step(s, { ...idle, right, left: !right });
-          expect(Math.abs(c.x - x)).toBeLessThan(12);
+        const state = initialState(0, customLevel({ ...base, portalX }));
+        state.enemies = [];
+        const cube = state.cubes[0];
+        Object.assign(state.player, { x: right ? cube.x - 60 : cube.x + 60, y: GROUND - state.player.h, ground: true });
+        for (let frame = 0; frame < 40; frame++) {
+          const x = cube.x;
+          step(state, { ...idle, right, left: !right });
+          expect(Math.abs(cube.x - x)).toBeLessThan(12);
         }
       })
     );
@@ -116,12 +121,19 @@ describe('customLevel finale', () => {
     const idle = { left: false, right: false, jump: false, attack: false, grab: false };
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 60 }), fc.integer({ min: 0, max: 20 }), (dx, hold) => {
-        const s = initialState(0, customLevel(base));
-        s.enemies = [];
-        s.key.got = true;
-        Object.assign(s.player, { x: s.portalX - 80 + dx, y: GROUND - s.player.h, ground: true, vx: 0, vy: 0 });
-        for (let f = 0; f < 120 && s.status === 'play'; f++) step(s, { ...idle, right: f < hold + 10, jump: f === 0 });
-        if (s.status === 'win') expect(s.player.y + s.player.h).toBe(GROUND);
+        const state = initialState(0, customLevel(base));
+        state.enemies = [];
+        state.key.got = true;
+        Object.assign(state.player, {
+          x: state.portalX - 80 + dx,
+          y: GROUND - state.player.h,
+          ground: true,
+          vx: 0,
+          vy: 0,
+        });
+        for (let frame = 0; frame < 120 && state.status === 'play'; frame++)
+          step(state, { ...idle, right: frame < hold + 10, jump: frame === 0 });
+        if (state.status === 'win') expect(state.player.y + state.player.h).toBe(GROUND);
       })
     );
   });

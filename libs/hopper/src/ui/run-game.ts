@@ -14,9 +14,9 @@ const nextFrame = Effect.callback<void>(resume => {
 const listenToKeys = (onKey: (code: string, pressed: boolean) => void) =>
   Effect.acquireRelease(
     Effect.sync(() => {
-      const handler = (pressed: boolean) => (e: KeyboardEvent) => {
-        if ([...LEFT, ...RIGHT, ...JUMP, ...ATTACK, ...GRAB].includes(e.code)) e.preventDefault();
-        onKey(e.code, pressed);
+      const handler = (pressed: boolean) => (event: KeyboardEvent) => {
+        if ([...LEFT, ...RIGHT, ...JUMP, ...ATTACK, ...GRAB].includes(event.code)) event.preventDefault();
+        onKey(event.code, pressed);
       };
       const onDown = handler(true);
       const onUp = handler(false);
@@ -39,61 +39,64 @@ const exposeForDev = (hook: () => object) =>
     () => Effect.sync(() => delete (window as { hopper?: unknown }).hopper)
   );
 
+export type Hud = { status: GameState['status']; ended: boolean; score: number; hearts: number; goal: number };
+
 export interface Control {
   paused: boolean;
-  onStatus?: (status: GameState['status']) => void;
+  onHud?: (hud: Hud) => void;
   onNext?: () => void;
 }
-const snapshot = (s: GameState) => ({
-  dead: s.enemies.map(e => e.dead),
-  got: s.coins.map(c => c.got),
-  status: s.status,
-  hearts: s.player.hearts,
-  score: s.score,
-  key: s.key.got,
-  ground: s.player.ground,
-  vy: s.player.vy,
-  hurt: s.player.hurt,
-  x: s.player.x,
-  y: s.player.y,
+const snapshot = (state: GameState) => ({
+  dead: state.enemies.map(enemy => enemy.dead),
+  got: state.coins.map(gem => gem.got),
+  status: state.status,
+  hearts: state.player.hearts,
+  score: state.score,
+  key: state.key.got,
+  ground: state.player.ground,
+  vy: state.player.vy,
+  hurt: state.player.hurt,
+  x: state.player.x,
+  y: state.player.y,
 });
 
-function effects(s: GameState, before: ReturnType<typeof snapshot>, particles: Particle[], t: number) {
+function effects(state: GameState, before: ReturnType<typeof snapshot>, particles: Particle[], frame: number) {
   let shake = 0;
-  s.enemies.forEach((e, i) => {
-    if (!e.dead || before.dead[i]) return;
-    burst(particles, e.x + 12, e.y + 12, '#f15bb5', 18);
+  state.enemies.forEach((enemy, i) => {
+    if (!enemy.dead || before.dead[i]) return;
+    burst(particles, enemy.x + 12, enemy.y + 12, '#f15bb5', 18);
     shake = 4;
   });
-  s.coins.forEach((c, i) => {
-    if (c.got && !before.got[i]) burst(particles, c.x + 8, c.y + 8, '#7de2d1', 10);
+  state.coins.forEach((gem, i) => {
+    if (gem.got && !before.got[i]) burst(particles, gem.x + 8, gem.y + 8, '#7de2d1', 10);
   });
-  if (s.status === 'win' && before.status !== 'win') {
-    burst(particles, s.portalX + 30, s.portalY - 40, '#7de2d1', 36);
+  if (state.status === 'win' && before.status !== 'win') {
+    burst(particles, state.portalX + 30, state.portalY - 40, '#7de2d1', 36);
     shake = Math.max(shake, 4);
   }
-  if (s.key.got && !before.key) {
-    burst(particles, s.key.x + 10, s.key.y + 10, '#ffd166', 28);
+  if (state.key.got && !before.key) {
+    burst(particles, state.key.x + 10, state.key.y + 10, '#ffd166', 28);
     shake = Math.max(shake, 5);
   }
-  const p = s.player;
-  if (p.hurt > before.hurt) shake = 7;
-  if (Math.abs(p.x - before.x) > 60 || Math.abs(p.y - before.y) > 60) {
-    burst(particles, before.x + p.w / 2, before.y + p.h, '#c9b6ff', 14);
-    burst(particles, p.x + p.w / 2, p.y + p.h, '#c9b6ff', 14);
+  const player = state.player;
+  if (player.hurt > before.hurt) shake = 7;
+  if (Math.abs(player.x - before.x) > 60 || Math.abs(player.y - before.y) > 60) {
+    burst(particles, before.x + player.w / 2, before.y + player.h, '#c9b6ff', 14);
+    burst(particles, player.x + player.w / 2, player.y + player.h, '#c9b6ff', 14);
   }
-  const feet = p.x + p.w / 2;
-  if (p.ground && !before.ground && before.vy > 2) dust(particles, feet, p.y + p.h, 8);
-  if (!p.ground && before.ground) dust(particles, feet, p.y + p.h, 4);
-  if (p.ground && p.run > 0.6 && p.vx && t % 9 === 0) dust(particles, feet - p.facing * 6, p.y + p.h, 1);
+  const feet = player.x + player.w / 2;
+  if (player.ground && !before.ground && before.vy > 2) dust(particles, feet, player.y + player.h, 8);
+  if (!player.ground && before.ground) dust(particles, feet, player.y + player.h, 4);
+  if (player.ground && player.run > 0.6 && player.vx && frame % 9 === 0)
+    dust(particles, feet - player.facing * 6, player.y + player.h, 1);
   return shake;
 }
 
-export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Control) =>
+export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Control) =>
   Effect.gen(function* () {
     let state = yield* loadGame(slot);
-    control.onStatus?.(state.status);
-    let t = 0;
+    let shown = '';
+    let time = 0;
     let save = false;
     let platform: Platform | undefined;
     let shake = 0;
@@ -106,7 +109,6 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
       if (!pressed || code !== 'Enter' || state.status === 'play' || control.paused) return;
       if (state.status === 'win' && control.onNext) return control.onNext();
       state = slot.fresh();
-      control.onStatus?.(state.status);
       platform = undefined;
       save = true;
     });
@@ -118,30 +120,45 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
       }
       const before = snapshot(state);
       step(state, {
-        left: LEFT.some(k => down.has(k)),
-        right: RIGHT.some(k => down.has(k)),
-        jump: JUMP.some(k => down.has(k)),
-        attack: ATTACK.some(k => down.has(k)),
-        grab: GRAB.some(k => down.has(k)),
+        left: LEFT.some(keyName => down.has(keyName)),
+        right: RIGHT.some(keyName => down.has(keyName)),
+        jump: JUMP.some(keyName => down.has(keyName)),
+        attack: ATTACK.some(keyName => down.has(keyName)),
+        grab: GRAB.some(keyName => down.has(keyName)),
         ...held,
       });
-      if (state.status !== before.status) control.onStatus?.(state.status);
-      shake = Math.max(shake, effects(state, before, particles, t));
-      const p = state.player;
-      const standingOn = p.ground
-        ? [...state.platforms, state.shelf].find(b => p.y + p.h === b.y && p.x < b.x + b.w && p.x + p.w > b.x)
+      shake = Math.max(shake, effects(state, before, particles, time));
+      const player = state.player;
+      const standingOn = player.ground
+        ? [...state.platforms, state.shelf].find(
+            platform =>
+              player.y + player.h === platform.y &&
+              player.x < platform.x + platform.w &&
+              player.x + player.w > platform.x
+          )
         : undefined;
       if (standingOn && standingOn !== platform) {
         platform = standingOn;
         save = true;
       }
       updateParticles(particles);
-      draw(g, state, t++, particles, shake, !!control.onNext);
+      const ended = draw(ctx, state, time++, particles, shake);
+      const hud: Hud = {
+        status: state.status,
+        ended,
+        score: state.score,
+        hearts: state.player.hearts,
+        goal: state.key.got ? 2 : Number(state.open),
+      };
+      if (JSON.stringify(hud) !== shown) {
+        shown = JSON.stringify(hud);
+        control.onHud?.(hud);
+      }
       save ||=
         state.status !== before.status ||
         state.player.hearts !== before.hearts ||
         state.score !== before.score ||
-        t % 30 === 0;
+        time % 30 === 0;
       shake *= 0.85;
       if (shake < 0.3) shake = 0;
     };
@@ -152,8 +169,8 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
       held,
       run: (frames: number, input: Partial<Input> = {}) => {
         Object.assign(held, input);
-        for (let f = 0; f < frames && state.status === 'play'; f++) advance();
-        for (const k of Object.keys(input)) delete held[k as keyof Input];
+        for (let frame = 0; frame < frames && state.status === 'play'; frame++) advance();
+        for (const keyName of Object.keys(input)) delete held[keyName as keyof Input];
         save = true;
         return state;
       },

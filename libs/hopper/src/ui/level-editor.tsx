@@ -28,60 +28,68 @@ const colors = (kind: keyof typeof STYLE) =>
 const PLATFORM = 'border-t-2 border-(--edge) bg-linear-to-b from-(--top) to-(--bottom)';
 type Item = { t: 'p' | 'g' | 's' | 'h' | 'k'; i: number };
 const SLIME = { w: 24, h: SLIME_H };
-const GEM = 16;
+const GEM_SIZE = 16;
 
 type Draft = { -readonly [K in keyof LevelDef]: LevelDef[K] };
-type Place = (n: Draft, at: { x: number; y: number }, i: number) => void;
-const puzzleOf = (n: LevelDef) => n.puzzle ?? DEFAULT_PUZZLE;
-const surfaces = (n: LevelDef) => [...n.platforms, { ...PUZZLE.shelf, ...puzzleOf(n).shelf }];
+type Place = (level: Draft, point: { x: number; y: number }, i: number) => void;
+const puzzleOf = (level: LevelDef) => level.puzzle ?? DEFAULT_PUZZLE;
+const surfaces = (level: LevelDef) => [...level.platforms, { ...PUZZLE.shelf, ...puzzleOf(level).shelf }];
 
 const addPlatform = (kind: string): Place | undefined => {
-  const k = KINDS.find(k => k.kind === kind);
-  if (!k) return undefined;
-  const w = k.blocks[0] * BLOCK;
-  return (n, at) => n.platforms.push({ ...clampPos(at.x - w / 2, at.y - k.h / 2, w), w, h: k.h, kind: k.kind });
+  const kindInfo = KINDS.find(kindInfo => kindInfo.kind === kind);
+  if (!kindInfo) return undefined;
+  const w = kindInfo.blocks[0] * BLOCK;
+  return (level, point) =>
+    level.platforms.push({
+      ...clampPos(point.x - w / 2, point.y - kindInfo.h / 2, w),
+      w,
+      h: kindInfo.h,
+      kind: kindInfo.kind,
+    });
 };
 
 const ADD: Record<string, Place> = {
-  gem: (n, at) => n.gems.push(clampPos(at.x - GEM / 2, at.y - GEM / 2, GEM)),
-  slime: (n, at) => n.slimeXs.push(landingSpot(at.x - SLIME.w / 2, at.y, SLIME.w, SLIME.h, n.platforms)),
+  gem: (level, point) => level.gems.push(clampPos(point.x - GEM_SIZE / 2, point.y - GEM_SIZE / 2, GEM_SIZE)),
+  slime: (level, point) =>
+    level.slimeXs.push(landingSpot(point.x - SLIME.w / 2, point.y, SLIME.w, SLIME.h, level.platforms)),
 };
 
 const MOVE: Record<string, Place> = {
-  portal: (n, at) => {
-    const spot = landingSpot(at.x - PORTAL_W / 2, at.y, PORTAL_W, PORTAL_H, surfaces(n));
-    n.portalX = clampPortal(spot.x);
-    n.portalY = spot.y + PORTAL_H;
+  portal: (level, point) => {
+    const spot = landingSpot(point.x - PORTAL_W / 2, point.y, PORTAL_W, PORTAL_H, surfaces(level));
+    level.portalX = clampPortal(spot.x);
+    level.portalY = spot.y + PORTAL_H;
   },
-  key: (n, at) => (n.key = clampPos(at.x - 10, at.y - 10, 20)),
-  cube: (n, at, i) => {
-    const puzzle = puzzleOf(n);
+  key: (level, point) => (level.key = clampPos(point.x - 10, point.y - 10, 20)),
+  cube: (level, point, i) => {
+    const puzzle = puzzleOf(level);
     const cubes = [...puzzle.cubes];
-    cubes[i] = cubeSpot(at.x - 14, at.y, surfaces(n), puzzle.gateX);
-    n.puzzle = { ...puzzle, cubes };
+    cubes[i] = cubeSpot(point.x - 14, point.y, surfaces(level), puzzle.gateX);
+    level.puzzle = { ...puzzle, cubes };
   },
-  shelf: (n, at) => {
-    const puzzle = puzzleOf(n);
-    const shelf = clampPos(at.x - PUZZLE.shelf.w / 2, at.y - PUZZLE.shelf.h / 2, PUZZLE.shelf.w);
-    n.puzzle = { ...puzzle, shelf, plateX: [puzzle.plateX[0], shelf.x + PLATE_ON_SHELF] };
+  shelf: (level, point) => {
+    const puzzle = puzzleOf(level);
+    const shelf = clampPos(point.x - PUZZLE.shelf.w / 2, point.y - PUZZLE.shelf.h / 2, PUZZLE.shelf.w);
+    level.puzzle = { ...puzzle, shelf, plateX: [puzzle.plateX[0], shelf.x + PLATE_ON_SHELF] };
   },
-  plate: (n, at) => {
-    const puzzle = puzzleOf(n);
-    const plate = landingSpot(at.x - 18, at.y, 36, 6, surfaces(n));
-    n.puzzle = { ...puzzle, plateX: [plate.x, puzzle.plateX[1]], plateY: plate.y };
+  plate: (level, point) => {
+    const puzzle = puzzleOf(level);
+    const plate = landingSpot(point.x - 18, point.y, 36, 6, surfaces(level));
+    level.puzzle = { ...puzzle, plateX: [plate.x, puzzle.plateX[1]], plateY: plate.y };
   },
-  gate: (n, at) => (n.puzzle = { ...puzzleOf(n), gateX: clampX(at.x - 8, 16) }),
-  p: (n, at, i) => {
-    const p = n.platforms[i];
-    n.platforms[i] = { ...p, ...clampPos(at.x - p.w / 2, at.y - p.h / 2, p.w) };
+  gate: (level, point) => (level.puzzle = { ...puzzleOf(level), gateX: clampX(point.x - 8, 16) }),
+  p: (level, point, i) => {
+    const platform = level.platforms[i];
+    level.platforms[i] = { ...platform, ...clampPos(point.x - platform.w / 2, point.y - platform.h / 2, platform.w) };
   },
-  g: (n, at, i) => (n.gems[i] = clampPos(at.x - GEM / 2, at.y - GEM / 2, GEM)),
-  s: (n, at, i) => (n.slimeXs[i] = landingSpot(at.x - SLIME.w / 2, at.y, SLIME.w, SLIME.h, n.platforms)),
-  h: (n, at, i) => {
-    const spot = landingSpot(at.x - HOLE_W / 2, at.y, HOLE_W, 0, surfaces(n));
-    const holes = [...(n.holes ?? [])];
+  g: (level, point, i) => (level.gems[i] = clampPos(point.x - GEM_SIZE / 2, point.y - GEM_SIZE / 2, GEM_SIZE)),
+  s: (level, point, i) =>
+    (level.slimeXs[i] = landingSpot(point.x - SLIME.w / 2, point.y, SLIME.w, SLIME.h, level.platforms)),
+  h: (level, point, i) => {
+    const spot = landingSpot(point.x - HOLE_W / 2, point.y, HOLE_W, 0, surfaces(level));
+    const holes = [...(level.holes ?? [])];
     holes[i >> 1] = { ...holes[i >> 1], [i % 2 ? 'to' : 'from']: spot };
-    n.holes = holes;
+    level.holes = holes;
   },
 };
 
@@ -97,32 +105,37 @@ export function LevelEditor({
   const portalY = def.portalY ?? GROUND;
   const key = def.key ?? PUZZLE.key;
 
-  const drop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const r = e.currentTarget.getBoundingClientRect();
-    const at = { x: (e.clientX - r.left) / SCALE, y: (e.clientY - r.top) / SCALE };
-    const [op, kind, idx] = e.dataTransfer.getData('text/plain').split(':');
+  const drop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const point = { x: (event.clientX - bounds.left) / SCALE, y: (event.clientY - bounds.top) / SCALE };
+    const [op, kind, idx] = event.dataTransfer.getData('text/plain').split(':');
     const place = op === 'new' ? ADD[kind] ?? addPlatform(kind) : MOVE[kind];
-    setDef(d => {
-      const n: Draft = { ...d, platforms: [...d.platforms], gems: [...d.gems], slimeXs: [...d.slimeXs] };
-      place?.(n, at, Number(idx));
-      return n;
+    setDef(level => {
+      const next: Draft = {
+        ...level,
+        platforms: [...level.platforms],
+        gems: [...level.gems],
+        slimeXs: [...level.slimeXs],
+      };
+      place?.(next, point, Number(idx));
+      return next;
     });
   };
 
   const remove = ({ t, i }: Item) =>
-    setDef(d => ({
-      ...d,
-      platforms: t === 'p' ? d.platforms.filter((_, j) => j !== i) : d.platforms,
-      gems: t === 'g' ? d.gems.filter((_, j) => j !== i) : d.gems,
-      slimeXs: t === 's' ? d.slimeXs.filter((_, j) => j !== i) : d.slimeXs,
-      pits: t === 'k' ? (d.pits ?? []).filter((_, j) => j !== i) : d.pits,
-      holes: t === 'h' ? (d.holes ?? []).filter((_, j) => j !== i) : d.holes,
+    setDef(level => ({
+      ...level,
+      platforms: t === 'p' ? level.platforms.filter((platform, j) => j !== i) : level.platforms,
+      gems: t === 'g' ? level.gems.filter((_, j) => j !== i) : level.gems,
+      slimeXs: t === 's' ? level.slimeXs.filter((_, j) => j !== i) : level.slimeXs,
+      pits: t === 'k' ? (level.pits ?? []).filter((_, j) => j !== i) : level.pits,
+      holes: t === 'h' ? (level.holes ?? []).filter((hole, j) => j !== i) : level.holes,
     }));
 
   const drag = (data: string) => ({
     draggable: true,
-    onDragStart: (e: DragEvent) => e.dataTransfer.setData('text/plain', data),
+    onDragStart: (event: DragEvent) => event.dataTransfer.setData('text/plain', data),
   });
   const box = (x: number, y: number, w: number, h: number) => ({
     left: x * SCALE,
@@ -132,8 +145,8 @@ export function LevelEditor({
   });
 
   const randomize = () => {
-    const l = toDef(generateLevel(Math.floor(Math.random() * 2 ** 32)));
-    setDef(d => ({ ...d, ...l }));
+    const level = toDef(generateLevel(Math.floor(Math.random() * 2 ** 32)));
+    setDef(current => ({ ...current, ...level }));
   };
 
   const save = async () => {
@@ -163,7 +176,7 @@ export function LevelEditor({
           <Button label="Random" onClick={randomize} />
           <Button
             label="Clear"
-            onClick={() => setDef(d => ({ ...d, platforms: [], gems: [], slimeXs: [], holes: [], pits: [] }))}
+            onClick={() => setDef(level => ({ ...level, platforms: [], gems: [], slimeXs: [], holes: [], pits: [] }))}
           />
           <Button label="Play" onClick={() => onPlay(def)} />
           <Button label="Cancel" onClick={onClose} />
@@ -171,13 +184,13 @@ export function LevelEditor({
         </div>
         {error && <p className="text-sm text-red-600 dark:text-red-500">{error}</p>}
         <div className="flex flex-wrap items-stretch gap-2">
-          {KINDS.map(k => (
-            <div key={k.kind} {...drag(`new:${k.kind}`)} className={chip}>
+          {KINDS.map(kindInfo => (
+            <div key={kindInfo.kind} {...drag(`new:${kindInfo.kind}`)} className={chip}>
               <span
                 className={`block h-3 rounded-sm ${PLATFORM}`}
-                style={{ ...colors(k.kind), width: k.blocks[0] * BLOCK * 0.5 }}
+                style={{ ...colors(kindInfo.kind), width: kindInfo.blocks[0] * BLOCK * 0.5 }}
               />
-              {k.kind}
+              {kindInfo.kind}
             </div>
           ))}
           <div {...drag('new:gem')} className={chip}>
@@ -189,9 +202,9 @@ export function LevelEditor({
           <Button
             label="Add hole"
             onClick={() =>
-              setDef(d => ({
-                ...d,
-                holes: [...(d.holes ?? []), { from: { x: 400, y: GROUND }, to: { x: 600, y: GROUND } }],
+              setDef(level => ({
+                ...level,
+                holes: [...(level.holes ?? []), { from: { x: 400, y: GROUND }, to: { x: 600, y: GROUND } }],
               }))
             }
           />
@@ -200,33 +213,33 @@ export function LevelEditor({
       <Card className="p-2">
         <div className="overflow-auto">
           <div
-            onDragOver={e => e.preventDefault()}
+            onDragOver={event => event.preventDefault()}
             onDrop={drop}
             className="relative select-none bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(to_bottom,#1b1646,#5b2f6e_70%,#e8728a)] bg-[length:32px_32px,32px_32px,100%_100%]"
             style={{ width: LEVEL_W * SCALE, height: (GROUND + 30) * SCALE }}>
-            {groundPieces(def.pits).map(p => (
+            {groundPieces(def.pits).map(platform => (
               <div
-                key={`f${p.x}`}
+                key={`f${platform.x}`}
                 className={`absolute ${PLATFORM}`}
-                style={{ ...colors('ground'), ...box(p.x, p.y, p.w, p.h) }}
+                style={{ ...colors('ground'), ...box(platform.x, platform.y, platform.w, platform.h) }}
               />
             ))}
-            {(def.pits ?? []).map((p, i) => (
+            {(def.pits ?? []).map((pit, i) => (
               <div
-                key={`k${p.x}`}
+                key={`k${pit.x}`}
                 title="Pit: falling in is deadly. Double-click to fill it"
                 onDoubleClick={() => remove({ t: 'k', i })}
                 className="absolute cursor-pointer"
-                style={box(p.x, GROUND, p.w, 30)}
+                style={box(pit.x, GROUND, pit.w, 30)}
               />
             ))}
-            {puzzle.cubes.map((c, i) => (
+            {puzzle.cubes.map((cube, i) => (
               <div
-                key={`c${c.x},${c.y}`}
+                key={`c${cube.x},${cube.y}`}
                 {...drag(`move:cube:${i}`)}
                 title="Cube: drag to move"
                 className="absolute cursor-grab bg-amber-600"
-                style={box(c.x, c.y, 28, 28)}
+                style={box(cube.x, cube.y, 28, 28)}
               />
             ))}
             <div
@@ -255,7 +268,7 @@ export function LevelEditor({
               {...drag('move:key')}
               title="Golden gem: drag to move"
               className="absolute rotate-45 cursor-grab bg-yellow-300 shadow-[0_0_8px_#fde047]"
-              style={box(key.x, key.y, GEM, GEM)}
+              style={box(key.x, key.y, GEM_SIZE, GEM_SIZE)}
             />
             <div
               {...drag('move:portal')}
@@ -268,45 +281,45 @@ export function LevelEditor({
                 Drag platforms, gems and slimes here, or press Random for a start.
               </p>
             )}
-            {def.platforms.map((p, i) => (
+            {def.platforms.map((platform, i) => (
               <div
-                key={`p${p.x},${p.y},${p.w},${p.kind}`}
+                key={`p${platform.x},${platform.y},${platform.w},${platform.kind}`}
                 {...drag(`move:p:${i}`)}
                 title="Drag to move, double-click to remove"
                 onDoubleClick={() => remove({ t: 'p', i })}
                 className={`absolute cursor-grab rounded-xs ${PLATFORM}`}
-                style={{ ...colors(p.kind), ...box(p.x, p.y, p.w, p.h) }}
+                style={{ ...colors(platform.kind), ...box(platform.x, platform.y, platform.w, platform.h) }}
               />
             ))}
-            {def.gems.map((g, i) => (
+            {def.gems.map((gem, i) => (
               <div
-                key={`g${g.x},${g.y}`}
+                key={`g${gem.x},${gem.y}`}
                 {...drag(`move:g:${i}`)}
                 title="Drag to move, double-click to remove"
                 onDoubleClick={() => remove({ t: 'g', i })}
                 className="absolute rotate-45 scale-80 cursor-grab bg-yellow-400 shadow-[0_0_6px_#facc15]"
-                style={box(g.x, g.y, GEM, GEM)}
+                style={box(gem.x, gem.y, GEM_SIZE, GEM_SIZE)}
               />
             ))}
-            {(def.holes ?? []).flatMap((h, i) =>
-              [h.from, h.to].map((m, end) => (
+            {(def.holes ?? []).flatMap((hole, i) =>
+              [hole.from, hole.to].map((mouth, end) => (
                 <div
-                  key={`h${m.x},${m.y}`}
+                  key={`h${mouth.x},${mouth.y}`}
                   {...drag(`move:h:${i * 2 + end}`)}
                   title={`Hole: drag to move, double-click to remove the pair`}
                   onDoubleClick={() => remove({ t: 'h', i })}
                   className="absolute flex cursor-grab items-center justify-center rounded-[50%] border-2 bg-black text-[9px] font-bold text-white"
-                  style={{ ...box(m.x, m.y - 8, HOLE_W, 16), borderColor: holeColor(i) }}></div>
+                  style={{ ...box(mouth.x, mouth.y - 8, HOLE_W, 16), borderColor: holeColor(i) }}></div>
               ))
             )}
-            {def.slimeXs.map(slimePoint).map((sl, i) => (
+            {def.slimeXs.map(slimePoint).map((slime, i) => (
               <div
-                key={`s${sl.x},${sl.y}`}
+                key={`s${slime.x},${slime.y}`}
                 {...drag(`move:s:${i}`)}
                 title="Drag to move, double-click to remove"
                 onDoubleClick={() => remove({ t: 's', i })}
                 className="absolute cursor-grab rounded-t-full rounded-b-sm bg-green-400"
-                style={box(sl.x, sl.y, SLIME.w, SLIME.h)}
+                style={box(slime.x, slime.y, SLIME.w, SLIME.h)}
               />
             ))}
           </div>

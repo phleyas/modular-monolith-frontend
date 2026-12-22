@@ -12,47 +12,47 @@ export const LUNGE_SPEED = 3;
 
 const STRIKE_MODES = new Set<Enemy['mode']>(['windup', 'lunge', 'recover']);
 
-function advanceStrike(e: Enemy) {
-  if (--e.timer > 0) return;
-  if (e.mode === 'windup') Object.assign(e, { mode: 'lunge', timer: LUNGE, vx: e.dir * LUNGE_SPEED });
-  else if (e.mode === 'lunge') Object.assign(e, { mode: 'recover', timer: RECOVER, vx: 0 });
-  else Object.assign(e, { mode: 'patrol', alert: 0, timer: 0 });
+function advanceStrike(enemy: Enemy) {
+  if (--enemy.timer > 0) return;
+  if (enemy.mode === 'windup') Object.assign(enemy, { mode: 'lunge', timer: LUNGE, vx: enemy.dir * LUNGE_SPEED });
+  else if (enemy.mode === 'lunge') Object.assign(enemy, { mode: 'recover', timer: RECOVER, vx: 0 });
+  else Object.assign(enemy, { mode: 'patrol', alert: 0, timer: 0 });
 }
 
-function patrol(e: Enemy) {
-  if (e.mode !== 'patrol') Object.assign(e, { mode: 'patrol', timer: 0 });
-  if (--e.timer <= 0) {
-    e.dir = -e.dir;
-    e.timer = 120 + ((Math.abs(Math.round(e.x)) * 7) % 120);
+function patrol(enemy: Enemy) {
+  if (enemy.mode !== 'patrol') Object.assign(enemy, { mode: 'patrol', timer: 0 });
+  if (--enemy.timer <= 0) {
+    enemy.dir = -enemy.dir;
+    enemy.timer = 120 + ((Math.abs(Math.round(enemy.x)) * 7) % 120);
   }
-  e.vx = e.dir * e.speed;
+  enemy.vx = enemy.dir * enemy.speed;
 }
 
-function chase(e: Enemy, toward: number, dist: number, swordReady: boolean) {
-  e.dir = toward;
-  e.mode = 'chase';
-  if (dist < STRIKE_RANGE && (!swordReady || e.timer > PATIENCE)) {
-    Object.assign(e, { mode: 'windup', timer: WINDUP, vx: 0 });
+function chase(enemy: Enemy, toward: number, dist: number, swordReady: boolean) {
+  enemy.dir = toward;
+  enemy.mode = 'chase';
+  if (dist < STRIKE_RANGE && (!swordReady || enemy.timer > PATIENCE)) {
+    Object.assign(enemy, { mode: 'windup', timer: WINDUP, vx: 0 });
   } else if (dist < STRIKE_RANGE + 20 && swordReady) {
-    e.timer++;
-    e.vx = 0;
+    enemy.timer++;
+    enemy.vx = 0;
   } else {
-    e.vx = e.dir * e.speed;
+    enemy.vx = enemy.dir * enemy.speed;
   }
 }
 
-export function updateEnemy(e: Enemy, p: Player, swordReady: boolean): void {
-  const dx = p.x + p.w / 2 - (e.x + e.w / 2);
-  const toward = Math.sign(dx) || e.dir;
+export function updateEnemy(enemy: Enemy, player: Player, swordReady: boolean): void {
+  const dx = player.x + player.w / 2 - (enemy.x + enemy.w / 2);
+  const toward = Math.sign(dx) || enemy.dir;
   const dist = Math.abs(dx);
-  const above = p.y + p.h < e.y - 40;
-  const sees = !above && (dist < HEARING || (toward === e.dir && dist < SIGHT));
+  const above = player.y + player.h < enemy.y - 40;
+  const sees = !above && (dist < HEARING || (toward === enemy.dir && dist < SIGHT));
 
-  if (STRIKE_MODES.has(e.mode)) advanceStrike(e);
+  if (STRIKE_MODES.has(enemy.mode)) advanceStrike(enemy);
   else {
-    e.alert = sees ? MEMORY : Math.max(0, e.alert - 1);
-    if (e.alert === 0) patrol(e);
-    else chase(e, toward, dist, swordReady);
+    enemy.alert = sees ? MEMORY : Math.max(0, enemy.alert - 1);
+    if (enemy.alert === 0) patrol(enemy);
+    else chase(enemy, toward, dist, swordReady);
   }
-  e.x += e.vx;
+  enemy.x += enemy.vx;
 }

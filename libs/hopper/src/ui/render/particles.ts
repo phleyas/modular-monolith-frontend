@@ -10,16 +10,16 @@ export interface Particle {
   glow: boolean;
 }
 
-export function burst(out: Particle[], x: number, y: number, color: string, n: number) {
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const v = 1 + Math.random() * 3;
+export function burst(out: Particle[], x: number, y: number, color: string, count: number) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 1 + Math.random() * 3;
     const life = 25 + Math.random() * 15;
     out.push({
       x,
       y,
-      vx: Math.cos(a) * v,
-      vy: Math.sin(a) * v - 1.5,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 1.5,
       life,
       max: life,
       size: 2 + Math.random() * 2.5,
@@ -29,8 +29,8 @@ export function burst(out: Particle[], x: number, y: number, color: string, n: n
   }
 }
 
-export function dust(out: Particle[], x: number, y: number, n: number) {
-  for (let i = 0; i < n; i++) {
+export function dust(out: Particle[], x: number, y: number, count: number) {
+  for (let i = 0; i < count; i++) {
     const life = 14 + Math.random() * 8;
     out.push({
       x,
@@ -46,28 +46,34 @@ export function dust(out: Particle[], x: number, y: number, n: number) {
   }
 }
 
-export function updateParticles(ps: Particle[]) {
-  for (const q of ps) {
-    q.x += q.vx;
-    q.y += q.vy;
-    q.vx *= 0.96;
-    q.vy = q.vy * 0.96 + (q.glow ? 0.15 : 0.02);
-    q.life--;
+export function updateParticles(particles: Particle[]) {
+  for (const particle of particles) {
+    particle.x += particle.vx;
+    particle.y += particle.vy;
+    particle.vx *= 0.96;
+    particle.vy = particle.vy * 0.96 + (particle.glow ? 0.15 : 0.02);
+    particle.life--;
   }
-  if (ps.length > 200) ps.splice(0, ps.length - 200);
-  for (let i = ps.length - 1; i >= 0; i--) if (ps[i].life <= 0) ps.splice(i, 1);
+  if (particles.length > 200) particles.splice(0, particles.length - 200);
+  for (let i = particles.length - 1; i >= 0; i--) if (particles[i].life <= 0) particles.splice(i, 1);
 }
 
-export function drawParticles(g: CanvasRenderingContext2D, ps: Particle[]) {
-  for (const q of ps) {
-    const k = Math.max(0, q.life / q.max);
-    g.globalAlpha = q.glow ? k : k * 0.6;
-    g.globalCompositeOperation = q.glow ? 'lighter' : 'source-over';
-    g.fillStyle = q.color;
-    g.beginPath();
-    g.arc(q.x, q.y, q.glow ? q.size * k : q.size * (1.6 - k), 0, Math.PI * 2);
-    g.fill();
+export function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle[]) {
+  for (const particle of particles) {
+    const lifeLeft = Math.max(0, particle.life / particle.max);
+    ctx.globalAlpha = particle.glow ? lifeLeft : lifeLeft * 0.6;
+    ctx.globalCompositeOperation = particle.glow ? 'lighter' : 'source-over';
+    ctx.fillStyle = particle.color;
+    ctx.beginPath();
+    ctx.arc(
+      particle.x,
+      particle.y,
+      particle.glow ? particle.size * lifeLeft : particle.size * (1.6 - lifeLeft),
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
   }
-  g.globalAlpha = 1;
-  g.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
 }

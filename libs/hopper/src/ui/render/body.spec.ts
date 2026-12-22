@@ -1,8 +1,8 @@
 import { BODY, HEIGHT } from './body';
 
-const between = (x: number, lo: number, hi: number) => {
-  expect(x).toBeGreaterThanOrEqual(lo);
-  expect(x).toBeLessThanOrEqual(hi);
+const between = (x: number, low: number, high: number) => {
+  expect(x).toBeGreaterThanOrEqual(low);
+  expect(x).toBeLessThanOrEqual(high);
 };
 
 describe('body proportions', () => {

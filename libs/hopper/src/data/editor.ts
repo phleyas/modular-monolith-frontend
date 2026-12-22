@@ -3,7 +3,7 @@ import type { Box } from './types';
 
 const GRID = 8;
 export const SNAP = 24;
-const snap = (v: number) => Math.round(v / GRID) * GRID;
+const snap = (value: number) => Math.round(value / GRID) * GRID;
 const inLevel = (x: number, w: number) => Math.min(Math.max(snap(x), 0), Math.floor((LEVEL_W - w) / GRID) * GRID);
 
 export const clampPos = (x: number, y: number, w: number) => ({
@@ -13,7 +13,9 @@ export const clampPos = (x: number, y: number, w: number) => ({
 
 export const landingSpot = (x: number, y: number, w: number, h: number, platforms: Box[]) => {
   const left = inLevel(x, w);
-  const tops = platforms.filter(p => p.x < left + w && p.x + p.w > left && p.y + SNAP >= y).map(p => p.y);
+  const tops = platforms
+    .filter(platform => platform.x < left + w && platform.x + platform.w > left && platform.y + SNAP >= y)
+    .map(platform => platform.y);
   return { x: left, y: Math.min(GROUND, ...tops) - h };
 };
 

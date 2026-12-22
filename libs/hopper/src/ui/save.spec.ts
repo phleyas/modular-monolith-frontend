@@ -9,24 +9,24 @@ const randomSlot = draftSlot({ id: 'draft', name: '', ...toDef(generateLevel(7))
 
 it.effect('restores a running game exactly, and starts fresh when nothing is saved', () =>
   Effect.gen(function* () {
-    const s = initialState(1);
-    for (let i = 0; i < 30; i++) step(s, { left: false, right: true, jump: i === 5, attack: false, grab: false });
-    s.player.climb = undefined;
-    s.player.hearts = 2;
+    const state = initialState(1);
+    for (let i = 0; i < 30; i++) step(state, { left: false, right: true, jump: i === 5, attack: false, grab: false });
+    state.player.climb = undefined;
+    state.player.hearts = 2;
     const fresh = yield* loadGame(randomSlot);
-    yield* saveGame(randomSlot, s);
+    yield* saveGame(randomSlot, state);
     expect(fresh.player.x).toBe(50);
     const loaded = yield* loadGame(randomSlot);
-    expect(loaded).toEqual(s);
+    expect(loaded).toEqual(state);
     expect(loaded.player.hearts).toBe(2);
   }).pipe(Effect.provide(KeyValueStore.layerMemory))
 );
 
 it.effect('restores a dead game as dead', () =>
   Effect.gen(function* () {
-    const s = { ...initialState(1), status: 'dead' as const };
-    yield* saveGame(randomSlot, s);
-    expect(yield* loadGame(randomSlot)).toEqual(s);
+    const state = { ...initialState(1), status: 'dead' as const };
+    yield* saveGame(randomSlot, state);
+    expect(yield* loadGame(randomSlot)).toEqual(state);
   }).pipe(Effect.provide(KeyValueStore.layerMemory))
 );
 

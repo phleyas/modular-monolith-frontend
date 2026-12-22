@@ -5,7 +5,7 @@ import { armPose, gait, solveLeg, strideLength } from './gait';
 import { CLIMB_FRAMES, overlaps } from '../../data/game';
 import type { Box, Coin, Cube, Enemy, GameState, Hole, Platform, Player } from '../../data/types';
 
-const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const lerp = (from: number, to: number, amount: number) => from + (to - from) * amount;
 
 export const STYLE = {
   ground: { top: '#5a5a82', bottom: '#2c2c48', edge: '#7de2d1' },
@@ -17,201 +17,201 @@ export const STYLE = {
   ice: { top: '#9fd8f0', bottom: '#4a86b0', edge: '#ffffff' },
 } as const;
 
-function drawPlatform(g: CanvasRenderingContext2D, b: Platform, t: number) {
-  const { x, y, w, h, kind } = b;
-  const c = STYLE[kind];
-  const fill = g.createLinearGradient(0, y, 0, y + h);
-  fill.addColorStop(0, c.top);
-  fill.addColorStop(1, c.bottom);
-  g.fillStyle = fill;
-  g.fillRect(x, y, w, h);
+function drawPlatform(ctx: CanvasRenderingContext2D, platform: Platform, time: number) {
+  const { x, y, w, h, kind } = platform;
+  const style = STYLE[kind];
+  const fill = ctx.createLinearGradient(0, y, 0, y + h);
+  fill.addColorStop(0, style.top);
+  fill.addColorStop(1, style.bottom);
+  ctx.fillStyle = fill;
+  ctx.fillRect(x, y, w, h);
 
-  g.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
   if (kind === 'ice') {
-    g.fillStyle = 'rgba(255,255,255,0.3)';
-    for (let bx = 10; bx < w; bx += 22) g.fillRect(x + bx, y + 3, 2, h - 5);
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    for (let stripeX = 10; stripeX < w; stripeX += 22) ctx.fillRect(x + stripeX, y + 3, 2, h - 5);
   } else if (kind === 'pillar') {
-    for (let by = 12; by < h; by += 14) g.fillRect(x, y + by, w, 2);
+    for (let stripeY = 12; stripeY < h; stripeY += 14) ctx.fillRect(x, y + stripeY, w, 2);
   } else if (kind !== 'ledge') {
-    for (let bx = 24; bx < w; bx += 24) g.fillRect(x + bx, y + 6, 2, h - 6);
+    for (let seamX = 24; seamX < w; seamX += 24) ctx.fillRect(x + seamX, y + 6, 2, h - 6);
   }
 
-  g.fillStyle = c.edge;
-  g.fillRect(x, y, w, kind === 'ledge' ? 2 : 4);
+  ctx.fillStyle = style.edge;
+  ctx.fillRect(x, y, w, kind === 'ledge' ? 2 : 4);
   if (kind === 'moss') {
-    g.fillStyle = c.edge;
-    for (let bx = 4; bx < w; bx += 11) g.fillRect(x + bx, y + 4, 3, 4 + ((bx * 7) % 5));
+    ctx.fillStyle = style.edge;
+    for (let bladeX = 4; bladeX < w; bladeX += 11) ctx.fillRect(x + bladeX, y + 4, 3, 4 + ((bladeX * 7) % 5));
   }
   if (kind === 'ice') {
-    g.fillStyle = 'rgba(255,255,255,0.8)';
-    g.fillRect(x + ((t * 1.5) % (w + 20)) - 10, y, 6, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillRect(x + ((time * 1.5) % (w + 20)) - 10, y, 6, 3);
   }
   if (kind === 'ground') return;
-  g.fillStyle = 'rgba(255,255,255,0.35)';
-  g.fillRect(x, y, w, 1);
-  g.fillStyle = 'rgba(0,0,0,0.25)';
-  g.fillRect(x + 2, y + h, w - 4, 3);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillRect(x, y, w, 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(x + 2, y + h, w - 4, 3);
 }
 
-export function drawPlatforms(g: CanvasRenderingContext2D, platforms: Platform[], t: number) {
-  for (const b of platforms) drawPlatform(g, b, t);
+export function drawPlatforms(ctx: CanvasRenderingContext2D, platforms: Platform[], time: number) {
+  for (const platform of platforms) drawPlatform(ctx, platform, time);
 }
 
-export function drawGems(g: CanvasRenderingContext2D, coins: Coin[], t: number) {
-  for (const c of coins) {
-    if (c.got) continue;
-    const spin = Math.cos(t / 18 + c.x * 0.05);
-    const r = 7;
-    const rx = r * (0.25 + 0.75 * Math.abs(spin));
-    const cx = c.x + 8;
-    const cy = c.y + 8 + Math.sin(t / 14 + c.x) * 2;
-    g.fillStyle = spin > 0 ? '#7de2d1' : '#4fb8a8';
-    g.shadowColor = '#7de2d1';
-    g.shadowBlur = 12;
-    g.beginPath();
-    g.moveTo(cx, cy - r - 2);
-    g.lineTo(cx + rx, cy);
-    g.lineTo(cx, cy + r + 2);
-    g.lineTo(cx - rx, cy);
-    g.closePath();
-    g.fill();
-    g.shadowBlur = 0;
-    g.fillStyle = `rgba(216,255,248,${0.4 + 0.6 * Math.abs(spin)})`;
-    g.fillRect(cx - rx / 3 - 1, cy - r / 2, 2.5, 3);
+export function drawGems(ctx: CanvasRenderingContext2D, coins: Coin[], time: number) {
+  for (const gem of coins) {
+    if (gem.got) continue;
+    const spin = Math.cos(time / 18 + gem.x * 0.05);
+    const radius = 7;
+    const radiusX = radius * (0.25 + 0.75 * Math.abs(spin));
+    const centerX = gem.x + 8;
+    const centerY = gem.y + 8 + Math.sin(time / 14 + gem.x) * 2;
+    ctx.fillStyle = spin > 0 ? '#7de2d1' : '#4fb8a8';
+    ctx.shadowColor = '#7de2d1';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(centerX, centerY - radius - 2);
+    ctx.lineTo(centerX + radiusX, centerY);
+    ctx.lineTo(centerX, centerY + radius + 2);
+    ctx.lineTo(centerX - radiusX, centerY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = `rgba(216,255,248,${0.4 + 0.6 * Math.abs(spin)})`;
+    ctx.fillRect(centerX - radiusX / 3 - 1, centerY - radius / 2, 2.5, 3);
   }
 }
 
 const squishes = new WeakMap<Enemy, number>();
-function slimeSquish(e: Enemy, t: number) {
-  const fixed = { windup: -7, lunge: 5, recover: -3 }[e.mode as 'windup' | 'lunge' | 'recover'];
-  const target = fixed ?? Math.sin(t / 8 + e.x) * 2;
-  const s = lerp(squishes.get(e) ?? target, target, 0.25);
-  squishes.set(e, s);
-  return s;
+function slimeSquish(enemy: Enemy, time: number) {
+  const fixed = { windup: -7, lunge: 5, recover: -3 }[enemy.mode as 'windup' | 'lunge' | 'recover'];
+  const target = fixed ?? Math.sin(time / 8 + enemy.x) * 2;
+  const squish = lerp(squishes.get(enemy) ?? target, target, 0.25);
+  squishes.set(enemy, squish);
+  return squish;
 }
 
-function drawSlimeMarks(g: CanvasRenderingContext2D, e: Enemy, cx: number, top: number, t: number) {
-  if (e.mode === 'chase' && e.alert > 80) {
-    g.fillStyle = '#ffd166';
-    g.font = 'bold 16px monospace';
-    g.fillText('!', cx - 3, top - 12);
+function drawSlimeMarks(ctx: CanvasRenderingContext2D, enemy: Enemy, centerX: number, top: number, time: number) {
+  if (enemy.mode === 'chase' && enemy.alert > 80) {
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText('!', centerX - 3, top - 12);
   }
-  if (e.mode === 'recover') {
-    g.fillStyle = '#ffd166';
-    g.font = 'bold 12px monospace';
-    g.fillText('*', cx - 12 + Math.sin(t / 4) * 8, top - 6);
-    g.fillText('*', cx + 4 - Math.sin(t / 4) * 8, top - 8);
+  if (enemy.mode === 'recover') {
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('*', centerX - 12 + Math.sin(time / 4) * 8, top - 6);
+    ctx.fillText('*', centerX + 4 - Math.sin(time / 4) * 8, top - 8);
   }
 }
 
-export function drawSlimes(g: CanvasRenderingContext2D, enemies: Enemy[], t: number) {
-  for (const e of enemies) {
-    if (e.dead) continue;
-    const squish = slimeSquish(e, t);
-    const dir = e.dir;
-    const cx = e.x + e.w / 2 + (e.mode === 'windup' ? Math.sin(t * 2.3) * 1.2 : 0);
-    const base = e.y + e.h;
+export function drawSlimes(ctx: CanvasRenderingContext2D, enemies: Enemy[], time: number) {
+  for (const enemy of enemies) {
+    if (enemy.dead) continue;
+    const squish = slimeSquish(enemy, time);
+    const dir = enemy.dir;
+    const centerX = enemy.x + enemy.w / 2 + (enemy.mode === 'windup' ? Math.sin(time * 2.3) * 1.2 : 0);
+    const base = enemy.y + enemy.h;
     const top = base - 22 - squish;
-    const hw = 14 - squish * 0.6;
+    const halfWidth = 14 - squish * 0.6;
 
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    g.beginPath();
-    g.ellipse(cx, base, hw, 3, 0, 0, Math.PI * 2);
-    g.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(centerX, base, halfWidth, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    const body = g.createLinearGradient(0, top, 0, base);
+    const body = ctx.createLinearGradient(0, top, 0, base);
     body.addColorStop(0, '#c084fc');
     body.addColorStop(1, '#6d28d9');
-    g.fillStyle = body;
-    g.shadowColor = '#9b5de5';
-    g.shadowBlur = 10;
-    g.beginPath();
-    g.moveTo(cx - hw, base);
-    g.bezierCurveTo(cx - hw - 2, top + 6, cx - 8, top, cx, top);
-    g.bezierCurveTo(cx + 8, top, cx + hw + 2, top + 6, cx + hw, base);
-    g.closePath();
-    g.fill();
-    g.shadowBlur = 0;
+    ctx.fillStyle = body;
+    ctx.shadowColor = '#9b5de5';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(centerX - halfWidth, base);
+    ctx.bezierCurveTo(centerX - halfWidth - 2, top + 6, centerX - 8, top, centerX, top);
+    ctx.bezierCurveTo(centerX + 8, top, centerX + halfWidth + 2, top + 6, centerX + halfWidth, base);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
 
-    g.fillStyle = e.mode === 'windup' || e.mode === 'lunge' ? '#ff3b5c' : '#f15bb5';
+    ctx.fillStyle = enemy.mode === 'windup' || enemy.mode === 'lunge' ? '#ff3b5c' : '#f15bb5';
     for (let i = -1; i <= 1; i++) {
-      g.beginPath();
-      g.moveTo(cx + i * 8 - 3, top + 3);
-      g.lineTo(cx + i * 8, top - 6 - squish);
-      g.lineTo(cx + i * 8 + 3, top + 3);
-      g.fill();
+      ctx.beginPath();
+      ctx.moveTo(centerX + i * 8 - 3, top + 3);
+      ctx.lineTo(centerX + i * 8, top - 6 - squish);
+      ctx.lineTo(centerX + i * 8 + 3, top + 3);
+      ctx.fill();
     }
 
-    g.fillStyle = 'rgba(255,255,255,0.35)';
-    g.beginPath();
-    g.ellipse(cx - 6, top + 7, 3, 2, -0.5, 0, Math.PI * 2);
-    g.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(centerX - 6, top + 7, 3, 2, -0.5, 0, Math.PI * 2);
+    ctx.fill();
 
-    const ex = cx + dir * 2;
-    g.fillStyle = '#fff';
-    g.beginPath();
-    g.arc(ex - 5, top + 12, 4, 0, Math.PI * 2);
-    g.arc(ex + 5, top + 12, 4, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#10142c';
-    g.beginPath();
-    g.arc(ex - 5 + dir * 1.5, top + 12, 2, 0, Math.PI * 2);
-    g.arc(ex + 5 + dir * 1.5, top + 12, 2, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = '#10142c';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(ex - 9, top + 6);
-    g.lineTo(ex - 2, top + 9);
-    g.moveTo(ex + 9, top + 6);
-    g.lineTo(ex + 2, top + 9);
-    g.stroke();
-    drawSlimeMarks(g, e, cx, top, t);
-    g.fillStyle = '#fff';
-    g.beginPath();
-    g.moveTo(ex - 4, top + 17);
-    g.lineTo(ex - 2, top + 21);
-    g.lineTo(ex, top + 17);
-    g.moveTo(ex, top + 17);
-    g.lineTo(ex + 2, top + 21);
-    g.lineTo(ex + 4, top + 17);
-    g.fill();
+    const eyeX = centerX + dir * 2;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(eyeX - 5, top + 12, 4, 0, Math.PI * 2);
+    ctx.arc(eyeX + 5, top + 12, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#10142c';
+    ctx.beginPath();
+    ctx.arc(eyeX - 5 + dir * 1.5, top + 12, 2, 0, Math.PI * 2);
+    ctx.arc(eyeX + 5 + dir * 1.5, top + 12, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#10142c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(eyeX - 9, top + 6);
+    ctx.lineTo(eyeX - 2, top + 9);
+    ctx.moveTo(eyeX + 9, top + 6);
+    ctx.lineTo(eyeX + 2, top + 9);
+    ctx.stroke();
+    drawSlimeMarks(ctx, enemy, centerX, top, time);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(eyeX - 4, top + 17);
+    ctx.lineTo(eyeX - 2, top + 21);
+    ctx.lineTo(eyeX, top + 17);
+    ctx.moveTo(eyeX, top + 17);
+    ctx.lineTo(eyeX + 2, top + 21);
+    ctx.lineTo(eyeX + 4, top + 17);
+    ctx.fill();
   }
 }
 
-function drawCube(g: CanvasRenderingContext2D, c: Box, color: string, t: number) {
-  const y = c.y + Number((c as Cube).held) * Math.sin(t / 8) * 1.5;
-  g.fillStyle = '#4a4f57';
-  g.fillRect(c.x, y, c.w, c.h);
-  g.fillStyle = '#2c3036';
-  g.fillRect(c.x + 3, y + 3, c.w - 6, c.h - 6);
-  g.strokeStyle = '#8b929c';
-  g.lineWidth = 2;
-  g.strokeRect(c.x + 1, y + 1, c.w - 2, c.h - 2);
-  g.fillStyle = color;
-  g.shadowColor = color;
-  g.shadowBlur = 8;
-  g.beginPath();
-  g.arc(c.x + c.w / 2, y + c.h / 2, 4, 0, Math.PI * 2);
-  g.fill();
-  g.shadowBlur = 0;
+function drawCube(ctx: CanvasRenderingContext2D, box: Box, color: string, time: number) {
+  const y = box.y + Number((box as Cube).held) * Math.sin(time / 8) * 1.5;
+  ctx.fillStyle = '#4a4f57';
+  ctx.fillRect(box.x, y, box.w, box.h);
+  ctx.fillStyle = '#2c3036';
+  ctx.fillRect(box.x + 3, y + 3, box.w - 6, box.h - 6);
+  ctx.strokeStyle = '#8b929c';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(box.x + 1, y + 1, box.w - 2, box.h - 2);
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.arc(box.x + box.w / 2, y + box.h / 2, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
 }
 
-export function drawPuzzle(g: CanvasRenderingContext2D, s: GameState, t: number) {
-  const { plates, gate, cubes, open } = s;
+export function drawPuzzle(ctx: CanvasRenderingContext2D, state: GameState, time: number) {
+  const { plates, gate, cubes, open } = state;
   const color = open ? '#7de2d1' : '#ff9d3d';
-  drawPlatform(g, s.shelf, t);
-  const pressed = plates.map(pl => cubes.some(c => !c.held && overlaps(c, pl)));
-  plates.forEach((pl, i) => {
-    g.fillStyle = '#23262b';
-    g.fillRect(pl.x - 4, pl.y + 2, pl.w + 8, 4);
-    g.fillStyle = pressed[i] ? '#7de2d1' : '#c9731f';
-    g.shadowColor = g.fillStyle;
-    g.shadowBlur = pressed[i] ? 12 : 0;
-    g.fillRect(pl.x, pl.y + (pressed[i] ? 3 : 0), pl.w, pressed[i] ? 3 : 4);
-    g.shadowBlur = 0;
+  drawPlatform(ctx, state.shelf, time);
+  const pressed = plates.map(plate => cubes.some(cube => !cube.held && overlaps(cube, plate)));
+  plates.forEach((plate, i) => {
+    ctx.fillStyle = '#23262b';
+    ctx.fillRect(plate.x - 4, plate.y + 2, plate.w + 8, 4);
+    ctx.fillStyle = pressed[i] ? '#7de2d1' : '#c9731f';
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = pressed[i] ? 12 : 0;
+    ctx.fillRect(plate.x, plate.y + (pressed[i] ? 3 : 0), plate.w, pressed[i] ? 3 : 4);
+    ctx.shadowBlur = 0;
   });
-  const sx = s.shelf.x + s.shelf.w - 4;
+  const shelfEdgeX = state.shelf.x + state.shelf.w - 4;
   const wires = [
     [
       [plates[0].x + plates[0].w, plates[0].y + plates[0].h - 1],
@@ -220,347 +220,357 @@ export function drawPuzzle(g: CanvasRenderingContext2D, s: GameState, t: number)
     ],
     [
       [plates[1].x + plates[1].w, plates[1].y + 6],
-      [sx, plates[1].y + 6],
-      [sx, GROUND - 1],
+      [shelfEdgeX, plates[1].y + 6],
+      [shelfEdgeX, GROUND - 1],
       [gate.x + gate.w / 2, GROUND - 1],
     ],
     [
       [gate.x + gate.w / 2, GROUND - 1],
-      [s.portalX + 30, GROUND - 1],
-      [s.portalX + 30, s.portalY - 1],
+      [state.portalX + 30, GROUND - 1],
+      [state.portalX + 30, state.portalY - 1],
     ],
   ];
-  const lit = [pressed[0], pressed[1], s.key.got];
+  const lit = [pressed[0], pressed[1], state.key.got];
   const off = ['#ff9d3d', '#ff9d3d', '#e0566b'];
-  g.lineWidth = 2;
+  ctx.lineWidth = 2;
   wires.forEach((pts, i) => {
-    g.strokeStyle = lit[i] ? '#7de2d1' : off[i];
-    g.globalAlpha = lit[i] ? 0.9 : 0.35;
-    g.beginPath();
-    pts.forEach(([x, y], j) => (j ? g.lineTo(x, y) : g.moveTo(x, y)));
-    g.stroke();
+    ctx.strokeStyle = lit[i] ? '#7de2d1' : off[i];
+    ctx.globalAlpha = lit[i] ? 0.9 : 0.35;
+    ctx.beginPath();
+    pts.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
   });
-  g.globalAlpha = 1;
-  g.fillStyle = '#33383e';
-  g.fillRect(gate.x - 4, gate.y, gate.w + 8, 8);
-  g.fillRect(gate.x - 4, GROUND - 6, gate.w + 8, 6);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#33383e';
+  ctx.fillRect(gate.x - 4, gate.y, gate.w + 8, 8);
+  ctx.fillRect(gate.x - 4, GROUND - 6, gate.w + 8, 6);
   if (!open) {
-    g.fillStyle = `rgba(255,157,61,${0.35 + Math.sin(t / 5) * 0.1})`;
-    g.shadowColor = '#ff9d3d';
-    g.shadowBlur = 14;
-    g.fillRect(gate.x + 3, gate.y + 8, gate.w - 6, gate.h - 14);
-    g.shadowBlur = 0;
-    g.fillStyle = 'rgba(255,230,180,0.8)';
-    for (let y = gate.y + ((t * 2) % 24); y < GROUND - 8; y += 24) g.fillRect(gate.x + 3, y, gate.w - 6, 2);
+    ctx.fillStyle = `rgba(255,157,61,${0.35 + Math.sin(time / 5) * 0.1})`;
+    ctx.shadowColor = '#ff9d3d';
+    ctx.shadowBlur = 14;
+    ctx.fillRect(gate.x + 3, gate.y + 8, gate.w - 6, gate.h - 14);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,230,180,0.8)';
+    for (let y = gate.y + ((time * 2) % 24); y < GROUND - 8; y += 24) ctx.fillRect(gate.x + 3, y, gate.w - 6, 2);
   }
-  for (const c of cubes) drawCube(g, c, color, t);
+  for (const puzzleCube of cubes) drawCube(ctx, puzzleCube, color, time);
 }
 
 export const HOLE_COLORS = ['#9b5de5', '#2ec4b6', '#f15bb5', '#fee440'];
 export const holeColor = (i: number) => HOLE_COLORS[i % HOLE_COLORS.length];
 
-export function drawHoles(g: CanvasRenderingContext2D, holes: Hole[], t: number) {
+export function drawHoles(ctx: CanvasRenderingContext2D, holes: Hole[], time: number) {
   const mouth = (x: number, y: number, rim: string) => {
-    const cx = x + HOLE_W / 2;
-    g.fillStyle = '#07051a';
-    g.beginPath();
-    g.ellipse(cx, y + 1, HOLE_W / 2, 7, 0, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = rim;
-    g.lineWidth = 2;
-    g.shadowColor = rim;
-    g.shadowBlur = 10;
-    g.beginPath();
-    g.ellipse(cx, y + 1, HOLE_W / 2, 7, 0, 0, Math.PI * 2);
-    g.stroke();
-    g.shadowBlur = 0;
-    g.lineWidth = 1.5;
+    const centerX = x + HOLE_W / 2;
+    ctx.fillStyle = '#07051a';
+    ctx.beginPath();
+    ctx.ellipse(centerX, y + 1, HOLE_W / 2, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = rim;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.ellipse(centerX, y + 1, HOLE_W / 2, 7, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1.5;
     for (let i = 0; i < 2; i++) {
-      const a = t / 12 + i * Math.PI;
-      g.beginPath();
-      g.ellipse(cx, y + 1, HOLE_W / 3, 4, 0, a, a + 2);
-      g.stroke();
+      const angle = time / 12 + i * Math.PI;
+      ctx.beginPath();
+      ctx.ellipse(centerX, y + 1, HOLE_W / 3, 4, 0, angle, angle + 2);
+      ctx.stroke();
     }
   };
-  holes.forEach((h, i) => {
-    mouth(h.from.x, h.from.y, holeColor(i));
-    mouth(h.to.x, h.to.y, holeColor(i));
+  holes.forEach((hole, i) => {
+    mouth(hole.from.x, hole.from.y, holeColor(i));
+    mouth(hole.to.x, hole.to.y, holeColor(i));
   });
 }
 
-export function drawKeyGem(g: CanvasRenderingContext2D, key: Coin, t: number) {
+export function drawKeyGem(ctx: CanvasRenderingContext2D, key: Coin, time: number) {
   if (key.got) return;
-  const cx = key.x + 10;
-  const cy = key.y + 10 + Math.sin(t / 15) * 3;
-  const r = 10 + Math.sin(t / 8) * 1.5;
-  g.save();
-  g.translate(cx, cy);
-  g.rotate(t / 40);
-  g.fillStyle = '#ffd166';
-  g.shadowColor = '#ffd166';
-  g.shadowBlur = 24;
-  g.beginPath();
+  const centerX = key.x + 10;
+  const centerY = key.y + 10 + Math.sin(time / 15) * 3;
+  const radius = 10 + Math.sin(time / 8) * 1.5;
+  ctx.save();
+  ctx.translate(centerX, centerY);
+  ctx.rotate(time / 40);
+  ctx.fillStyle = '#ffd166';
+  ctx.shadowColor = '#ffd166';
+  ctx.shadowBlur = 24;
+  ctx.beginPath();
   for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    const rad = i % 2 ? r * 0.55 : r + 3;
-    g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    const angle = (i * Math.PI) / 4;
+    const pointRadius = i % 2 ? radius * 0.55 : radius + 3;
+    ctx.lineTo(Math.cos(angle) * pointRadius, Math.sin(angle) * pointRadius);
   }
-  g.closePath();
-  g.fill();
-  g.shadowBlur = 0;
-  g.fillStyle = '#fff6d6';
-  g.beginPath();
-  g.arc(0, 0, 3, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#fff6d6';
+  ctx.beginPath();
+  ctx.arc(0, 0, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 export function drawPortal(
-  g: CanvasRenderingContext2D,
-  t: number,
+  ctx: CanvasRenderingContext2D,
+  time: number,
   open: boolean,
   portalX: number,
   floor: number,
   enter = 0
 ) {
-  const px = portalX + 30;
-  const cy = floor - 40;
+  const portalCenterX = portalX + 30;
+  const centerY = floor - 40;
   if (enter > 0.4) {
-    const k = (enter - 0.4) / 0.6;
-    g.strokeStyle = '#7de2d1';
-    g.lineWidth = 2;
+    const progress = (enter - 0.4) / 0.6;
+    ctx.strokeStyle = '#7de2d1';
+    ctx.lineWidth = 2;
     for (let i = 0; i < 3; i++) {
-      const r = (k * 1.6 - i * 0.3) % 1;
-      if (r <= 0 || k * 1.6 < i * 0.3) continue;
-      g.globalAlpha = (1 - r) * 0.8;
-      g.beginPath();
-      g.ellipse(px, cy, 22 + r * 26, 40 + r * 34, 0, 0, Math.PI * 2);
-      g.stroke();
+      const ring = (progress * 1.6 - i * 0.3) % 1;
+      if (ring <= 0 || progress * 1.6 < i * 0.3) continue;
+      ctx.globalAlpha = (1 - ring) * 0.8;
+      ctx.beginPath();
+      ctx.ellipse(portalCenterX, centerY, 22 + ring * 26, 40 + ring * 34, 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
-    g.globalAlpha = 1;
+    ctx.globalAlpha = 1;
   }
   const color = open ? '#7de2d1' : '#e0566b';
-  g.strokeStyle = color;
-  g.lineWidth = 5;
-  g.fillStyle = open ? `rgba(125,226,209,${0.25 + Math.sin(t / 15) * 0.1})` : 'rgba(224,86,107,0.18)';
-  g.beginPath();
-  g.ellipse(px, cy, 22, 40, 0, 0, Math.PI * 2);
-  g.shadowColor = color;
-  g.shadowBlur = open ? 20 : 8;
-  g.fill();
-  g.stroke();
-  g.shadowBlur = 0;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 5;
+  ctx.fillStyle = open ? `rgba(125,226,209,${0.25 + Math.sin(time / 15) * 0.1})` : 'rgba(224,86,107,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(portalCenterX, centerY, 22, 40, 0, 0, Math.PI * 2);
+  ctx.shadowColor = color;
+  ctx.shadowBlur = open ? 20 : 8;
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
   if (open) {
-    g.lineWidth = 2;
-    g.beginPath();
-    g.ellipse(px, cy, 12, 26, 0, t / 20, t / 20 + Math.PI * 1.4);
-    g.stroke();
-    g.globalAlpha = 0.5;
-    g.beginPath();
-    g.ellipse(px, cy, 17, 34, 0, -t / 14, -t / 14 + Math.PI);
-    g.stroke();
-    g.globalAlpha = 1;
-    g.fillStyle = '#d8fff8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(portalCenterX, centerY, 12, 26, 0, time / 20, time / 20 + Math.PI * 1.4);
+    ctx.stroke();
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.ellipse(portalCenterX, centerY, 17, 34, 0, -time / 14, -time / 14 + Math.PI);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#d8fff8';
     for (let i = 0; i < 6; i++) {
-      const k = 1 - ((t / 60 + i / 6) % 1);
-      const a = i * 2.4 + t / 50;
-      g.globalAlpha = 1 - k;
-      g.fillRect(px + Math.cos(a) * 30 * k - 1, cy + Math.sin(a) * 50 * k - 1, 2, 2);
+      const lifeLeft = 1 - ((time / 60 + i / 6) % 1);
+      const angle = i * 2.4 + time / 50;
+      ctx.globalAlpha = 1 - lifeLeft;
+      ctx.fillRect(
+        portalCenterX + Math.cos(angle) * 30 * lifeLeft - 1,
+        centerY + Math.sin(angle) * 50 * lifeLeft - 1,
+        2,
+        2
+      );
     }
-    g.globalAlpha = 1;
+    ctx.globalAlpha = 1;
     return;
   }
-  g.fillStyle = color;
-  g.fillRect(px - 8, cy - 2, 16, 12);
-  g.lineWidth = 3;
-  g.beginPath();
-  g.arc(px, cy - 2, 5, Math.PI, 0);
-  g.stroke();
+  ctx.fillStyle = color;
+  ctx.fillRect(portalCenterX - 8, centerY - 2, 16, 12);
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(portalCenterX, centerY - 2, 5, Math.PI, 0);
+  ctx.stroke();
 }
 
-function poly(g: CanvasRenderingContext2D, pts: number[][]) {
-  g.beginPath();
-  pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  g.closePath();
+function poly(ctx: CanvasRenderingContext2D, pts: number[][]) {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
 }
 
-function drawHand(g: CanvasRenderingContext2D, x: number, y: number, dir: number, open: number) {
-  g.save();
-  g.translate(x, y);
-  g.rotate(-dir);
-  g.fillStyle = '#c9cdbd';
-  poly(g, [
+function drawHand(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, open: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-dir);
+  ctx.fillStyle = '#c9cdbd';
+  poly(ctx, [
     [-1.6, -0.5],
     [1.6, -0.5],
     [1.3, 2.2],
     [-1.3, 2.2],
   ]);
-  g.fill();
-  g.strokeStyle = '#c9cdbd';
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
+  ctx.fill();
+  ctx.strokeStyle = '#c9cdbd';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   const lengths = [3.2, 4, 3.8, 3];
   lengths.forEach((len, i) => {
     const base = ((i - 1.5) / 1.5) * (0.12 + open * 0.4);
     const curl = 0.55 * (1 - open) + 0.15;
-    const bx = (i - 1.5) * 0.85;
-    g.lineWidth = 0.75;
-    g.beginPath();
-    g.moveTo(bx, 2);
-    const mx = bx + Math.sin(base) * len * 0.6;
-    const my = 2 + Math.cos(base) * len * 0.6;
-    g.lineTo(mx, my);
-    g.lineTo(mx + Math.sin(base + curl) * len * 0.5, my + Math.cos(base + curl) * len * 0.5);
-    g.stroke();
+    const stripeX = (i - 1.5) * 0.85;
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(stripeX, 2);
+    const midX = stripeX + Math.sin(base) * len * 0.6;
+    const midY = 2 + Math.cos(base) * len * 0.6;
+    ctx.lineTo(midX, midY);
+    ctx.lineTo(midX + Math.sin(base + curl) * len * 0.5, midY + Math.cos(base + curl) * len * 0.5);
+    ctx.stroke();
   });
-  g.lineWidth = 0.9;
-  g.beginPath();
-  g.moveTo(1.4, 0.3);
-  g.lineTo(1.4 + Math.sin(0.9 + open * 0.5) * 2.4, 0.3 + Math.cos(0.9 + open * 0.5) * 2.4);
-  g.stroke();
-  g.restore();
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(1.4, 0.3);
+  ctx.lineTo(1.4 + Math.sin(0.9 + open * 0.5) * 2.4, 0.3 + Math.cos(0.9 + open * 0.5) * 2.4);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawArm(
-  g: CanvasRenderingContext2D,
-  sx: number,
-  sy: number,
+  ctx: CanvasRenderingContext2D,
+  shoulderX: number,
+  shoulderY: number,
   upper: number,
   lower: number,
   color: string,
   open = 0.3
 ) {
-  const ex = sx + Math.sin(upper) * BODY.upperArm;
-  const ey = sy + Math.cos(upper) * BODY.upperArm;
-  const hx = ex + Math.sin(lower) * BODY.foreArm;
-  const hy = ey + Math.cos(lower) * BODY.foreArm;
-  g.lineCap = 'round';
-  g.strokeStyle = color;
-  g.fillStyle = color;
-  g.beginPath();
-  g.arc(sx, sy, 2.7, 0, Math.PI * 2);
-  g.fill();
-  g.lineWidth = 4.8;
-  g.beginPath();
-  g.moveTo(sx, sy);
-  g.lineTo(ex, ey);
-  g.stroke();
-  g.lineWidth = 4.2;
-  g.beginPath();
-  g.moveTo(sx + (ex - sx) * 0.3, sy + (ey - sy) * 0.3);
-  g.lineTo(sx + (ex - sx) * 0.65, sy + (ey - sy) * 0.65);
-  g.stroke();
-  g.lineWidth = 3.4;
-  g.beginPath();
-  g.moveTo(ex, ey);
-  g.lineTo(hx, hy);
-  g.stroke();
-  g.strokeStyle = '#5a6068';
-  g.lineWidth = 3.6;
-  g.beginPath();
-  g.moveTo(hx - Math.sin(lower) * 1.6, hy - Math.cos(lower) * 1.6);
-  g.lineTo(hx - Math.sin(lower) * 0.4, hy - Math.cos(lower) * 0.4);
-  g.stroke();
-  drawHand(g, hx, hy, lower, open);
-  g.lineCap = 'butt';
-  return { hx, hy, ex, ey };
+  const eyeX = shoulderX + Math.sin(upper) * BODY.upperArm;
+  const elbowY = shoulderY + Math.cos(upper) * BODY.upperArm;
+  const handX = eyeX + Math.sin(lower) * BODY.foreArm;
+  const handY = elbowY + Math.cos(lower) * BODY.foreArm;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(shoulderX, shoulderY, 2.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 4.8;
+  ctx.beginPath();
+  ctx.moveTo(shoulderX, shoulderY);
+  ctx.lineTo(eyeX, elbowY);
+  ctx.stroke();
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.moveTo(shoulderX + (eyeX - shoulderX) * 0.3, shoulderY + (elbowY - shoulderY) * 0.3);
+  ctx.lineTo(shoulderX + (eyeX - shoulderX) * 0.65, shoulderY + (elbowY - shoulderY) * 0.65);
+  ctx.stroke();
+  ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  ctx.moveTo(eyeX, elbowY);
+  ctx.lineTo(handX, handY);
+  ctx.stroke();
+  ctx.strokeStyle = '#5a6068';
+  ctx.lineWidth = 3.6;
+  ctx.beginPath();
+  ctx.moveTo(handX - Math.sin(lower) * 1.6, handY - Math.cos(lower) * 1.6);
+  ctx.lineTo(handX - Math.sin(lower) * 0.4, handY - Math.cos(lower) * 0.4);
+  ctx.stroke();
+  drawHand(ctx, handX, handY, lower, open);
+  ctx.lineCap = 'butt';
+  return { hx: handX, hy: handY, ex: eyeX, ey: elbowY };
 }
 
 const SCALE = 0.92;
 
-const gaitBlend = (r: number) => {
-  const k = Math.min(1, Math.max(0, (r - 0.35) / 0.4));
-  return k * k * (3 - 2 * k);
+const gaitBlend = (run: number) => {
+  const amount = Math.min(1, Math.max(0, (run - 0.35) / 0.4));
+  return amount * amount * (3 - 2 * amount);
 };
 
 const cycles = new WeakMap<object, { x: number; cycle: number }>();
-function cycleOf(p: Player) {
-  const c = cycles.get(p) ?? { x: p.x, cycle: 0 };
-  if (p.ground) c.cycle += Math.abs(p.x - c.x) / strideLength(SCALE, gaitBlend(p.run));
-  c.x = p.x;
-  cycles.set(p, c);
-  return c.cycle;
+function cycleOf(player: Player) {
+  const tracked = cycles.get(player) ?? { x: player.x, cycle: 0 };
+  if (player.ground) tracked.cycle += Math.abs(player.x - tracked.x) / strideLength(SCALE, gaitBlend(player.run));
+  tracked.x = player.x;
+  cycles.set(player, tracked);
+  return tracked.cycle;
 }
 
 const HIP_STAND = BODY.standHip;
 const HEM_LAG = 7;
 
 const impacts = new WeakMap<object, { vy: number; air: boolean; k: number }>();
-function impactOf(p: Player) {
-  const s = impacts.get(p) ?? { vy: 0, air: false, k: 0 };
-  s.k *= 0.75;
-  if (p.ground && s.air && s.vy > 3) s.k = Math.min(1, s.vy / 11);
-  s.air = !p.ground;
-  s.vy = p.vy;
-  impacts.set(p, s);
-  return s.k;
+function impactOf(player: Player) {
+  const impact = impacts.get(player) ?? { vy: 0, air: false, k: 0 };
+  impact.k *= 0.75;
+  if (player.ground && impact.air && impact.vy > 3) impact.k = Math.min(1, impact.vy / 11);
+  impact.air = !player.ground;
+  impact.vy = player.vy;
+  impacts.set(player, impact);
+  return impact.k;
 }
 
-function drawSlash(g: CanvasRenderingContext2D, cooldown: number) {
-  const AGES = 16;
-  const all = Array.from({ length: AGES + 1 }, (_, i) => swordPose(cooldown + i * 0.5));
-  const past = all.filter(s => s.cutting);
+function drawSlash(ctx: CanvasRenderingContext2D, cooldown: number) {
+  const SLASH_AGES = 16;
+  const poses = Array.from({ length: SLASH_AGES + 1 }, (_, i) => swordPose(cooldown + i * 0.5));
+  const past = poses.filter(pose => pose.cutting);
   if (past.length <= 2) return;
-  const fade = 1 - all.findIndex(s => s.cutting) / AGES;
-  const at = (s: typeof past[number], l: number) => [s.hand.x + Math.cos(s.theta) * l, s.hand.y + bladeY(s.theta, l)];
-  const n = past.length;
-  const age = (i: number) => 1 - i / (n - 1);
-  const outer = past.map(s => at(s, BLADE + 8));
-  const inner = past.map((s, i) => at(s, BLADE + 8 - 30 * age(i) ** 0.6 * Math.min(1, 4 * age(i) + 0.3)));
-  const mid = past.map((s, i) => at(s, BLADE + 8 - 12 * age(i) ** 0.6));
-  g.save();
-  g.globalCompositeOperation = 'lighter';
-  g.globalAlpha = fade * fade;
-  g.fillStyle = 'rgba(60,170,200,0.35)';
-  poly(g, [...outer, ...[...inner].reverse()]);
-  g.fill();
-  g.fillStyle = 'rgba(160,240,230,0.5)';
-  poly(g, [...outer, ...[...mid].reverse()]);
-  g.fill();
-  g.strokeStyle = 'rgba(255,255,255,0.95)';
-  g.lineWidth = 2;
-  g.lineCap = 'round';
-  g.beginPath();
-  outer.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  g.stroke();
-  g.restore();
+  const fade = 1 - poses.findIndex(pose => pose.cutting) / SLASH_AGES;
+  const bladePoint = (pose: typeof past[number], length: number) => [
+    pose.hand.x + Math.cos(pose.theta) * length,
+    pose.hand.y + bladeY(pose.theta, length),
+  ];
+  const count = past.length;
+  const ageAt = (i: number) => 1 - i / (count - 1);
+  const outer = past.map(pose => bladePoint(pose, BLADE + 8));
+  const inner = past.map((pose, i) =>
+    bladePoint(pose, BLADE + 8 - 30 * ageAt(i) ** 0.6 * Math.min(1, 4 * ageAt(i) + 0.3))
+  );
+  const mid = past.map((pose, i) => bladePoint(pose, BLADE + 8 - 12 * ageAt(i) ** 0.6));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = fade * fade;
+  ctx.fillStyle = 'rgba(60,170,200,0.35)';
+  poly(ctx, [...outer, ...[...inner].reverse()]);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(160,240,230,0.5)';
+  poly(ctx, [...outer, ...[...mid].reverse()]);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  outer.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  ctx.restore();
 }
 
 function groundLeg(dist: number, side: -1 | 1, run: number, walk: number, hipShift: number | null) {
-  const g0 = gait(dist, side, SCALE, run);
+  const stride = gait(dist, side, SCALE, run);
   const shift = hipShift ?? 0;
   const step = shift * (side === 1 ? 0.8 : 0.35);
   const lift = hipShift !== null && side === 1 ? Math.sin((Math.PI * shift) / 10) * 4 : 0;
-  const fx = lerp(side * 3, g0.x, walk) - shift + step;
-  const fy = lerp(HIP_STAND, g0.y, walk) - lift;
-  return { ...solveLeg(fx, fy), side, roll: g0.roll * walk };
+  const footX = lerp(side * 3, stride.x, walk) - shift + step;
+  const footY = lerp(HIP_STAND, stride.y, walk) - lift;
+  return { ...solveLeg(footX, footY), side, roll: stride.roll * walk };
 }
 
-const climbOf = (p: Player) => (p.climb ? p.climb.t / CLIMB_FRAMES : undefined);
+const climbOf = (player: Player) => (player.climb ? player.climb.t / CLIMB_FRAMES : undefined);
 
-function gripOf(p: Player) {
-  if (!p.climb) return undefined;
-  const rise = (p.climb.y0 - p.y) / SCALE;
-  const fwd = ((p.x - p.climb.x0) * p.facing) / SCALE;
-  return { x: 9.4 - fwd, y: -16.5 + rise };
+function gripOf(player: Player) {
+  if (!player.climb) return undefined;
+  const rise = (player.climb.y0 - player.y) / SCALE;
+  const forward = ((player.x - player.climb.x0) * player.facing) / SCALE;
+  return { x: 9.4 - forward, y: -16.5 + rise };
 }
 
 function airLeg(vy: number, side: -1 | 1, hang = false, climb?: number) {
   if (climb !== undefined) {
-    const k = Math.min(1, climb / 0.6);
+    const progress = Math.min(1, climb / 0.6);
     const front = side === 1;
     return {
-      ...solveLeg(lerp(2, front ? 13 : -3, k), lerp(29, front ? 15 : 24, k)),
+      ...solveLeg(lerp(2, front ? 13 : -3, progress), lerp(29, front ? 15 : 24, progress)),
       side,
-      roll: front ? -0.4 * k : 0.2,
+      roll: front ? -0.4 * progress : 0.2,
     };
   }
   if (hang) vy = 0.5;
   const rising = vy < 0;
-  const ang = rising ? 0.9 : 0.25;
-  const fx = Math.sin(ang * side * 0.7 + 0.15) * 15;
-  const fy = Math.cos(ang * side * 0.7 + 0.15) * (rising ? 18 : 29);
-  return { ...solveLeg(fx, fy), side, roll: rising ? -0.4 : 0.3 };
+  const swingAngle = rising ? 0.9 : 0.25;
+  const footX = Math.sin(swingAngle * side * 0.7 + 0.15) * 15;
+  const footY = Math.cos(swingAngle * side * 0.7 + 0.15) * (rising ? 18 : 29);
+  return { ...solveLeg(footX, footY), side, roll: rising ? -0.4 : 0.3 };
 }
 
 const AIR_ARMS = {
@@ -570,9 +580,9 @@ const AIR_ARMS = {
 };
 
 function gripArm(side: -1 | 1, grip: { x: number; y: number }) {
-  const sx = side === 1 ? SHOULDER.x : -3;
-  const gx = sx + grip.x - (side === 1 ? 0 : 3);
-  return solveArm(sx, SHOULDER.y, gx, SHOULDER.y + grip.y, BODY.upperArm, BODY.foreArm);
+  const shoulderX = side === 1 ? SHOULDER.x : -3;
+  const gripX = shoulderX + grip.x - (side === 1 ? 0 : 3);
+  return solveArm(shoulderX, SHOULDER.y, gripX, SHOULDER.y + grip.y, BODY.upperArm, BODY.foreArm);
 }
 
 function airArm(vy: number, side: -1 | 1, hang = false, grip?: { x: number; y: number }) {
@@ -588,30 +598,30 @@ function baseHunch(air: boolean, vy: number, breathe: number, run: number, walk:
   return lerp(0.05 + breathe * 0.015, 0.38 * run, walk);
 }
 
-function drawLeg(g: CanvasRenderingContext2D, { knee, foot, side, roll }: ReturnType<typeof airLeg>) {
-  g.strokeStyle = side === -1 ? '#16181c' : '#2b2e33';
-  g.lineCap = 'round';
-  g.lineWidth = 7;
-  g.beginPath();
-  g.moveTo(0, 0);
-  g.lineTo(knee.x, knee.y);
-  g.stroke();
-  g.lineWidth = 5.6;
-  g.beginPath();
-  g.moveTo(knee.x, knee.y);
-  g.lineTo(knee.x + (foot.x - knee.x) * 0.45, knee.y + (foot.y - knee.y) * 0.45);
-  g.stroke();
-  g.lineWidth = 4;
-  g.beginPath();
-  g.moveTo(knee.x + (foot.x - knee.x) * 0.4, knee.y + (foot.y - knee.y) * 0.4);
-  g.lineTo(foot.x, foot.y);
-  g.stroke();
-  g.lineCap = 'butt';
-  g.save();
-  g.translate(foot.x, foot.y);
-  g.rotate(-roll);
-  g.fillStyle = '#0b0c0e';
-  poly(g, [
+function drawLeg(ctx: CanvasRenderingContext2D, { knee, foot, side, roll }: ReturnType<typeof airLeg>) {
+  ctx.strokeStyle = side === -1 ? '#16181c' : '#2b2e33';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(knee.x, knee.y);
+  ctx.stroke();
+  ctx.lineWidth = 5.6;
+  ctx.beginPath();
+  ctx.moveTo(knee.x, knee.y);
+  ctx.lineTo(knee.x + (foot.x - knee.x) * 0.45, knee.y + (foot.y - knee.y) * 0.45);
+  ctx.stroke();
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(knee.x + (foot.x - knee.x) * 0.4, knee.y + (foot.y - knee.y) * 0.4);
+  ctx.lineTo(foot.x, foot.y);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+  ctx.save();
+  ctx.translate(foot.x, foot.y);
+  ctx.rotate(-roll);
+  ctx.fillStyle = '#0b0c0e';
+  poly(ctx, [
     [-2.6, -4.5],
     [2.4, -4.5],
     [3, -2.5],
@@ -619,17 +629,17 @@ function drawLeg(g: CanvasRenderingContext2D, { knee, foot, side, roll }: Return
     [8.5, 1.2],
     [-3, 1.2],
   ]);
-  g.fill();
-  g.fillStyle = '#5a6068';
-  g.fillRect(-3, 0.2, 11.5, 1);
-  g.restore();
+  ctx.fill();
+  ctx.fillStyle = '#5a6068';
+  ctx.fillRect(-3, 0.2, 11.5, 1);
+  ctx.restore();
 }
 
-function hemMotion(vy: number, t: number, dist: number, speed: number, run: number, walk: number, air: boolean) {
+function hemMotion(vy: number, time: number, dist: number, speed: number, run: number, walk: number, air: boolean) {
   const legL = gait(dist - HEM_LAG, -1, SCALE, run).x * walk;
   const legR = gait(dist - HEM_LAG, 1, SCALE, run).x * walk;
   const trail = speed * run * 2.5 + (air ? 1 : 0);
-  const idleSway = air ? 0 : Math.sin(t / 25) * 0.5 * (1 - walk);
+  const idleSway = air ? 0 : Math.sin(time / 25) * 0.5 * (1 - walk);
   return {
     hemBack: -trail + legL * 0.45 + idleSway,
     hemFront: -trail + legR * 0.45 - idleSway,
@@ -637,8 +647,8 @@ function hemMotion(vy: number, t: number, dist: number, speed: number, run: numb
   };
 }
 
-function walkArm(t: number, dist: number, side: -1 | 1, run: number, walk: number) {
-  const sway = Math.sin(t / 25) * 0.05;
+function walkArm(time: number, dist: number, side: -1 | 1, run: number, walk: number) {
+  const sway = Math.sin(time / 25) * 0.05;
   const idle = { upper: side * 0.06 + sway, lower: 0.25 + side * 0.04 + sway };
   const swung = armPose(dist, side === 1 ? -1 : 1, SCALE, run);
   return { upper: lerp(idle.upper, swung.upper, walk), lower: lerp(idle.lower, swung.lower, walk) };
@@ -646,62 +656,62 @@ function walkArm(t: number, dist: number, side: -1 | 1, run: number, walk: numbe
 
 type SwordPose = NonNullable<ReturnType<typeof swordPose>> | null;
 
-function drawScabbard(g: CanvasRenderingContext2D, swing: SwordPose) {
-  g.save();
-  g.translate(swing?.saya ?? KOIGUCHI.x, KOIGUCHI.y);
-  g.rotate(0.12);
-  g.fillStyle = '#111316';
-  poly(g, [
+function drawScabbard(ctx: CanvasRenderingContext2D, swing: SwordPose) {
+  ctx.save();
+  ctx.translate(swing?.saya ?? KOIGUCHI.x, KOIGUCHI.y);
+  ctx.rotate(0.12);
+  ctx.fillStyle = '#111316';
+  poly(ctx, [
     [1.5, -2],
     [-BLADE - 1, -1.2],
     [-BLADE - 1, 1.2],
     [1.5, 2],
   ]);
-  g.fill();
-  g.fillStyle = '#c9a24a';
-  g.fillRect(-0.5, -2.4, 2.4, 4.8);
-  g.restore();
+  ctx.fill();
+  ctx.fillStyle = '#c9a24a';
+  ctx.fillRect(-0.5, -2.4, 2.4, 4.8);
+  ctx.restore();
 }
 
-function drawDrawnBlade(g: CanvasRenderingContext2D, swing: NonNullable<SwordPose>, cooldown: number, hunch: number) {
+function drawDrawnBlade(ctx: CanvasRenderingContext2D, swing: NonNullable<SwordPose>, cooldown: number, hunch: number) {
   const hand = swing.hand;
-  g.save();
-  g.translate(hand.x, hand.y);
-  g.rotate(-hunch);
-  g.translate(-hand.x, -hand.y);
-  drawSlash(g, cooldown);
-  const l = BLADE * swing.d;
-  const tip = [hand.x + Math.cos(swing.theta) * l, hand.y + bladeY(swing.theta, l)];
+  ctx.save();
+  ctx.translate(hand.x, hand.y);
+  ctx.rotate(-hunch);
+  ctx.translate(-hand.x, -hand.y);
+  drawSlash(ctx, cooldown);
+  const length = BLADE * swing.d;
+  const tip = [hand.x + Math.cos(swing.theta) * length, hand.y + bladeY(swing.theta, length)];
   const dx = tip[0] - hand.x;
   const dy = tip[1] - hand.y;
   const norm = Math.hypot(dx, dy) || 1;
   const half = 0.6 + Math.abs(Math.sin(swing.theta)) * 1.2;
-  const nx = (-dy / norm) * half;
-  const ny = (dx / norm) * half;
-  g.fillStyle = '#f2fbff';
-  g.shadowColor = '#7de2d1';
-  g.shadowBlur = 8 + (swing.cutting ? Math.sin(swing.theta) * 10 : 0);
-  poly(g, [
-    [hand.x + nx, hand.y + ny],
-    [tip[0] + nx * 0.3, tip[1] + ny * 0.3],
-    [tip[0] - nx * 0.3, tip[1] - ny * 0.3],
-    [hand.x - nx, hand.y - ny],
+  const normalX = (-dy / norm) * half;
+  const normalY = (dx / norm) * half;
+  ctx.fillStyle = '#f2fbff';
+  ctx.shadowColor = '#7de2d1';
+  ctx.shadowBlur = 8 + (swing.cutting ? Math.sin(swing.theta) * 10 : 0);
+  poly(ctx, [
+    [hand.x + normalX, hand.y + normalY],
+    [tip[0] + normalX * 0.3, tip[1] + normalY * 0.3],
+    [tip[0] - normalX * 0.3, tip[1] - normalY * 0.3],
+    [hand.x - normalX, hand.y - normalY],
   ]);
-  g.fill();
-  g.shadowBlur = 0;
-  g.save();
-  g.translate(hand.x, hand.y);
-  g.rotate(Math.atan2(dy, dx));
-  g.fillStyle = '#23262b';
-  g.fillRect(-6, -1.2, 6, 2.4);
-  g.fillStyle = '#ffd166';
-  g.fillRect(-0.4, -3, 1.8, 6);
-  g.restore();
-  g.restore();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.save();
+  ctx.translate(hand.x, hand.y);
+  ctx.rotate(Math.atan2(dy, dx));
+  ctx.fillStyle = '#23262b';
+  ctx.fillRect(-6, -1.2, 6, 2.4);
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(-0.4, -3, 1.8, 6);
+  ctx.restore();
+  ctx.restore();
 }
 
 function drawSword(
-  g: CanvasRenderingContext2D,
+  ctx: CanvasRenderingContext2D,
   swing: SwordPose,
   cooldown: number,
   hunch: number,
@@ -709,119 +719,119 @@ function drawSword(
   rest: { upper: number; lower: number },
   openness: number
 ) {
-  drawScabbard(g, swing);
+  drawScabbard(ctx, swing);
   if (!swing) {
-    g.fillStyle = '#23262b';
-    g.fillRect(KOIGUCHI.x, KOIGUCHI.y - 1.3, 6, 2.6);
-    drawArm(g, shoulder.x, shoulder.y, rest.upper, rest.lower, '#33383e', openness);
+    ctx.fillStyle = '#23262b';
+    ctx.fillRect(KOIGUCHI.x, KOIGUCHI.y - 1.3, 6, 2.6);
+    drawArm(ctx, shoulder.x, shoulder.y, rest.upper, rest.lower, '#33383e', openness);
     return;
   }
   const arm = solveArm(shoulder.x, shoulder.y, swing.hand.x, swing.hand.y, BODY.upperArm, BODY.foreArm);
-  drawDrawnBlade(g, swing, cooldown, hunch);
-  drawArm(g, shoulder.x, shoulder.y, arm.upper, arm.lower, '#33383e', 0);
+  drawDrawnBlade(ctx, swing, cooldown, hunch);
+  drawArm(ctx, shoulder.x, shoulder.y, arm.upper, arm.lower, '#33383e', 0);
 }
 
 function drawBackArm(
-  g: CanvasRenderingContext2D,
+  ctx: CanvasRenderingContext2D,
   swing: SwordPose,
-  sx: number,
+  shoulderX: number,
   walking: { upper: number; lower: number },
   open: number
 ) {
-  const arm = swing ? solveArm(sx, SHOULDER.y, swing.saya, KOIGUCHI.y, BODY.upperArm, BODY.foreArm) : walking;
-  drawArm(g, sx, SHOULDER.y, arm.upper, arm.lower, '#16181c', swing ? 0 : open);
+  const arm = swing ? solveArm(shoulderX, SHOULDER.y, swing.saya, KOIGUCHI.y, BODY.upperArm, BODY.foreArm) : walking;
+  drawArm(ctx, shoulderX, SHOULDER.y, arm.upper, arm.lower, '#16181c', swing ? 0 : open);
 }
 
-function hunchOf(p: Player, air: boolean, breathe: number, run: number, walk: number) {
-  return p.hang ? (climbOf(p) ?? 0) * 0.5 : baseHunch(air, p.vy, breathe, run, walk);
+function hunchOf(player: Player, air: boolean, breathe: number, run: number, walk: number) {
+  return player.hang ? (climbOf(player) ?? 0) * 0.5 : baseHunch(air, player.vy, breathe, run, walk);
 }
 
-function limbsOf(p: Player, t: number, dist: number, run: number, walk: number, slashShift: number | null) {
+function limbsOf(player: Player, time: number, dist: number, run: number, walk: number, slashShift: number | null) {
   const sides = [-1, 1] as const;
-  if (!p.ground)
+  if (!player.ground)
     return {
-      legs: sides.map(side => airLeg(p.vy, side, !!p.hang, climbOf(p))),
-      armAngles: (side: -1 | 1) => airArm(p.vy, side, !!p.hang, gripOf(p)),
+      legs: sides.map(side => airLeg(player.vy, side, !!player.hang, climbOf(player))),
+      armAngles: (side: -1 | 1) => airArm(player.vy, side, !!player.hang, gripOf(player)),
       hipY: -27,
     };
   return {
     legs: sides.map(side => groundLeg(dist, side, run, walk, slashShift)),
-    armAngles: (side: -1 | 1) => walkArm(t, dist, side, run, walk),
+    armAngles: (side: -1 | 1) => walkArm(time, dist, side, run, walk),
     hipY: -lerp(HIP_STAND, gait(dist, -1, SCALE, run).hip, walk),
   };
 }
 
-function drawShadow(g: CanvasRenderingContext2D, x: number, y: number, air: boolean) {
-  g.fillStyle = 'rgba(0,0,0,0.3)';
-  g.beginPath();
-  g.ellipse(x, y, air ? 6 : 9, air ? 1.5 : 2, 0, 0, Math.PI * 2);
-  g.fill();
+function drawShadow(ctx: CanvasRenderingContext2D, x: number, y: number, air: boolean) {
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, air ? 6 : 9, air ? 1.5 : 2, 0, 0, Math.PI * 2);
+  ctx.fill();
 }
 
-export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, cooldown: number) {
+export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: number, cooldown: number) {
   const swing = cooldown > 0 ? swordPose(cooldown) : null;
-  const air = !p.ground;
+  const air = !player.ground;
   const hipShift = air ? 0 : swing?.hip ?? 0;
-  const walk = p.ground ? p.walk : 0;
-  const speed = air ? Math.min(1, Math.abs(p.vx) / 3.5) : walk;
-  const breathe = Math.sin(t / 25);
-  const run = gaitBlend(p.run);
-  const cycle = cycleOf(p);
+  const walk = player.ground ? player.walk : 0;
+  const speed = air ? Math.min(1, Math.abs(player.vx) / 3.5) : walk;
+  const breathe = Math.sin(time / 25);
+  const run = gaitBlend(player.run);
+  const cycle = cycleOf(player);
   const dist = cycle * strideLength(SCALE, run);
   const phase = 2 * Math.PI * cycle;
   const torsoDip = lerp(breathe * 0.35, Math.cos(2 * phase - 0.9) * lerp(-0.7, 1.3, run), walk);
-  const shoulderShift = lerp(Math.sin(t / 60) * 0.3, Math.cos(phase) * lerp(0.6, 1.3, run), walk);
-  const hunchWave = lerp(Math.sin(t / 70) * 0.015, Math.sin(2 * phase - 0.6) * 0.06, walk);
-  const headWave = lerp(Math.sin(t / 37) * 0.03, Math.sin(2 * phase - 1.5) * 0.1, walk);
+  const shoulderShift = lerp(Math.sin(time / 60) * 0.3, Math.cos(phase) * lerp(0.6, 1.3, run), walk);
+  const hunchWave = lerp(Math.sin(time / 70) * 0.015, Math.sin(2 * phase - 0.6) * 0.06, walk);
+  const headWave = lerp(Math.sin(time / 37) * 0.03, Math.sin(2 * phase - 1.5) * 0.1, walk);
   const headDip = lerp(breathe * 0.2, Math.cos(2 * phase - 1.8) * 0.9, walk);
-  const hunch = hunchOf(p, air, breathe, run, walk) + hunchWave + (swing?.lean ?? 0);
-  const headTilt = 0.05 + speed * 0.1 + (air && p.vy > 0 ? 0.05 : 0) + headWave;
-  const { hemBack, hemFront, hemLift } = hemMotion(p.vy, t, dist, speed, run, walk, air);
-  const base = p.y + p.h;
+  const hunch = hunchOf(player, air, breathe, run, walk) + hunchWave + (swing?.lean ?? 0);
+  const headTilt = 0.05 + speed * 0.1 + (air && player.vy > 0 ? 0.05 : 0) + headWave;
+  const { hemBack, hemFront, hemLift } = hemMotion(player.vy, time, dist, speed, run, walk, air);
+  const base = player.y + player.h;
 
-  const { legs, armAngles, hipY } = limbsOf(p, t, dist, run, walk, swing ? hipShift : null);
+  const { legs, armAngles, hipY } = limbsOf(player, time, dist, run, walk, swing ? hipShift : null);
 
-  drawShadow(g, p.x + p.w / 2, base, air);
+  drawShadow(ctx, player.x + player.w / 2, base, air);
 
-  const impact = impactOf(p);
-  const stretch = air ? Math.min(0.08, Math.max(0, -p.vy) * 0.008) : 0;
-  const sy = 1 - impact * 0.14 + stretch;
-  const sxk = 1 + impact * 0.1 - stretch * 0.6;
+  const impact = impactOf(player);
+  const stretch = air ? Math.min(0.08, Math.max(0, -player.vy) * 0.008) : 0;
+  const shoulderY = 1 - impact * 0.14 + stretch;
+  const scaleX = 1 + impact * 0.1 - stretch * 0.6;
 
-  g.save();
-  g.translate(p.x + p.w / 2, base);
-  g.scale(p.facing * SCALE * sxk, SCALE * sy);
-  g.translate(hipShift, hipY);
+  ctx.save();
+  ctx.translate(player.x + player.w / 2, base);
+  ctx.scale(player.facing * SCALE * scaleX, SCALE * shoulderY);
+  ctx.translate(hipShift, hipY);
 
-  g.lineJoin = 'miter';
-  for (const leg of legs) drawLeg(g, leg);
+  ctx.lineJoin = 'miter';
+  for (const leg of legs) drawLeg(ctx, leg);
 
-  g.translate(0, torsoDip);
-  g.rotate(hunch);
+  ctx.translate(0, torsoDip);
+  ctx.rotate(hunch);
 
   const open = air ? 1 : 0.3;
-  drawBackArm(g, swing, -3 - shoulderShift, armAngles(-1), open);
+  drawBackArm(ctx, swing, -3 - shoulderShift, armAngles(-1), open);
 
   const hem = 23 - hemLift;
   const waistY = -9;
-  const skirtFront = (k: number) => 4 + hemFront * k;
+  const skirtFront = (depth: number) => 4 + hemFront * depth;
   const rag = Array.from({ length: 13 }, (_, i) => {
-    const k = (i + 1) / 14;
-    const down = (i % 2 ? -5 : 7) + ((i * 7) % 5) - 2 + Math.sin(t / 90 + i * 2) * 0.9;
-    return [(-7.5 + hemBack) * (1 - k) + (skirtFront(1) + 4) * k, hem - 1.5 + down] as number[];
+    const depth = (i + 1) / 14;
+    const down = (i % 2 ? -5 : 7) + ((i * 7) % 5) - 2 + Math.sin(time / 90 + i * 2) * 0.9;
+    return [(-7.5 + hemBack) * (1 - depth) + (skirtFront(1) + 4) * depth, hem - 1.5 + down] as number[];
   });
   const tattered = [[-7.5 + hemBack, hem + 1], ...rag, [skirtFront(1) + 4, hem]];
-  g.fillStyle = '#08090b';
-  poly(g, [
+  ctx.fillStyle = '#08090b';
+  poly(ctx, [
     [2, waistY],
     [skirtFront(0.3), 0],
     [skirtFront(0.8) + 1, hem - 1],
     [skirtFront(1) - 3, hem - 1],
   ]);
-  g.fill();
+  ctx.fill();
 
-  g.fillStyle = '#16181c';
-  poly(g, [
+  ctx.fillStyle = '#16181c';
+  poly(ctx, [
     [-6, waistY],
     [5, waistY],
     [skirtFront(0.3), 0],
@@ -829,9 +839,9 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
     [-5.5 + hemBack * 0.4, 1],
     [-6, waistY],
   ]);
-  g.fill();
-  g.fillStyle = '#2b2e33';
-  poly(g, [
+  ctx.fill();
+  ctx.fillStyle = '#2b2e33';
+  poly(ctx, [
     [-3, waistY],
     [5, waistY],
     [skirtFront(0.3) - 1, 0],
@@ -840,10 +850,10 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
     [skirtFront(0.5) - 3, 2],
     [-1, waistY + 2],
   ]);
-  g.fill();
+  ctx.fill();
 
-  g.fillStyle = '#2b2e33';
-  poly(g, [
+  ctx.fillStyle = '#2b2e33';
+  poly(ctx, [
     [-5.5, -19],
     [5.5, -19],
     [6.5, -16],
@@ -853,9 +863,9 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
     [-5.5, -12],
     [-6.5, -16],
   ]);
-  g.fill();
-  g.fillStyle = '#16181c';
-  poly(g, [
+  ctx.fill();
+  ctx.fillStyle = '#16181c';
+  poly(ctx, [
     [-5.5, -19],
     [-1, -19],
     [-1, waistY],
@@ -863,97 +873,97 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
     [-5.5, -12],
     [-6.5, -16],
   ]);
-  g.fill();
+  ctx.fill();
 
-  g.fillStyle = '#5a6068';
-  poly(g, [
+  ctx.fillStyle = '#5a6068';
+  poly(ctx, [
     [2.2, -21.5],
     [5.8, -19],
     [4, -13.5],
     [1.4, -16],
   ]);
-  g.fill();
-  g.strokeStyle = '#5a6068';
-  g.lineWidth = 0.8;
-  g.beginPath();
-  g.moveTo(4, -13.5);
-  g.lineTo(4.5, waistY);
-  g.lineTo(skirtFront(0.3) - 1, 0);
-  for (const [x, y] of [...tattered].reverse()) g.lineTo(x, y);
-  g.stroke();
-  g.fillStyle = '#c9a24a';
-  for (const by of [-12.5, -10.5]) g.fillRect(3.4, by, 1, 1);
+  ctx.fill();
+  ctx.strokeStyle = '#5a6068';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(4, -13.5);
+  ctx.lineTo(4.5, waistY);
+  ctx.lineTo(skirtFront(0.3) - 1, 0);
+  for (const [x, y] of [...tattered].reverse()) ctx.lineTo(x, y);
+  ctx.stroke();
+  ctx.fillStyle = '#c9a24a';
+  for (const stripeY of [-12.5, -10.5]) ctx.fillRect(3.4, stripeY, 1, 1);
 
-  g.fillStyle = '#08090b';
-  for (const [rx, len] of [
+  ctx.fillStyle = '#08090b';
+  for (const [radiusX, len] of [
     [-4, 9],
     [-0.5, 12],
     [3, 7],
   ]) {
-    const sway = hemBack * 0.3 + Math.sin(t / 110 + rx) * 0.5;
-    poly(g, [
-      [rx - 0.8, hem - len],
-      [rx + 0.8 + sway, hem + 1],
-      [rx - 1.4 + sway, hem + 1],
+    const sway = hemBack * 0.3 + Math.sin(time / 110 + radiusX) * 0.5;
+    poly(ctx, [
+      [radiusX - 0.8, hem - len],
+      [radiusX + 0.8 + sway, hem + 1],
+      [radiusX - 1.4 + sway, hem + 1],
     ]);
-    g.fill();
+    ctx.fill();
   }
 
-  g.lineCap = 'round';
-  g.strokeStyle = 'rgba(0,0,0,0.45)';
-  g.lineWidth = 0.7;
-  for (const [fx, fl] of [
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+  ctx.lineWidth = 0.7;
+  for (const [footX, fl] of [
     [-5, 12],
     [-2.5, 15],
     [0.5, 13],
     [2.5, 10],
   ]) {
-    g.beginPath();
-    g.moveTo(fx, waistY + 3);
-    g.quadraticCurveTo(fx + hemBack * 0.15 - 0.8, (waistY + hem) / 2, fx + hemBack * 0.3 - 1, waistY + fl + 4);
-    g.stroke();
+    ctx.beginPath();
+    ctx.moveTo(footX, waistY + 3);
+    ctx.quadraticCurveTo(footX + hemBack * 0.15 - 0.8, (waistY + hem) / 2, footX + hemBack * 0.3 - 1, waistY + fl + 4);
+    ctx.stroke();
   }
-  g.strokeStyle = 'rgba(255,255,255,0.1)';
-  g.beginPath();
-  g.moveTo(-4, -17);
-  g.lineTo(-3.5, waistY);
-  g.moveTo(1, waistY + 4);
-  g.lineTo(0.5 + hemBack * 0.2, hem - 4);
-  g.stroke();
-  g.setLineDash([1, 1.2]);
-  g.strokeStyle = 'rgba(200,200,190,0.35)';
-  g.beginPath();
-  g.moveTo(-1.5, -18);
-  g.lineTo(-1.5, waistY);
-  g.stroke();
-  g.setLineDash([]);
-  g.fillStyle = '#3a3d34';
-  g.fillRect(-4.5, 2, 3.5, 3.5);
-  g.strokeStyle = 'rgba(200,200,190,0.4)';
-  g.lineWidth = 0.4;
-  g.strokeRect(-4.5, 2, 3.5, 3.5);
-  g.lineCap = 'butt';
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+  ctx.beginPath();
+  ctx.moveTo(-4, -17);
+  ctx.lineTo(-3.5, waistY);
+  ctx.moveTo(1, waistY + 4);
+  ctx.lineTo(0.5 + hemBack * 0.2, hem - 4);
+  ctx.stroke();
+  ctx.setLineDash([1, 1.2]);
+  ctx.strokeStyle = 'rgba(200,200,190,0.35)';
+  ctx.beginPath();
+  ctx.moveTo(-1.5, -18);
+  ctx.lineTo(-1.5, waistY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#3a3d34';
+  ctx.fillRect(-4.5, 2, 3.5, 3.5);
+  ctx.strokeStyle = 'rgba(200,200,190,0.4)';
+  ctx.lineWidth = 0.4;
+  ctx.strokeRect(-4.5, 2, 3.5, 3.5);
+  ctx.lineCap = 'butt';
 
-  g.fillStyle = '#202328';
-  poly(g, [
+  ctx.fillStyle = '#202328';
+  poly(ctx, [
     [-5, -19],
     [-2.5, -21.5],
     [2.5, -21.5],
     [5, -19],
   ]);
-  g.fill();
+  ctx.fill();
 
   const front = armAngles(1);
-  drawSword(g, swing, cooldown, hunch, { x: SHOULDER.x + shoulderShift, y: SHOULDER.y }, front, open);
+  drawSword(ctx, swing, cooldown, hunch, { x: SHOULDER.x + shoulderShift, y: SHOULDER.y }, front, open);
 
-  g.save();
-  g.translate(1.5 + shoulderShift * 0.4, -20 + headDip);
-  g.rotate(headTilt);
-  g.fillStyle = '#08090b';
-  g.fillRect(-2, -1, 4, 3);
-  g.scale(0.65, 0.65);
-  g.fillStyle = '#2b2e33';
-  poly(g, [
+  ctx.save();
+  ctx.translate(1.5 + shoulderShift * 0.4, -20 + headDip);
+  ctx.rotate(headTilt);
+  ctx.fillStyle = '#08090b';
+  ctx.fillRect(-2, -1, 4, 3);
+  ctx.scale(0.65, 0.65);
+  ctx.fillStyle = '#2b2e33';
+  poly(ctx, [
     [-8, 0],
     [-6, -17],
     [0, -20],
@@ -961,44 +971,44 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
     [7, -5],
     [5, 0],
   ]);
-  g.fill();
-  g.fillStyle = '#16181c';
-  poly(g, [
+  ctx.fill();
+  ctx.fillStyle = '#16181c';
+  poly(ctx, [
     [-8, 0],
     [-6, -17],
     [0, -20],
     [-1, -4],
     [-3, 0],
   ]);
-  g.fill();
-  g.fillStyle = '#020208';
-  poly(g, [
+  ctx.fill();
+  ctx.fillStyle = '#020208';
+  poly(ctx, [
     [-1, -16],
     [5, -13],
     [6, -5],
     [3, -1],
     [-1, -4],
   ]);
-  g.fill();
-  g.fillStyle = `rgba(160,255,200,${0.5 + Math.sin(t / 14) * 0.2})`;
-  g.shadowColor = '#9fffc8';
-  g.shadowBlur = 6;
-  poly(g, [
+  ctx.fill();
+  ctx.fillStyle = `rgba(160,255,200,${0.5 + Math.sin(time / 14) * 0.2})`;
+  ctx.shadowColor = '#9fffc8';
+  ctx.shadowBlur = 6;
+  poly(ctx, [
     [1, -10.5],
     [3.2, -10],
     [3.2, -9],
     [1, -9.5],
   ]);
-  g.fill();
-  poly(g, [
+  ctx.fill();
+  poly(ctx, [
     [4, -10],
     [5.6, -11],
     [5.6, -10],
     [4, -9],
   ]);
-  g.fill();
-  g.shadowBlur = 0;
-  g.restore();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.restore();
 
-  g.restore();
+  ctx.restore();
 }

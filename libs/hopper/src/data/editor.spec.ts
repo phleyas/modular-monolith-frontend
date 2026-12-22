@@ -35,24 +35,28 @@ const editedDef = fc
     key: point,
     portal: coord,
   })
-  .map(r => {
-    const shelf = clampPos(r.shelf.x, r.shelf.y, 80);
-    const plate = landingSpot(r.plate.x, r.plate.y, 36, 6, r.platforms);
+  .map(raw => {
+    const shelf = clampPos(raw.shelf.x, raw.shelf.y, 80);
+    const plate = landingSpot(raw.plate.x, raw.plate.y, 36, 6, raw.platforms);
     return {
       id: 'id',
       name: 'name',
-      platforms: r.platforms,
-      gems: r.gems.map(g => clampPos(g.x, g.y, 16)),
-      slimeXs: r.slimes.map(s => (s.old ? clampX(s.x, 24) : landingSpot(s.x, s.y, 24, SLIME_H, r.platforms))),
-      key: clampPos(r.key.x, r.key.y, 20),
-      portalX: clampPortal(r.portal),
-      portalY: landingSpot(r.portal, r.key.y, 60, PORTAL_H, r.platforms).y + PORTAL_H,
+      platforms: raw.platforms,
+      gems: raw.gems.map(gemSpot => clampPos(gemSpot.x, gemSpot.y, 16)),
+      slimeXs: raw.slimes.map(slime =>
+        slime.old ? clampX(slime.x, 24) : landingSpot(slime.x, slime.y, 24, SLIME_H, raw.platforms)
+      ),
+      key: clampPos(raw.key.x, raw.key.y, 20),
+      portalX: clampPortal(raw.portal),
+      portalY: landingSpot(raw.portal, raw.key.y, 60, PORTAL_H, raw.platforms).y + PORTAL_H,
       puzzle: {
-        cubes: r.cubes.map(c => cubeSpot(c.x, c.y, [...r.platforms, { ...shelf, w: 80, h: 14 }], clampX(r.gate, 16))),
+        cubes: raw.cubes.map(cube =>
+          cubeSpot(cube.x, cube.y, [...raw.platforms, { ...shelf, w: 80, h: 14 }], clampX(raw.gate, 16))
+        ),
         shelf,
         plateX: [plate.x, shelf.x + PLATE_ON_SHELF],
         plateY: plate.y,
-        gateX: clampX(r.gate, 16),
+        gateX: clampX(raw.gate, 16),
       },
     };
   });
@@ -74,12 +78,12 @@ describe('editor clamps', () => {
   it('clampPos keeps any drop inside the level, above the ground, and is idempotent', () => {
     fc.assert(
       fc.property(coord, coord, width, (x, y, w) => {
-        const p = clampPos(x, y, w);
-        expect(p.x).toBeGreaterThanOrEqual(0);
-        expect(p.x + w).toBeLessThanOrEqual(LEVEL_W);
-        expect(p.y).toBeGreaterThanOrEqual(0);
-        expect(p.y).toBeLessThanOrEqual(GROUND - 60);
-        expect(clampPos(p.x, p.y, w)).toEqual(p);
+        const clamped = clampPos(x, y, w);
+        expect(clamped.x).toBeGreaterThanOrEqual(0);
+        expect(clamped.x + w).toBeLessThanOrEqual(LEVEL_W);
+        expect(clamped.y).toBeGreaterThanOrEqual(0);
+        expect(clamped.y).toBeLessThanOrEqual(GROUND - 60);
+        expect(clampPos(clamped.x, clamped.y, w)).toEqual(clamped);
       })
     );
   });
@@ -87,9 +91,9 @@ describe('editor clamps', () => {
   it('a drop well inside the level lands within half a grid cell of the cursor', () => {
     fc.assert(
       fc.property(fc.integer({ min: 8, max: 2000 }), fc.integer({ min: 8, max: GROUND - 68 }), (x, y) => {
-        const p = clampPos(x, y, 64);
-        expect(Math.abs(p.x - x)).toBeLessThanOrEqual(4);
-        expect(Math.abs(p.y - y)).toBeLessThanOrEqual(4);
+        const clamped = clampPos(x, y, 64);
+        expect(Math.abs(clamped.x - x)).toBeLessThanOrEqual(4);
+        expect(Math.abs(clamped.y - y)).toBeLessThanOrEqual(4);
       })
     );
   });
@@ -97,14 +101,14 @@ describe('editor clamps', () => {
   it('clampX and clampPortal stay inside the level and are idempotent', () => {
     fc.assert(
       fc.property(coord, width, (x, w) => {
-        const cx = clampX(x, w);
-        expect(cx).toBeGreaterThanOrEqual(0);
-        expect(cx + w).toBeLessThanOrEqual(LEVEL_W);
-        expect(clampX(cx, w)).toBe(cx);
-        const px = clampPortal(x);
-        expect(px).toBeGreaterThanOrEqual(0);
-        expect(px + 60).toBeLessThanOrEqual(LEVEL_W);
-        expect(clampPortal(px)).toBe(px);
+        const clampedX = clampX(x, w);
+        expect(clampedX).toBeGreaterThanOrEqual(0);
+        expect(clampedX + w).toBeLessThanOrEqual(LEVEL_W);
+        expect(clampX(clampedX, w)).toBe(clampedX);
+        const portalX = clampPortal(x);
+        expect(portalX).toBeGreaterThanOrEqual(0);
+        expect(portalX + 60).toBeLessThanOrEqual(LEVEL_W);
+        expect(clampPortal(portalX)).toBe(portalX);
       })
     );
   });
@@ -112,11 +116,13 @@ describe('editor clamps', () => {
   it('a dropped slime stands on the ground or on the nearest platform under the cursor', () => {
     fc.assert(
       fc.property(coord, coord, fc.array(platform, { maxLength: 12 }), (x, y, platforms) => {
-        const s = landingSpot(x, y, 24, SLIME_H, platforms);
-        const under = platforms.filter(p => p.x < s.x + 24 && p.x + p.w > s.x && p.y + SNAP >= y);
-        const floor = s.y + SLIME_H;
-        expect(floor === GROUND || under.some(p => p.y === floor)).toBe(true);
-        for (const p of under) expect(p.y).toBeGreaterThanOrEqual(floor);
+        const landing = landingSpot(x, y, 24, SLIME_H, platforms);
+        const under = platforms.filter(
+          platform => platform.x < landing.x + 24 && platform.x + platform.w > landing.x && platform.y + SNAP >= y
+        );
+        const floor = landing.y + SLIME_H;
+        expect(floor === GROUND || under.some(platform => platform.y === floor)).toBe(true);
+        for (const below of under) expect(below.y).toBeGreaterThanOrEqual(floor);
       })
     );
   });
@@ -135,32 +141,32 @@ describe('edited levels', () => {
   it('start the game with every piece where the editor put it', () => {
     fc.assert(
       fc.property(editedDef, def => {
-        const s = initialState(0, customLevel(def));
+        const state = initialState(0, customLevel(def));
         const { puzzle } = def;
-        expect(s.portalX).toBe(def.portalX);
-        expect(s.portalY).toBe(def.portalY);
-        expect(s.key).toMatchObject(def.key);
-        expect(s.gate.x).toBe(puzzle.gateX);
-        expect(s.shelf).toMatchObject(puzzle.shelf);
-        expect(s.cubes.map(c => ({ x: c.x, y: c.y }))).toEqual(puzzle.cubes);
-        expect(s.plates.map(p => p.x)).toEqual(puzzle.plateX);
-        expect(s.plates[0].y).toBe(puzzle.plateY);
-        expect(s.plates[1].y + s.plates[1].h).toBe(puzzle.shelf.y);
-        expect(s.enemies).toHaveLength(def.slimeXs.length);
-        for (const e of s.enemies) expect(e.y + e.h).toBeLessThanOrEqual(GROUND);
+        expect(state.portalX).toBe(def.portalX);
+        expect(state.portalY).toBe(def.portalY);
+        expect(state.key).toMatchObject(def.key);
+        expect(state.gate.x).toBe(puzzle.gateX);
+        expect(state.shelf).toMatchObject(puzzle.shelf);
+        expect(state.cubes.map(cube => ({ x: cube.x, y: cube.y }))).toEqual(puzzle.cubes);
+        expect(state.plates.map(plate => plate.x)).toEqual(puzzle.plateX);
+        expect(state.plates[0].y).toBe(puzzle.plateY);
+        expect(state.plates[1].y + state.plates[1].h).toBe(puzzle.shelf.y);
+        expect(state.enemies).toHaveLength(def.slimeXs.length);
+        for (const enemy of state.enemies) expect(enemy.y + enemy.h).toBeLessThanOrEqual(GROUND);
       })
     );
   });
 
   it('never let a slime sink through the ground or leave the level, whatever the player does', () => {
     fc.assert(
-      fc.property(editedDef, fc.array(input, { maxLength: 200 }), (def, ins) => {
-        const s = initialState(0, customLevel(def));
-        for (const i of ins) {
-          step(s, i);
-          for (const e of s.enemies) {
-            expect(Number.isFinite(e.x) && Number.isFinite(e.y)).toBe(true);
-            expect(e.y + e.h).toBeLessThanOrEqual(GROUND);
+      fc.property(editedDef, fc.array(input, { maxLength: 200 }), (def, inputs) => {
+        const state = initialState(0, customLevel(def));
+        for (const i of inputs) {
+          step(state, i);
+          for (const enemy of state.enemies) {
+            expect(Number.isFinite(enemy.x) && Number.isFinite(enemy.y)).toBe(true);
+            expect(enemy.y + enemy.h).toBeLessThanOrEqual(GROUND);
           }
         }
       }),
@@ -170,11 +176,11 @@ describe('edited levels', () => {
 
   it('keep the shelf and its plate where they were placed for the whole game', () => {
     fc.assert(
-      fc.property(editedDef, fc.array(input, { maxLength: 200 }), (def, ins) => {
-        const s = initialState(0, customLevel(def));
-        for (const i of ins) step(s, i);
-        expect(s.shelf).toMatchObject(def.puzzle.shelf);
-        expect(s.plates[1].y + s.plates[1].h).toBe(def.puzzle.shelf.y);
+      fc.property(editedDef, fc.array(input, { maxLength: 200 }), (def, inputs) => {
+        const state = initialState(0, customLevel(def));
+        for (const i of inputs) step(state, i);
+        expect(state.shelf).toMatchObject(def.puzzle.shelf);
+        expect(state.plates[1].y + state.plates[1].h).toBe(def.puzzle.shelf.y);
       }),
       { numRuns: 50 }
     );

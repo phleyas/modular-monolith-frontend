@@ -6,289 +6,328 @@ export const SWING = 10;
 export const MAX_HEARTS = 3;
 const HURT_FRAMES = 90;
 export const CLIMB_FRAMES = 28;
-const ease = (k: number) => {
-  const c = Math.min(1, Math.max(0, k));
-  return c * c * (3 - 2 * c);
+const ease = (progress: number) => {
+  const clamped = Math.min(1, Math.max(0, progress));
+  return clamped * clamped * (3 - 2 * clamped);
 };
 export const HANG_DROP = 26;
-const POP = 9;
+const HOLE_POP_SPEED = 9;
 const LAUNCH = 10;
 export { PORTAL_X } from './level';
-export const swordBox = (p: Player): Box => ({ x: p.facing > 0 ? p.x + p.w : p.x - 34, y: p.y + 6, w: 34, h: 14 });
+export const swordBox = (player: Player): Box => ({
+  x: player.facing > 0 ? player.x + player.w : player.x - 34,
+  y: player.y + 6,
+  w: 34,
+  h: 14,
+});
 
-export const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+export const overlaps = (first: Box, second: Box) =>
+  first.x < second.x + second.w &&
+  first.x + first.w > second.x &&
+  first.y < second.y + second.h &&
+  first.y + first.h > second.y;
 
-const overlapsAny = (b: Box, others: Box[]) => others.some(o => overlaps(b, o));
-const pushedAside = (c: Box, b: Box) => (c.x + c.w / 2 < b.x + b.w / 2 ? b.x - c.w : b.x + b.w);
+const overlapsAny = (box: Box, others: Box[]) => others.some(other => overlaps(box, other));
+const pushedAside = (mover: Box, blocker: Box) =>
+  mover.x + mover.w / 2 < blocker.x + blocker.w / 2 ? blocker.x - mover.w : blocker.x + blocker.w;
 
-function toggleGrab(s: GameState, blocked: (c: Box) => boolean) {
-  const p = s.player;
-  const held = s.cubes.find(c => c.held);
+function toggleGrab(state: GameState, blocked: (box: Box) => boolean) {
+  const player = state.player;
+  const held = state.cubes.find(cube => cube.held);
   if (!held) {
-    const near = { x: p.x - 10, y: p.y, w: p.w + 20, h: p.h };
-    const pick = s.cubes.find(c => p.y + p.h > c.y + 2 && overlaps(near, c));
+    const near = { x: player.x - 10, y: player.y, w: player.w + 20, h: player.h };
+    const pick = state.cubes.find(cube => player.y + player.h > cube.y + 2 && overlaps(near, cube));
     if (pick) pick.held = true;
     return;
   }
-  const drop = { ...held, x: p.facing > 0 ? p.x + p.w + 2 : p.x - held.w - 2, y: p.y + p.h - held.h };
+  const drop = {
+    ...held,
+    x: player.facing > 0 ? player.x + player.w + 2 : player.x - held.w - 2,
+    y: player.y + player.h - held.h,
+  };
   if (!blocked(drop)) Object.assign(held, drop, { held: false, vy: 0 });
 }
 
-function pushCube(s: GameState, c: Box, blocked: (c: Box) => boolean) {
-  const p = s.player;
-  if (!p.vx || !overlaps(p, c) || p.y + p.h <= c.y + 4) return;
-  const x = c.x;
-  c.x = Math.min(Math.max(c.x + p.vx, 0), LEVEL_W - c.w);
-  if (blocked(c)) c.x = x;
+function pushCube(state: GameState, cube: Box, blocked: (cube: Box) => boolean) {
+  const player = state.player;
+  if (!player.vx || !overlaps(player, cube) || player.y + player.h <= cube.y + 4) return;
+  const x = cube.x;
+  cube.x = Math.min(Math.max(cube.x + player.vx, 0), LEVEL_W - cube.w);
+  if (blocked(cube)) cube.x = x;
 }
 
-function updateCubes(s: GameState, grab: boolean) {
-  const p = s.player;
-  const fixed = [...s.platforms, s.shelf, ...(s.open ? [] : [s.gate])];
-  const blocked = (c: Box) => overlapsAny(c, fixed);
-  if (grab && !s.grabbed) toggleGrab(s, blocked);
-  s.grabbed = grab;
-  for (const c of s.cubes) {
-    if (c.held) {
-      Object.assign(c, { x: p.x + p.w / 2 - c.w / 2, y: p.y - c.h - 2, vy: 0 });
+function updateCubes(state: GameState, grab: boolean) {
+  const player = state.player;
+  const fixed = [...state.platforms, state.shelf, ...(state.open ? [] : [state.gate])];
+  const blocked = (box: Box) => overlapsAny(box, fixed);
+  if (grab && !state.grabbed) toggleGrab(state, blocked);
+  state.grabbed = grab;
+  for (const cube of state.cubes) {
+    if (cube.held) {
+      Object.assign(cube, { x: player.x + player.w / 2 - cube.w / 2, y: player.y - cube.h - 2, vy: 0 });
       continue;
     }
-    pushCube(s, c, blocked);
-    settleCube(c, fixed);
-    if (c.y > LEVEL_H) Object.assign(c, { x: s.shelf.x - 60, y: s.shelf.y - 100, vy: 0 });
+    pushCube(state, cube, blocked);
+    settleCube(cube, fixed);
+    if (cube.y > LEVEL_H) Object.assign(cube, { x: state.shelf.x - 60, y: state.shelf.y - 100, vy: 0 });
   }
 }
 
-function settleCube(c: GameState['cubes'][number], fixed: Box[]) {
-  c.vy += 0.5;
-  c.y += c.vy;
-  for (const b of fixed) {
-    if (!overlaps(c, b)) continue;
-    if (c.y + c.h - c.vy <= b.y + 1) {
-      c.y = b.y - c.h;
-      c.vy = 0;
-    } else c.x = pushedAside(c, b);
+function settleCube(cube: GameState['cubes'][number], fixed: Box[]) {
+  cube.vy += 0.5;
+  cube.y += cube.vy;
+  for (const solid of fixed) {
+    if (!overlaps(cube, solid)) continue;
+    if (cube.y + cube.h - cube.vy <= solid.y + 1) {
+      cube.y = solid.y - cube.h;
+      cube.vy = 0;
+    } else cube.x = pushedAside(cube, solid);
   }
 }
 
-function climbStep(p: Player, c: NonNullable<Player['climb']>) {
-  const u = ++c.t / CLIMB_FRAMES;
-  p.y = c.y0 + (c.y - c.y0) * ease(u / 0.7);
-  p.x = c.x0 + (c.x - c.x0) * ease((u - 0.55) / 0.45);
-  if (u >= 1) Object.assign(p, { hang: 0, climb: undefined, ground: true });
-  p.vx = p.vy = 0;
+function climbStep(player: Player, climb: NonNullable<Player['climb']>) {
+  const progress = ++climb.t / CLIMB_FRAMES;
+  player.y = climb.y0 + (climb.y - climb.y0) * ease(progress / 0.7);
+  player.x = climb.x0 + (climb.x - climb.x0) * ease((progress - 0.55) / 0.45);
+  if (progress >= 1) Object.assign(player, { hang: 0, climb: undefined, ground: true });
+  player.vx = player.vy = 0;
 }
 
-function holdsOn(p: Player, dir: number) {
-  if (p.climb) {
-    climbStep(p, p.climb);
+function holdsOn(player: Player, dir: number) {
+  if (player.climb) {
+    climbStep(player, player.climb);
     return true;
   }
-  if (dir && dir !== p.facing) {
-    p.hang = 0;
+  if (dir && dir !== player.facing) {
+    player.hang = 0;
     return false;
   }
-  p.hang++;
-  Object.assign(p, { vx: 0, vy: 0, run: 0 });
+  player.hang++;
+  Object.assign(player, { vx: 0, vy: 0, run: 0 });
   return true;
 }
 
-function updateRun(p: Player, input: Input) {
+function updateRun(player: Player, input: Input) {
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-  if (p.hang && holdsOn(p, dir)) return;
-  if (dir) p.run += (1 - p.run) * 0.05;
-  else if (p.ground) p.run = 0;
-  p.vx = dir * 3.5 * (0.4 + 0.6 * p.run);
-  if (p.vx) p.facing = Math.sign(p.vx);
-  p.walk += ((p.ground && p.vx !== 0 ? 1 : 0) - p.walk) * 0.2;
-  if (input.jump && p.ground) {
-    p.vy = -11;
-    p.ground = false;
+  if (player.hang && holdsOn(player, dir)) return;
+  if (dir) player.run += (1 - player.run) * 0.05;
+  else if (player.ground) player.run = 0;
+  player.vx = dir * 3.5 * (0.4 + 0.6 * player.run);
+  if (player.vx) player.facing = Math.sign(player.vx);
+  player.walk += ((player.ground && player.vx !== 0 ? 1 : 0) - player.walk) * 0.2;
+  if (input.jump && player.ground) {
+    player.vy = -11;
+    player.ground = false;
   }
-  p.vy += 0.5;
+  player.vy += 0.5;
 }
 
-function movePlayer(s: GameState, input: Input) {
-  const p = s.player;
-  p.x = Math.min(Math.max(0, p.x + p.vx), LEVEL_W - p.w);
-  updateCubes(s, input.grab);
-  if (p.climb) return;
-  const solids = [...s.platforms, s.shelf, ...s.cubes.filter(c => !c.held), ...(s.open ? [] : [s.gate])];
-  for (const b of solids) if (overlaps(p, b)) p.x = p.vx > 0 ? b.x - p.w : b.x + b.w;
-  moveVertically(p, solids);
-  if (p.hang) mantle(s, input);
-  else grabLedge(s, (input.right ? 1 : 0) - (input.left ? 1 : 0));
+function movePlayer(state: GameState, input: Input) {
+  const player = state.player;
+  player.x = Math.min(Math.max(0, player.x + player.vx), LEVEL_W - player.w);
+  updateCubes(state, input.grab);
+  if (player.climb) return;
+  const solids = [
+    ...state.platforms,
+    state.shelf,
+    ...state.cubes.filter(cube => !cube.held),
+    ...(state.open ? [] : [state.gate]),
+  ];
+  for (const solid of solids)
+    if (overlaps(player, solid)) player.x = player.vx > 0 ? solid.x - player.w : solid.x + solid.w;
+  moveVertically(player, solids);
+  if (player.hang) mantle(state, input);
+  else grabLedge(state, (input.right ? 1 : 0) - (input.left ? 1 : 0));
 }
 
-function moveVertically(p: Player, solids: Box[]) {
-  p.y += p.vy;
-  p.ground = false;
-  for (const b of solids) {
-    if (!overlaps(p, b)) continue;
-    if (p.vy > 0) {
-      p.y = b.y - p.h;
-      p.ground = true;
-    } else p.y = b.y + b.h;
-    p.vy = 0;
+function moveVertically(player: Player, solids: Box[]) {
+  player.y += player.vy;
+  player.ground = false;
+  for (const solid of solids) {
+    if (!overlaps(player, solid)) continue;
+    if (player.vy > 0) {
+      player.y = solid.y - player.h;
+      player.ground = true;
+    } else player.y = solid.y + solid.h;
+    player.vy = 0;
   }
 }
 
-function mantle(s: GameState, input: Input) {
-  const p = s.player;
-  if (p.hang < 6 || !(input.jump || (p.facing > 0 ? input.right : input.left))) return;
-  const ledge = [...s.platforms, s.shelf].find(
-    b => p.y === b.y + HANG_DROP && Math.abs(p.facing > 0 ? b.x - p.x - p.w : p.x - b.x - b.w) <= 1
+function mantle(state: GameState, input: Input) {
+  const player = state.player;
+  if (player.hang < 6 || !(input.jump || (player.facing > 0 ? input.right : input.left))) return;
+  const ledge = [...state.platforms, state.shelf].find(
+    platform =>
+      player.y === platform.y + HANG_DROP &&
+      Math.abs(player.facing > 0 ? platform.x - player.x - player.w : player.x - platform.x - platform.w) <= 1
   );
   if (!ledge) return;
-  const up = { x: p.facing > 0 ? ledge.x : ledge.x + ledge.w - p.w, y: ledge.y - p.h, w: p.w, h: p.h };
-  if (overlapsAny(up, [...s.platforms, s.shelf])) return;
-  p.climb = { x0: p.x, y0: p.y, x: up.x, y: up.y, t: 0 };
+  const up = {
+    x: player.facing > 0 ? ledge.x : ledge.x + ledge.w - player.w,
+    y: ledge.y - player.h,
+    w: player.w,
+    h: player.h,
+  };
+  if (overlapsAny(up, [...state.platforms, state.shelf])) return;
+  player.climb = { x0: player.x, y0: player.y, x: up.x, y: up.y, t: 0 };
 }
 
-function grabLedge(s: GameState, dir: number) {
-  const p = s.player;
-  if (p.ground || p.vy <= 0) return;
-  for (const b of [...s.platforms, s.shelf]) {
-    const side = dir || p.facing;
-    const gap = side > 0 ? b.x - (p.x + p.w) : p.x - (b.x + b.w);
-    const reach = p.y - b.y - HANG_DROP;
-    if (gap >= -6 && gap <= 14 && reach >= -14 && reach <= 10 + p.vy) {
-      const x = side > 0 ? b.x - p.w : b.x + b.w;
-      Object.assign(p, { hang: 1, facing: side, vx: 0, vy: 0, x, y: b.y + HANG_DROP });
+function grabLedge(state: GameState, dir: number) {
+  const player = state.player;
+  if (player.ground || player.vy <= 0) return;
+  for (const platform of [...state.platforms, state.shelf]) {
+    const side = dir || player.facing;
+    const gap = side > 0 ? platform.x - (player.x + player.w) : player.x - (platform.x + platform.w);
+    const reach = player.y - platform.y - HANG_DROP;
+    if (gap >= -6 && gap <= 14 && reach >= -14 && reach <= 10 + player.vy) {
+      const x = side > 0 ? platform.x - player.w : platform.x + platform.w;
+      Object.assign(player, { hang: 1, facing: side, vx: 0, vy: 0, x, y: platform.y + HANG_DROP });
       return;
     }
   }
 }
 
-function swingSword(s: GameState, attack: boolean) {
-  s.cooldown--;
-  if (attack && s.cooldown <= 0) s.cooldown = SWING * 2;
-  if (s.cooldown <= SWING) return;
-  const blade = swordBox(s.player);
-  for (const e of s.enemies)
-    if (!e.dead && overlaps(blade, e)) {
-      e.dead = true;
-      s.score += 50;
+function swingSword(state: GameState, attack: boolean) {
+  state.cooldown--;
+  if (attack && state.cooldown <= 0) state.cooldown = SWING * 2;
+  if (state.cooldown <= SWING) return;
+  const blade = swordBox(state.player);
+  for (const enemy of state.enemies)
+    if (!enemy.dead && overlaps(blade, enemy)) {
+      enemy.dead = true;
+      state.score += 50;
     }
 }
 
-function fall(e: Enemy, platforms: Box[]) {
-  const bottom = e.y + e.h;
-  e.vy += 0.5;
-  e.y += e.vy;
-  for (const b of platforms)
-    if (e.vy > 0 && bottom <= b.y + 1 && overlaps(e, b)) {
-      e.y = b.y - e.h;
-      e.vy = 0;
+function fall(enemy: Enemy, platforms: Box[]) {
+  const bottom = enemy.y + enemy.h;
+  enemy.vy += 0.5;
+  enemy.y += enemy.vy;
+  for (const platform of platforms)
+    if (enemy.vy > 0 && bottom <= platform.y + 1 && overlaps(enemy, platform)) {
+      enemy.y = platform.y - enemy.h;
+      enemy.vy = 0;
     }
 }
 
-const standsOn = (e: Box, platforms: Box[]) =>
-  platforms.some(b => b.y === e.y + e.h && e.x + e.w / 2 >= b.x && e.x + e.w / 2 <= b.x + b.w);
+const standsOn = (body: Box, platforms: Box[]) =>
+  platforms.some(
+    platform =>
+      platform.y === body.y + body.h &&
+      body.x + body.w / 2 >= platform.x &&
+      body.x + body.w / 2 <= platform.x + platform.w
+  );
 
-function moveEnemy(e: Enemy, s: GameState, walls: Box[]) {
-  const x = e.x;
-  const was = standsOn(e, s.platforms);
-  updateEnemy(e, s.player, s.cooldown <= 0);
-  if (was && !standsOn(e, s.platforms)) {
-    e.x = x;
-    e.dir = -e.dir;
+function moveEnemy(enemy: Enemy, state: GameState, walls: Box[]) {
+  const x = enemy.x;
+  const wasSupported = standsOn(enemy, state.platforms);
+  updateEnemy(enemy, state.player, state.cooldown <= 0);
+  if (wasSupported && !standsOn(enemy, state.platforms)) {
+    enemy.x = x;
+    enemy.dir = -enemy.dir;
   }
-  fall(e, s.platforms);
-  if (e.x < 0 || overlapsAny(e, walls)) e.dir = -e.dir;
+  fall(enemy, state.platforms);
+  if (enemy.x < 0 || overlapsAny(enemy, walls)) enemy.dir = -enemy.dir;
 }
 
-function updateEnemies(s: GameState) {
-  const p = s.player;
-  if (p.hurt > 0) p.hurt--;
-  const walls = s.platforms.slice(1);
-  const falling = p.vy > 0;
-  for (const e of s.enemies) {
-    if (e.dead) continue;
-    moveEnemy(e, s, walls);
-    if (!overlaps(p, e)) continue;
-    if (falling && p.y + p.h - e.y < 16) {
-      e.dead = true;
-      p.vy = -8;
-      s.score += 100;
-    } else if (p.hurt <= 0) {
-      p.hearts--;
-      p.hurt = HURT_FRAMES;
-      p.vy = -6;
-      p.hang = 0;
-      p.climb = undefined;
-      if (p.hearts <= 0) s.status = 'dead';
+function updateEnemies(state: GameState) {
+  const player = state.player;
+  if (player.hurt > 0) player.hurt--;
+  const walls = state.platforms.slice(1);
+  const falling = player.vy > 0;
+  for (const enemy of state.enemies) {
+    if (enemy.dead) continue;
+    moveEnemy(enemy, state, walls);
+    if (!overlaps(player, enemy)) continue;
+    if (falling && player.y + player.h - enemy.y < 16) {
+      enemy.dead = true;
+      player.vy = -8;
+      state.score += 100;
+    } else if (player.hurt <= 0) {
+      player.hearts--;
+      player.hurt = HURT_FRAMES;
+      player.vy = -6;
+      player.hang = 0;
+      player.climb = undefined;
+      if (player.hearts <= 0) state.status = 'dead';
     }
   }
 }
 
-function collect(s: GameState) {
-  const p = s.player;
-  for (const c of s.coins)
-    if (!c.got && overlaps(p, c)) {
-      c.got = true;
-      s.score += 10;
+function collect(state: GameState) {
+  const player = state.player;
+  for (const gem of state.coins)
+    if (!gem.got && overlaps(player, gem)) {
+      gem.got = true;
+      state.score += 10;
     }
-  if (!s.key.got && overlaps(p, s.key)) {
-    s.key.got = true;
-    s.score += 100;
+  if (!state.key.got && overlaps(player, state.key)) {
+    state.key.got = true;
+    state.score += 100;
   }
 }
 
-function launch(s: GameState, b: Box, exit: Box) {
-  for (const e of s.enemies) {
-    if (e === b || e.dead || !overlaps(e, exit)) continue;
-    const dir = e.x + e.w / 2 < b.x + b.w / 2 ? -1 : 1;
-    const x = dir > 0 ? Math.max(e.x, exit.x + exit.w + 2) : Math.min(e.x, exit.x - e.w - 2);
-    Object.assign(e, { x, vy: -LAUNCH, vx: dir * 3, dir, mode: 'recover', timer: RECOVER });
+function launch(state: GameState, body: Box, exit: Box) {
+  for (const enemy of state.enemies) {
+    if (enemy === body || enemy.dead || !overlaps(enemy, exit)) continue;
+    const dir = enemy.x + enemy.w / 2 < body.x + body.w / 2 ? -1 : 1;
+    const x = dir > 0 ? Math.max(enemy.x, exit.x + exit.w + 2) : Math.min(enemy.x, exit.x - enemy.w - 2);
+    Object.assign(enemy, { x, vy: -LAUNCH, vx: dir * 3, dir, mode: 'recover', timer: RECOVER });
   }
 }
 
-function throughHoles(s: GameState) {
-  const wandering = s.enemies.filter(e => !e.dead && e.mode === 'patrol');
-  const bodies = [s.player, ...s.cubes.filter(c => !c.held), ...wandering];
-  const mouths = (s.holes ?? []).flatMap(h => [h, { from: h.to, to: h.from }]);
-  const walls = [...s.platforms, s.shelf];
-  for (const b of bodies)
-    for (const { from, to } of mouths) if (onMouth(b, from)) teleport(s, b, exitSpot(b, from, to, walls), to);
+function throughHoles(state: GameState) {
+  const wandering = state.enemies.filter(enemy => !enemy.dead && enemy.mode === 'patrol');
+  const bodies = [state.player, ...state.cubes.filter(cube => !cube.held), ...wandering];
+  const mouths = (state.holes ?? []).flatMap(hole => [hole, { from: hole.to, to: hole.from }]);
+  const walls = [...state.platforms, state.shelf];
+  for (const body of bodies)
+    for (const { from, to } of mouths)
+      if (onMouth(body, from)) teleport(state, body, exitSpot(body, from, to, walls), to);
 }
 
-const onMouth = (b: Box & { vy: number }, from: Hole['from']) => {
-  const mid = b.x + b.w / 2;
-  return b.vy === 0 && b.y + b.h === from.y && mid >= from.x && mid <= from.x + HOLE_W;
+const onMouth = (body: Box & { vy: number }, from: Hole['from']) => {
+  const mid = body.x + body.w / 2;
+  return body.vy === 0 && body.y + body.h === from.y && mid >= from.x && mid <= from.x + HOLE_W;
 };
 
-function exitSpot(b: Box, from: Hole['from'], to: Hole['to'], walls: Box[]) {
-  const side = b.x + b.w / 2 < from.x + HOLE_W / 2 ? 1 : -1;
-  const out = (d: number) => ({ x: d > 0 ? to.x + HOLE_W + 2 : to.x - b.w - 2, y: to.y - b.h, w: b.w, h: b.h });
+function exitSpot(body: Box, from: Hole['from'], to: Hole['to'], walls: Box[]) {
+  const side = body.x + body.w / 2 < from.x + HOLE_W / 2 ? 1 : -1;
+  const out = (direction: number) => ({
+    x: direction > 0 ? to.x + HOLE_W + 2 : to.x - body.w - 2,
+    y: to.y - body.h,
+    w: body.w,
+    h: body.h,
+  });
   return overlapsAny(out(side), walls) ? out(-side) : out(side);
 }
 
-function teleport(s: GameState, b: Box & { vy: number }, spot: Box, to: Hole['to']) {
-  Object.assign(b, { x: spot.x, y: spot.y, vy: -POP });
-  launch(s, b, { x: Math.min(to.x, spot.x), y: spot.y, w: HOLE_W + b.w + 2, h: b.h });
-  if (b !== s.player) return;
-  Object.assign(s.player, { ground: false, hang: 0, climb: undefined });
-  const held = s.cubes.find(c => c.held);
-  if (held) Object.assign(held, { x: b.x + b.w / 2 - held.w / 2, y: b.y - held.h - 2 });
+function teleport(state: GameState, body: Box & { vy: number }, spot: Box, to: Hole['to']) {
+  Object.assign(body, { x: spot.x, y: spot.y, vy: -HOLE_POP_SPEED });
+  launch(state, body, { x: Math.min(to.x, spot.x), y: spot.y, w: HOLE_W + body.w + 2, h: body.h });
+  if (body !== state.player) return;
+  Object.assign(state.player, { ground: false, hang: 0, climb: undefined });
+  const held = state.cubes.find(cube => cube.held);
+  if (held) Object.assign(held, { x: body.x + body.w / 2 - held.w / 2, y: body.y - held.h - 2 });
 }
 
-export function step(s: GameState, input: Input): void {
-  if (s.status !== 'play') return;
-  const p = s.player;
-  updateRun(p, input);
-  movePlayer(s, input);
-  if (s.plates.every(pl => s.cubes.some(c => !c.held && overlaps(c, pl)))) s.open = true;
-  swingSword(s, input.attack);
-  updateEnemies(s);
-  throughHoles(s);
-  collect(s);
-  if (p.y > LEVEL_H + 60) s.status = 'dead';
-  const portal = { x: s.portalX, y: s.portalY - PORTAL_H, w: PORTAL_W, h: PORTAL_H };
-  if (s.key.got && p.ground && overlaps(p, portal)) s.status = 'win';
+export function step(state: GameState, input: Input): void {
+  if (state.status !== 'play') return;
+  const player = state.player;
+  updateRun(player, input);
+  movePlayer(state, input);
+  if (state.plates.every(plate => state.cubes.some(cube => !cube.held && overlaps(cube, plate)))) state.open = true;
+  swingSword(state, input.attack);
+  updateEnemies(state);
+  throughHoles(state);
+  collect(state);
+  if (player.y > LEVEL_H + 60) state.status = 'dead';
+  const portal = { x: state.portalX, y: state.portalY - PORTAL_H, w: PORTAL_W, h: PORTAL_H };
+  if (state.key.got && player.ground && overlaps(player, portal)) state.status = 'win';
 }
 
-const plateY = (plate: Box, i: number, pz: Puzzle) => (i === 0 ? pz.plateY ?? plate.y : pz.shelf.y - plate.h);
+const plateY = (plate: Box, i: number, puzzle: Puzzle) =>
+  i === 0 ? puzzle.plateY ?? plate.y : puzzle.shelf.y - plate.h;
 
 export function initialState(seed = Math.floor(Math.random() * 2 ** 32), level = generateLevel(seed)): GameState {
   return {
@@ -326,8 +365,12 @@ export function initialState(seed = Math.floor(Math.random() * 2 ** 32), level =
     key: { ...level.key, w: 20, h: 20, got: false },
     portalX: level.portalX,
     portalY: level.portalY,
-    cubes: PUZZLE.cubes.map((c, i) => ({ ...c, ...level.puzzle.cubes[i] })),
-    plates: PUZZLE.plates.map((c, i) => ({ ...c, x: level.puzzle.plateX[i], y: plateY(c, i, level.puzzle) })),
+    cubes: PUZZLE.cubes.map((cube, i) => ({ ...cube, ...level.puzzle.cubes[i] })),
+    plates: PUZZLE.plates.map((plate, i) => ({
+      ...plate,
+      x: level.puzzle.plateX[i],
+      y: plateY(plate, i, level.puzzle),
+    })),
     shelf: { ...PUZZLE.shelf, ...level.puzzle.shelf },
     holes: structuredClone(level.holes ?? []),
     grabbed: false,
