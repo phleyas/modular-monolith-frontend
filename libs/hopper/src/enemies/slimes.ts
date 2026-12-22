@@ -1,5 +1,5 @@
 import type { Enemy } from '../shared/data/types';
-import { lerp } from '../shared/ui/canvas';
+import { lerp } from '../shared/data/rules';
 
 const squishes = new WeakMap<Enemy, number>();
 function slimeSquish(enemy: Enemy, time: number) {

@@ -3,7 +3,7 @@ import { KeyValueStore } from 'effect/persistence';
 import { initialState } from './game';
 import { customLevel } from '../level/data/level';
 import { GameState, type LevelDef } from '../shared/data/types';
-import { slotKey, storage } from '../shared/data/storage';
+import { slotKey } from '../shared/data/storage';
 
 export interface Slot {
   readonly key: string;
@@ -18,14 +18,12 @@ export const levelSlot = (def: LevelDef): Slot => ({
   fresh: () => initialState(0, customLevel(def)),
 });
 
-export const withStorage = Effect.provide(storage);
-
 const store = Effect.map(KeyValueStore.KeyValueStore, kvStore => KeyValueStore.toSchemaStore(kvStore, GameState));
 
 export const resetGame = (slot: Slot) =>
   Effect.gen(function* () {
     yield* (yield* store).remove(slot.key);
-  }).pipe(Effect.ignore, withStorage);
+  }).pipe(Effect.ignore);
 
 export const loadGame = (slot: Slot) =>
   Effect.gen(function* () {
@@ -33,6 +31,7 @@ export const loadGame = (slot: Slot) =>
     return Option.getOrElse(saved, slot.fresh);
   }).pipe(
     Effect.withSpan('Hopper.loadGame'),
+    Effect.tapError(error => Effect.logWarning(`Starting fresh: save ${slot.key} is unreadable`, error)),
     Effect.catch(() => Effect.succeed(slot.fresh()))
   );
 

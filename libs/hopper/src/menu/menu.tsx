@@ -5,7 +5,8 @@ import type { LevelDef } from '../shared/data/types';
 import { LevelEditor } from '../editor/level-editor';
 import { deleteLevel, listLevels, saveLevel } from '../level/data/levels';
 import { GameScreen } from '../game/game-screen';
-import { draftSlot, levelSlot, loadResult, resetGame, withStorage, type Slot } from '../game/save';
+import { draftSlot, levelSlot, loadResult, resetGame, type Slot } from '../game/save';
+import { runStored } from '../shared/data/storage';
 import { toDef } from '../level/data/level';
 import { generateLevel } from '../level/data/generate';
 
@@ -16,13 +17,14 @@ const COUNTS = new Set(['Platforms', 'Gems', 'Slimes']);
 const RESULT = { play: 'In progress', win: 'Won', dead: 'Lost' } as const;
 const over = (result: Row['result']) => Option.exists(result, saved => saved.status !== 'play');
 type Row = { def: LevelDef; result: Option.Option<{ status: keyof typeof RESULT; score: number }> };
-const loadRows = async (): Promise<Row[]> =>
-  Promise.all(
-    (await listLevels()).map(async def => ({
-      def,
-      result: await Effect.runPromise(loadResult(levelSlot(def)).pipe(withStorage)),
-    }))
-  );
+const loadRows = Effect.fn('Hopper.loadRows')(function* () {
+  const defs = yield* listLevels();
+  return yield* Effect.forEach(defs, def => Effect.map(loadResult(levelSlot(def)), (result): Row => ({ def, result })));
+});
+const showRows = (setLevels: (rows: Row[]) => void, setError: (message: string) => void) =>
+  runStored(loadRows(), setError).then(rows => {
+    if (rows.ok) setLevels(rows.value);
+  });
 
 const levelName = ({ at, random, draft }: Extract<Screen, { t: 'play' }>, levels: Row[]) => {
   if (at !== undefined) return levels[at].def.name;
@@ -38,27 +40,28 @@ type Screen =
 export function HopperMenu() {
   const [screen, setScreen] = useState<Screen>({ t: 'menu' });
   const [levels, setLevels] = useState<Row[]>([]);
+  const [error, setError] = useState('');
+  const refresh = () => showRows(setLevels, setError);
   useEffect(() => {
-    if (screen.t === 'menu') void loadRows().then(setLevels);
+    if (screen.t === 'menu') void showRows(setLevels, setError);
   }, [screen]);
   const menu = () => setScreen({ t: 'menu' });
 
   const play = (index: number) => setScreen({ t: 'play', slot: levelSlot(levels[index].def), at: index });
   const restart = async (index: number) => {
-    await Effect.runPromise(resetGame(levelSlot(levels[index].def)));
+    await runStored(resetGame(levelSlot(levels[index].def)), setError);
     play(index);
   };
   const tryOut = async (draft: LevelDef, random = false) => {
     const slot = draftSlot(draft);
-    await Effect.runPromise(resetGame(slot));
+    await runStored(resetGame(slot), setError);
     setScreen({ t: 'play', slot, draft, random });
   };
   const playRandom = () => tryOut({ ...blank(), ...toDef(generateLevel(Math.floor(Math.random() * 2 ** 32))) }, true);
   const keep = async (draft: LevelDef) => {
     const name = window.prompt('Level name', draft.name)?.trim();
     if (!name) return;
-    await saveLevel({ ...draft, name });
-    menu();
+    if ((await runStored(saveLevel({ ...draft, name }), window.alert)).ok) menu();
   };
 
   if (screen.t === 'play') {
@@ -84,6 +87,11 @@ export function HopperMenu() {
         <Button label="Play random level" onClick={playRandom} />
         <Button label="Create level" onClick={() => setScreen({ t: 'edit', def: blank() })} />
       </div>
+      {error && (
+        <p role="alert" className="pb-2 text-sm text-red-600 dark:text-red-500">
+          {error}
+        </p>
+      )}
 
       <Table
         rowKey={row => row.def.id}
@@ -123,8 +131,8 @@ export function HopperMenu() {
                 <Button
                   label="Reset"
                   onClick={async () => {
-                    await Effect.runPromise(resetGame(levelSlot(level)));
-                    setLevels(await loadRows());
+                    await runStored(resetGame(levelSlot(level)), setError);
+                    await refresh();
                   }}
                 />
               )}
@@ -132,8 +140,8 @@ export function HopperMenu() {
                 label="Delete"
                 onClick={async () => {
                   if (!window.confirm(`Delete "${level.name}"?`)) return;
-                  await deleteLevel(level.id);
-                  setLevels(await loadRows());
+                  await runStored(deleteLevel(level.id), setError);
+                  await refresh();
                 }}
               />
             </td>

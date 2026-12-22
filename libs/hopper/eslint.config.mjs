@@ -23,11 +23,13 @@ const zones = Object.entries(ALLOWED)
     }))
   )
   .concat(
-    ['shared', 'level', 'player'].map(feature => ({
-      target: `${SRC}/${feature}/data`,
-      from: `${SRC}/${feature}/ui`,
-      message: `${feature}/data must not import from ${feature}/ui.`,
-    }))
+    ['shared', 'level', 'player'].flatMap(feature =>
+      ['shared', 'level', 'player'].map(other => ({
+        target: `${SRC}/${feature}/data`,
+        from: `${SRC}/${other}/ui`,
+        message: `${feature}/data must not import from any ui folder.`,
+      }))
+    )
   );
 
 export default [

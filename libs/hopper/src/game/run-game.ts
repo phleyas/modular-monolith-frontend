@@ -1,14 +1,24 @@
 import { Effect } from 'effect';
 import { step } from './game';
 import type { GameState, Input, Platform } from '../shared/data/types';
-import { ATTACK, GRAB, JUMP, LEFT, RIGHT } from '../controls/input';
+import { ATTACK, GRAB, JUMP, LEFT, MENU, RIGHT } from '../controls/input';
 import { listenToKeys } from '../controls/keyboard';
 import { draw } from './draw';
-import { loadGame, saveGame, withStorage, type Slot } from './save';
+import { loadGame, saveGame, type Slot } from './save';
 import { burst, dust, Particle, updateParticles } from '../scenery/particles';
 
-const nextFrame = Effect.callback<void>(resume => {
-  const id = requestAnimationFrame(() => resume(Effect.void));
+const STEP_MS = 1000 / 60;
+const MAX_STEPS = 5;
+const JITTER_MS = 1;
+
+export const stepsDue = (behind: number) => {
+  const capped = Math.min(behind, MAX_STEPS * STEP_MS);
+  const steps = Math.max(0, Math.floor((capped + JITTER_MS) / STEP_MS));
+  return { steps, behind: capped - steps * STEP_MS };
+};
+
+const nextFrame = Effect.callback<number>(resume => {
+  const id = requestAnimationFrame(now => resume(Effect.succeed(now)));
   return Effect.sync(() => cancelAnimationFrame(id));
 });
 
@@ -26,8 +36,14 @@ export interface Control {
   paused: boolean;
   onHud?: (hud: Hud) => void;
   onNext?: () => void;
+  onPause?: (paused: boolean) => void;
   touch?: Partial<Record<keyof Input, boolean>>;
 }
+export const pause = (control: Control, paused: boolean) => {
+  control.paused = paused;
+  control.touch = {};
+  control.onPause?.(paused);
+};
 const snapshot = (state: GameState) => ({
   dead: state.enemies.map(enemy => enemy.dead),
   got: state.coins.map(gem => gem.got),
@@ -88,6 +104,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     yield* listenToKeys((code, pressed) => {
       if (pressed) down.add(code);
       else down.delete(code);
+      if (pressed && MENU.includes(code)) return pause(control, !control.paused);
       if (!pressed || code !== 'Enter' || state.status === 'play' || control.paused) return;
       if (state.status === 'win' && control.onNext) return control.onNext();
       state = slot.fresh();
@@ -133,8 +150,9 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         hearts: state.player.hearts,
         goal: state.key.got ? 2 : Number(state.open),
       };
-      if (JSON.stringify(hud) !== shown) {
-        shown = JSON.stringify(hud);
+      const hudText = JSON.stringify(hud);
+      if (hudText !== shown) {
+        shown = hudText;
         control.onHud?.(hud);
       }
       save ||=
@@ -145,7 +163,15 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       shake *= 0.85;
       if (shake < 0.3) shake = 0;
     };
-    const tick = Effect.sync(advance);
+    let last: number | undefined;
+    let behind = 0;
+    const tick = (now: number) =>
+      Effect.sync(() => {
+        const due = stepsDue(behind + now - (last ?? now - STEP_MS));
+        last = now;
+        behind = due.behind;
+        for (let i = 0; i < due.steps; i++) advance();
+      });
 
     yield* exposeForDev(() => ({
       state: () => state,
@@ -170,4 +196,4 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       ),
       Effect.forever
     );
-  }).pipe(Effect.scoped, withStorage);
+  }).pipe(Effect.scoped);

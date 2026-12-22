@@ -1,13 +1,13 @@
 import { Button, Card } from '@frontend/shared';
-import { Effect } from 'effect';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Input } from '../shared/data/types';
 import { H, W, WIDE } from '../shared/ui/constants';
-import { runGame, type Control, type Hud } from './run-game';
+import { pause as pauseGame, runGame, type Control, type Hud } from './run-game';
 import { MAX_HEARTS } from '../player/data/movement';
 import { resetGame, type Slot } from './save';
+import { storage } from '../shared/data/storage';
 import { swipeShowsHud, TouchPad } from '../controls/touch-pad';
-import { KEY_HELP, MENU } from '../controls/input';
+import { KEY_HELP } from '../controls/input';
 const TOUCH_FULLSCREEN =
   'pointer-coarse:fixed pointer-coarse:inset-0 pointer-coarse:z-[60] pointer-coarse:justify-center pointer-coarse:bg-black pointer-coarse:p-0';
 
@@ -25,7 +25,7 @@ const startGame = (slot: Slot, control: Control) => (canvas: HTMLCanvasElement |
   fitCanvas(canvas, ctx);
   const resize = new ResizeObserver(() => fitCanvas(canvas, ctx));
   resize.observe(canvas);
-  const fiber = Effect.runFork(runGame(ctx, slot, control));
+  const fiber = storage.runFork(runGame(ctx, slot, control));
   return () => {
     resize.disconnect();
     fiber.interruptUnsafe();
@@ -67,20 +67,8 @@ export function GameScreen({ name, slot, onMenu, onNext, onSave, onEdit }: Reado
   const [hudShown, setHudShown] = useState(true);
   const swipeStart = useRef<number | undefined>(undefined);
   const [hud, setHud] = useState<Hud>({ status: 'play', ended: false, score: 0, hearts: MAX_HEARTS, goal: 0 });
-  const control = useRef<Control>({ paused: false, onHud: setHud, touch: {} });
-  const pause = useCallback(
-    (isPaused: boolean) => {
-      control.current.paused = isPaused;
-      control.current.touch = {};
-      setPaused(isPaused);
-    },
-    [control]
-  );
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => MENU.includes(event.code) && pause(!control.current.paused);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [control, pause]);
+  const control = useRef<Control>({ paused: false, onHud: setHud, onPause: setPaused, touch: {} });
+  const pause = (isPaused: boolean) => pauseGame(control.current, isPaused);
   const press = useCallback(
     (key: keyof Input, pressed: boolean) => {
       control.current.touch = { ...control.current.touch, [key]: pressed };
@@ -95,7 +83,7 @@ export function GameScreen({ name, slot, onMenu, onNext, onSave, onEdit }: Reado
     [slot, control]
   );
   const reset = async () => {
-    await Effect.runPromise(resetGame(slot));
+    await storage.runPromise(resetGame(slot));
     setRun(count => count + 1);
     pause(false);
   };
