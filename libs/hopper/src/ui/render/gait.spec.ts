@@ -6,7 +6,6 @@ const side = fc.constantFrom(-1 as const, 1 as const);
 const facing = fc.constantFrom(-1, 1);
 const x0 = fc.double({ min: 0, max: 3000, noNaN: true });
 
-// The hip is at px (mirrored by facing); a foot's world x is px + facing * scale * local x.
 const footWorldX = (px: number, f: number, sd: -1 | 1) => px + f * SCALE * gait(px * f, sd, SCALE).x;
 
 describe('gait', () => {
@@ -84,7 +83,6 @@ describe('running cycle', () => {
       );
     expect(kick).toBeGreaterThan(LEG * 0.75);
     expect(kick).toBeLessThan(LEG * 1.0);
-    // at the top of the pull the foot is close to the hip, not behind or ahead of it
     const s = strideLength(SCALE);
     const top = Array.from({ length: 200 }, (_, i) => gait((i / 200) * s, -1, SCALE)).reduce((a, b) =>
       b.y < a.y ? b : a
@@ -141,8 +139,8 @@ describe('foot roll', () => {
       })
     );
     const s = strideLength(SCALE);
-    expect(gait(s * 0.001, -1, SCALE, 0).roll).toBeGreaterThan(0.4); // walking lands on the heel
-    expect(gait(s * 0.001, -1, SCALE).roll).toBeLessThan(0); // running lands on the forefoot
+    expect(gait(s * 0.001, -1, SCALE, 0).roll).toBeGreaterThan(0.4);
+    expect(gait(s * 0.001, -1, SCALE).roll).toBeLessThan(0);
     expect(gait(s * 0.35, -1, SCALE).roll).toBeLessThan(-0.4);
   });
 });

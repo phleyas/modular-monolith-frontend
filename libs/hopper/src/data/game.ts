@@ -1,21 +1,20 @@
 import { updateEnemy } from './enemy';
-import { generateLevel, GROUND, LEVEL_H, LEVEL_W, PUZZLE } from './level';
-import type { Box, GameState, Input, Player } from './types';
+import { generateLevel, GROUND, LEVEL_H, LEVEL_W, PORTAL_H, PORTAL_W, PORTAL_X, PUZZLE, SLIME_H } from './level';
+import type { Box, Enemy, GameState, Input, Player, Puzzle } from './types';
 
 export const SWING = 10;
 export const MAX_HEARTS = 3;
 const HURT_FRAMES = 90;
 export const CLIMB_FRAMES = 28;
 const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
-export const HANG_DROP = 26; // hitbox top below the ledge when hanging; the drawn arms reach about this far above it
-export const PORTAL_X = LEVEL_W - 120;
+export const HANG_DROP = 26;
+export { PORTAL_X };
 export const swordBox = (p: Player): Box => ({ x: p.facing > 0 ? p.x + p.w : p.x - 34, y: p.y + 6, w: 34, h: 14 });
 
 export const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 const overlapsAny = (b: Box, others: Box[]) => others.some(o => overlaps(b, o));
 
-// E picks up the cube at your feet, or drops the one you carry in front of you if there is room.
 function toggleGrab(s: GameState, blocked: (c: Box) => boolean) {
   const p = s.player;
   const held = s.cubes.find(c => c.held);
@@ -29,15 +28,14 @@ function toggleGrab(s: GameState, blocked: (c: Box) => boolean) {
   if (!blocked(drop)) Object.assign(held, drop, { held: false, vy: 0 });
 }
 
-// Walking into a free cube pushes it, unless something solid is in the way.
-function pushCube(p: Player, c: Box, blocked: (c: Box) => boolean) {
+function pushCube(s: GameState, c: Box, blocked: (c: Box) => boolean) {
+  const p = s.player;
   if (!p.vx || !overlaps(p, c) || p.y + p.h <= c.y + 4) return;
   const x = c.x;
-  c.x = Math.min(Math.max(c.x + p.vx, PUZZLE.cubeMin), PORTAL_X - c.w);
+  c.x = Math.min(Math.max(c.x + p.vx, 0), LEVEL_W - c.w);
   if (blocked(c)) c.x = x;
 }
 
-// Cubes: carried ones follow the player, the rest can be pushed and fall under gravity.
 function updateCubes(s: GameState, grab: boolean) {
   const p = s.player;
   const fixed = [...s.platforms, s.shelf, ...(s.open ? [] : [s.gate])];
@@ -49,23 +47,23 @@ function updateCubes(s: GameState, grab: boolean) {
       Object.assign(c, { x: p.x + p.w / 2 - c.w / 2, y: p.y - c.h - 2, vy: 0 });
       continue;
     }
-    pushCube(p, c, blocked);
+    pushCube(s, c, blocked);
     c.vy += 0.5;
     c.y += c.vy;
-    for (const b of fixed)
-      if (overlaps(c, b)) {
-        c.y = c.vy > 0 ? b.y - c.h : b.y + b.h;
+    for (const b of fixed) {
+      if (!overlaps(c, b)) continue;
+      if (c.y + c.h - c.vy <= b.y + 1) {
+        c.y = b.y - c.h;
         c.vy = 0;
-      }
+      } else c.x = c.x + c.w / 2 < b.x + b.w / 2 ? b.x - c.w : b.x + b.w;
+    }
   }
 }
 
-// Left/right input builds from a walk into a run; stopping on the ground resets it.
 function updateRun(p: Player, input: Input) {
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   if (p.hang) {
     if (p.climb) {
-      // heave up the wall first, then swing the body over the edge
       const c = p.climb;
       const u = ++c.t / CLIMB_FRAMES;
       p.y = c.y0 + (c.y - c.y0) * ease(u / 0.7);
@@ -74,7 +72,7 @@ function updateRun(p: Player, input: Input) {
       p.vx = p.vy = 0;
       return;
     }
-    if (dir && dir !== p.facing) p.hang = 0; // pushing away lets go
+    if (dir && dir !== p.facing) p.hang = 0;
     else {
       p.hang++;
       Object.assign(p, { vx: 0, vy: 0, run: 0 });
@@ -85,7 +83,6 @@ function updateRun(p: Player, input: Input) {
   else if (p.ground) p.run = 0;
   p.vx = dir * 3.5 * (0.4 + 0.6 * p.run);
   if (p.vx) p.facing = Math.sign(p.vx);
-  // eases 0 -> 1 while walking on the ground, so the animation blends instead of snapping
   p.walk += ((p.ground && p.vx !== 0 ? 1 : 0) - p.walk) * 0.2;
   if (input.jump && p.ground) {
     p.vy = -11;
@@ -94,12 +91,11 @@ function updateRun(p: Player, input: Input) {
   p.vy += 0.5;
 }
 
-// Moves the player one frame against the solid boxes, horizontally then vertically.
 function movePlayer(s: GameState, input: Input) {
   const p = s.player;
   p.x = Math.max(0, p.x + p.vx);
   updateCubes(s, input.grab);
-  if (p.climb) return; // the mantle moves through the ledge on purpose; collisions would shove the player out
+  if (p.climb) return;
   const solids = [...s.platforms, s.shelf, ...s.cubes.filter(c => !c.held), ...(s.open ? [] : [s.gate])];
   for (const b of solids) if (overlaps(p, b)) p.x = p.vx > 0 ? b.x - p.w : b.x + b.w;
   p.y += p.vy;
@@ -116,7 +112,6 @@ function movePlayer(s: GameState, input: Input) {
   else grabLedge(s, (input.right ? 1 : 0) - (input.left ? 1 : 0));
 }
 
-// After a short hang, jump or pushing into the ledge mantles onto it; if something is overhead you stay hanging.
 function mantle(s: GameState, input: Input) {
   const p = s.player;
   if (p.hang < 6 || !(input.jump || (p.facing > 0 ? input.right : input.left))) return;
@@ -129,15 +124,13 @@ function mantle(s: GameState, input: Input) {
   p.climb = { x0: p.x, y0: p.y, x: up.x, y: up.y, t: 0 };
 }
 
-// Falling beside a platform's edge with the hands level with its top, while pushing into it, grabs the ledge.
 function grabLedge(s: GameState, dir: number) {
   const p = s.player;
   if (p.ground || p.vy <= 0) return;
   for (const b of [...s.platforms, s.shelf]) {
-    // reaches toward whichever side is pushed, or the facing side if none; a wider window than a pixel-perfect edge
     const side = dir || p.facing;
     const gap = side > 0 ? b.x - (p.x + p.w) : p.x - (b.x + b.w);
-    const reach = p.y - b.y - HANG_DROP; // how far the hands have dropped past the ledge top
+    const reach = p.y - b.y - HANG_DROP;
     if (gap >= -6 && gap <= 14 && reach >= -14 && reach <= 10 + p.vy) {
       const x = side > 0 ? b.x - p.w : b.x + b.w;
       Object.assign(p, { hang: 1, facing: side, vx: 0, vy: 0, x, y: b.y + HANG_DROP });
@@ -158,7 +151,17 @@ function swingSword(s: GameState, attack: boolean) {
     }
 }
 
-// Slimes act, and touching one costs a heart (then brief invulnerability) unless you land on it from above.
+function fall(e: Enemy, platforms: Box[]) {
+  const bottom = e.y + e.h;
+  e.vy += 0.5;
+  e.y += e.vy;
+  for (const b of platforms)
+    if (e.vy > 0 && bottom <= b.y + 1 && overlaps(e, b)) {
+      e.y = b.y - e.h;
+      e.vy = 0;
+    }
+}
+
 function updateEnemies(s: GameState) {
   const p = s.player;
   if (p.hurt > 0) p.hurt--;
@@ -166,6 +169,7 @@ function updateEnemies(s: GameState) {
   for (const e of s.enemies) {
     if (e.dead) continue;
     updateEnemy(e, p, s.cooldown <= 0);
+    fall(e, s.platforms);
     if (e.x < 0 || overlapsAny(e, walls)) e.dir = -e.dir;
     if (!overlaps(p, e)) continue;
     if (p.vy > 0 && p.y + p.h - e.y < 16) {
@@ -196,7 +200,6 @@ function collect(s: GameState) {
   }
 }
 
-// Mutates `s` in place; called once per frame.
 export function step(s: GameState, input: Input): void {
   if (s.status !== 'play') return;
   const p = s.player;
@@ -207,13 +210,13 @@ export function step(s: GameState, input: Input): void {
   updateEnemies(s);
   collect(s);
   if (p.y > LEVEL_H + 60) s.status = 'dead';
-  // the portal is sealed until the key gem is collected
-  if (!s.key.got) p.x = Math.min(p.x, PORTAL_X);
-  else if (p.x > PORTAL_X) s.status = 'win';
+  const portal = { x: s.portalX, y: s.portalY - PORTAL_H, w: PORTAL_W, h: PORTAL_H };
+  if (s.key.got && p.ground && overlaps(p, portal)) s.status = 'win';
 }
 
-export function initialState(seed = Math.floor(Math.random() * 2 ** 32)): GameState {
-  const level = generateLevel(seed);
+const plateY = (plate: Box, i: number, pz: Puzzle) => (i === 0 ? pz.plateY ?? plate.y : pz.shelf.y - plate.h);
+
+export function initialState(seed = Math.floor(Math.random() * 2 ** 32), level = generateLevel(seed)): GameState {
   return {
     player: {
       x: 50,
@@ -231,11 +234,12 @@ export function initialState(seed = Math.floor(Math.random() * 2 ** 32)): GameSt
       hang: 0,
     },
     platforms: level.platforms,
-    enemies: level.slimeXs.map((x, i) => ({
+    enemies: level.slimes.map(({ x, y }, i) => ({
       x,
-      y: GROUND - 24,
+      y,
       w: 24,
-      h: 24,
+      h: SLIME_H,
+      vy: 0,
       vx: -(0.5 + (i % 3) * 0.2),
       speed: 0.5 + (i % 3) * 0.2,
       dir: -1,
@@ -246,11 +250,13 @@ export function initialState(seed = Math.floor(Math.random() * 2 ** 32)): GameSt
     })),
     coins: level.gems.map(({ x, y }) => ({ x, y, w: 16, h: 16, got: false })),
     key: { ...level.key, w: 20, h: 20, got: false },
-    cubes: PUZZLE.cubes.map(c => ({ ...c })),
-    plates: PUZZLE.plates.map(c => ({ ...c })),
-    shelf: { ...PUZZLE.shelf },
+    portalX: level.portalX,
+    portalY: level.portalY,
+    cubes: PUZZLE.cubes.map((c, i) => ({ ...c, ...level.puzzle.cubes[i] })),
+    plates: PUZZLE.plates.map((c, i) => ({ ...c, x: level.puzzle.plateX[i], y: plateY(c, i, level.puzzle) })),
+    shelf: { ...PUZZLE.shelf, ...level.puzzle.shelf },
     grabbed: false,
-    gate: { ...PUZZLE.gate },
+    gate: { ...PUZZLE.gate, x: level.puzzle.gateX },
     open: false,
     cooldown: 0,
     score: 0,

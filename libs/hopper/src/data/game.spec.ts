@@ -15,14 +15,13 @@ const input = fc.record({
 });
 const inputs = fc.array(input, { maxLength: 300 });
 
-// Jump at full running speed from `x` on top of `fromY`, holding Right for `hold` frames; true if we land on `to`.
 const jumpLands = (sim: GameState, fromY: number, x: number, hold: number, to: Box) => {
   const p = sim.player;
   Object.assign(p, { x, y: fromY - p.h, vx: 0, vy: 0, ground: true, run: 1, hang: 0, climb: undefined });
   sim.status = 'play';
   for (let f = 0; f < 120; f++) {
     step(sim, { ...idle, right: f < hold, jump: f === 0 });
-    if (p.hang && p.y === to.y + HANG_DROP) return true; // caught its ledge
+    if (p.hang && p.y === to.y + HANG_DROP) return true;
     if (p.ground && p.y + p.h === to.y) return p.x + p.w > to.x && p.x < to.x + to.w;
   }
   return false;
@@ -40,7 +39,7 @@ describe('level generation', () => {
   it('keeps everything inside the level, above the ground and in order', () => {
     fc.assert(
       fc.property(seed, s => {
-        const { platforms, gems, slimeXs } = generateLevel(s);
+        const { platforms, gems, slimes } = generateLevel(s);
         expect(platforms.length).toBeGreaterThan(10);
         const [ground, ...rest] = platforms;
         expect(ground.kind).toBe('ground');
@@ -51,7 +50,7 @@ describe('level generation', () => {
           if (i > 0) expect(p.x).toBeGreaterThan(rest[i - 1].x + rest[i - 1].w);
         });
         for (const g of gems) expect(rest.some(p => g.x >= p.x && g.x <= p.x + p.w && g.y < p.y)).toBe(true);
-        for (const x of slimeXs) expect(x).toBeLessThan(LEVEL_W);
+        for (const sl of slimes) expect(sl.x).toBeLessThan(LEVEL_W);
       })
     );
   });
@@ -92,7 +91,6 @@ describe('level generation', () => {
         sim.enemies = [];
         const ps = sim.platforms;
         for (let i = 1; i < ps.length; i++) {
-          // worst case: from the far edge of the previous platform, or 80px left of the first one on the ground
           const fromY = i === 1 ? GROUND : ps[i - 1].y;
           const x = i === 1 ? ps[1].x - 80 : ps[i - 1].x + ps[i - 1].w - 24;
           const ok = Array.from({ length: 60 }, (_, hold) => hold).some(h => jumpLands(sim, fromY, x, h, ps[i]));
@@ -203,7 +201,6 @@ describe('step', () => {
         const gems = state.coins.filter(c => c.got).length;
         const kills = state.enemies.filter(e => e.dead).length;
         const rest = state.score - gems * 10;
-        // every kill is worth 50 or 100, so the remainder is bounded by them
         expect(rest).toBeGreaterThanOrEqual(kills * 50);
         expect(rest).toBeLessThanOrEqual(kills * 100);
       })
@@ -265,7 +262,6 @@ describe('step', () => {
     );
   });
 
-  // A lone slime on flat ground, facing `dir`, with the player `dist` px away on the given side.
   const duel = (s: number, slimeDir: number, side: number, dist: number) => {
     const state = initialState(s);
     const p = state.player;
@@ -300,7 +296,6 @@ describe('step', () => {
   it('a slime facing away from a distant player does not notice or follow', () => {
     fc.assert(
       fc.property(seed, fc.constantFrom(-1, 1), fc.integer({ min: 120, max: 260 }), (s, side, dist) => {
-        // the slime stands on `side` of the player and walks further that way, away from them
         const { state, e } = duel(s, side, side, dist);
         step(state, idle);
         expect(e.mode).toBe('patrol');
@@ -312,12 +307,10 @@ describe('step', () => {
   it('a slime facing a player in sight starts chasing, and loses interest after they leave', () => {
     fc.assert(
       fc.property(seed, fc.constantFrom(-1, 1), fc.integer({ min: 120, max: 260 }), (s, side, dist) => {
-        // the slime faces the player, who is in sight
         const { state, e, p } = duel(s, -side, side, dist);
         step(state, idle);
         expect(e.mode).toBe('chase');
         expect(e.alert).toBeGreaterThan(0);
-        // the player teleports far away and above; the slime should give up
         p.x = 3000;
         for (let i = 0; i < 150; i++) step(state, { ...idle });
         expect(e.mode === 'patrol' || e.mode === 'recover').toBe(true);
@@ -351,7 +344,6 @@ describe('step', () => {
           if (seen[seen.length - 1] !== e.mode) seen.push(e.mode);
         }
         const strike = seen.filter(m => ['windup', 'lunge', 'recover'].includes(m));
-        // phases only ever appear in order
         const order = ['windup', 'lunge', 'recover'];
         strike.forEach((m, i) => i > 0 && expect(order.indexOf(m)).toBeGreaterThan(order.indexOf(strike[i - 1])));
       })
@@ -371,15 +363,15 @@ describe('step', () => {
     );
   });
 
-  it('the portal is sealed without the key gem and wins with it', () => {
+  it('the sealed portal can be walked past, and stepping into it with the key gem wins', () => {
     fc.assert(
-      fc.property(seed, fc.integer({ min: PORTAL_X + 1, max: LEVEL_W }), (s, x) => {
+      fc.property(seed, fc.integer({ min: PORTAL_X - 10, max: PORTAL_X + 50 }), (s, x) => {
         const sealed = initialState(s);
         sealed.enemies = [];
         Object.assign(sealed.player, { x, y: GROUND - sealed.player.h, ground: true });
-        step(sealed, idle);
+        for (let f = 0; f < 30; f++) step(sealed, { ...idle, right: true });
         expect(sealed.status).toBe('play');
-        expect(sealed.player.x).toBeLessThanOrEqual(PORTAL_X);
+        expect(sealed.player.x).toBeGreaterThan(x);
 
         const open = initialState(s);
         open.enemies = [];
@@ -516,7 +508,7 @@ describe('cube puzzle', () => {
     );
   });
 
-  it('cubes never leave the chamber and always rest on something', () => {
+  it('cubes never leave the level and always rest on something', () => {
     fc.assert(
       fc.property(seed, inputs, (s, ins) => {
         const state = room(s);
@@ -524,7 +516,7 @@ describe('cube puzzle', () => {
           step(state, i);
           for (const c of state.cubes) {
             expect(c.x).toBeGreaterThanOrEqual(2740 - 30);
-            expect(c.x).toBeLessThan(PORTAL_X);
+            expect(c.x + c.w).toBeLessThanOrEqual(LEVEL_W);
             expect(c.y + c.h).toBeLessThanOrEqual(GROUND);
           }
         }
@@ -538,7 +530,6 @@ describe('ledge grab', () => {
     const s = initialState(1);
     s.enemies = [];
     s.platforms = [s.platforms[0], { x: 500, y: 200, w: 100, h: 16, kind: 'stone' }];
-    // falling just left of the platform, hands (26px above the hitbox top) just below its top edge
     Object.assign(s.player, { x: 500 - 24 - 3, y: 229, vx: 0, vy: 3, ground: false, facing: 1, hang: 0 });
     return s;
   };

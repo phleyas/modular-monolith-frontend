@@ -1,18 +1,16 @@
-import type { Platform, PlatformKind } from './types';
+import type { Platform, PlatformKind, Puzzle } from './types';
 
 export const GROUND = 1050;
 export const LEVEL_W = 3200;
 export const LEVEL_H = 1080;
-const BLOCK = 32;
+export const BLOCK = 32;
 const MIN_TOP = 80;
 const MAX_RISE = 80;
 const MAX_DROP = 100;
 const MAX_GAP = 110;
-const PEAK = 400; // how far above the start the path climbs at its highest point
-const WANDER = 40; // random drift around the climb
+const PEAK = 400;
+const WANDER = 40;
 
-// Test chamber at the end of the level. The shelf is higher than a jump, so a cube must be carried under it as a
-// step; the second cube is carried up to the shelf's plate, the first one goes on the ground plate. Both plates open the gate.
 export const SHELF_Y = GROUND - 130;
 export const PUZZLE = {
   cubes: [
@@ -26,11 +24,9 @@ export const PUZZLE = {
   ],
   gate: { x: 3010, y: 0, w: 16, h: GROUND },
   key: { x: 3040, y: GROUND - 40 },
-  cubeMin: 2740,
 };
 
-// Size in blocks (w) and height in px (h) per kind; weights are the chance of each kind.
-const KINDS: { kind: PlatformKind; blocks: [number, number]; h: number; weight: number }[] = [
+export const KINDS: { kind: PlatformKind; blocks: [number, number]; h: number; weight: number }[] = [
   { kind: 'stone', blocks: [2, 4], h: BLOCK / 2, weight: 3 },
   { kind: 'moss', blocks: [2, 3], h: BLOCK / 2, weight: 2 },
   { kind: 'ice', blocks: [2, 4], h: BLOCK / 2, weight: 2 },
@@ -45,14 +41,27 @@ function pickKind(r: number) {
   return KINDS.find(k => (n -= k.weight) < 0) ?? KINDS[0];
 }
 
+export const DEFAULT_PUZZLE: Puzzle = {
+  cubes: PUZZLE.cubes.map(({ x, y }) => ({ x, y })),
+  shelf: { x: PUZZLE.shelf.x, y: PUZZLE.shelf.y },
+  plateX: PUZZLE.plates.map(p => p.x),
+  gateX: PUZZLE.gate.x,
+};
+
+export const PORTAL_X = LEVEL_W - 120;
+export const PORTAL_H = 100;
+export const PORTAL_W = 60;
+
 export interface Level {
   platforms: Platform[];
   gems: { x: number; y: number }[];
   key: { x: number; y: number };
-  slimeXs: number[];
+  slimes: { x: number; y: number }[];
+  portalX: number;
+  portalY: number;
+  puzzle: Puzzle;
 }
 
-// mulberry32: small seedable PRNG so a level can be reproduced from its seed.
 export function rng(seed: number) {
   let a = seed >>> 0;
   return () => {
@@ -63,20 +72,47 @@ export function rng(seed: number) {
   };
 }
 
-// Each platform is placed within jump range (MAX_RISE up, MAX_DROP down, MAX_GAP across) of the one before it,
-// and the first within range of the ground, so every platform is reachable by induction.
-// The path climbs toward a peak and descends again, so the level uses the height instead of hugging the ground.
+const groundPlatform = (): Platform => ({ x: 0, y: GROUND, w: LEVEL_W, h: 30, kind: 'ground' });
+
+export const SLIME_H = 24;
+export const slimePoint = (s: number | { x: number; y: number }) =>
+  typeof s === 'number' ? { x: s, y: GROUND - SLIME_H } : { ...s };
+
+export const customLevel = (
+  d: Pick<Level, 'platforms' | 'gems'> & { slimeXs: (number | { x: number; y: number })[] } & Partial<
+      Pick<Level, 'key' | 'portalX' | 'portalY' | 'puzzle'>
+    >
+): Level => ({
+  platforms: [groundPlatform(), ...d.platforms.map(p => ({ ...p }))],
+  gems: d.gems.map(g => ({ ...g })),
+  slimes: d.slimeXs.map(slimePoint),
+  key: { ...(d.key ?? PUZZLE.key) },
+  portalX: d.portalX ?? PORTAL_X,
+  portalY: d.portalY ?? GROUND,
+  puzzle: structuredClone(d.puzzle ?? DEFAULT_PUZZLE),
+});
+
+export const finaleAt = (dx: number): Pick<Level, 'key' | 'portalX' | 'portalY' | 'puzzle'> => ({
+  key: { x: PUZZLE.key.x + dx, y: PUZZLE.key.y },
+  portalX: PORTAL_X + dx,
+  portalY: GROUND,
+  puzzle: {
+    cubes: DEFAULT_PUZZLE.cubes.map(c => ({ x: c.x + dx, y: c.y })),
+    shelf: { x: DEFAULT_PUZZLE.shelf.x + dx, y: DEFAULT_PUZZLE.shelf.y },
+    plateX: DEFAULT_PUZZLE.plateX.map(x => x + dx),
+    gateX: DEFAULT_PUZZLE.gateX + dx,
+  },
+});
+
 export function generateLevel(seed: number): Level {
   const rnd = rng(seed);
-  const platforms: Platform[] = [{ x: 0, y: GROUND, w: LEVEL_W, h: 30, kind: 'ground' }];
+  const platforms: Platform[] = [groundPlatform()];
   const gems: Level['gems'] = [];
   let x = 200 + rnd() * 100;
   let prevTop = GROUND;
   while (x < LEVEL_W - 700) {
     const k = pickKind(rnd());
     const w = (k.blocks[0] + Math.floor(rnd() * (k.blocks[1] - k.blocks[0] + 1))) * BLOCK;
-    // the path climbs toward a peak mid-level and comes back down, drifting around that arc; each step stays within
-    // jump range (rise) or a safe drop
     const wanted = GROUND - 90 - PEAK * Math.sin((Math.PI * x) / (LEVEL_W - 700)) + (rnd() - 0.5) * 2 * WANDER;
     const step = Math.min(MAX_DROP, Math.max(-MAX_RISE, wanted - prevTop));
     const top = Math.round(Math.min(GROUND - 90, Math.max(MIN_TOP, prevTop + step)));
@@ -85,7 +121,8 @@ export function generateLevel(seed: number): Level {
     x += w + 50 + rnd() * (MAX_GAP - 50);
     prevTop = top;
   }
-  const slimeXs: number[] = [];
-  for (let sx = 450 + rnd() * 100; sx < LEVEL_W - 300; sx += 160 + rnd() * 140) slimeXs.push(Math.round(sx));
-  return { platforms, gems, slimeXs, key: PUZZLE.key };
+  const slimes: Level['slimes'] = [];
+  for (let sx = 450 + rnd() * 100; sx < LEVEL_W - 300; sx += 160 + rnd() * 140)
+    slimes.push({ x: Math.round(sx), y: GROUND - SLIME_H });
+  return { platforms, gems, slimes, key: PUZZLE.key, portalX: PORTAL_X, portalY: GROUND, puzzle: DEFAULT_PUZZLE };
 }

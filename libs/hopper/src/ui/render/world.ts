@@ -1,4 +1,4 @@
-import { GROUND, LEVEL_W } from '../../data/level';
+import { GROUND } from '../../data/level';
 import { BODY } from './body';
 import { BLADE, bladeY, KOIGUCHI, SHOULDER, solveArm, swordPose } from './sword';
 import { armPose, gait, solveLeg, strideLength } from './gait';
@@ -7,7 +7,7 @@ import type { Box, Coin, Cube, Enemy, GameState, Platform, Player } from '../../
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
-const STYLE = {
+export const STYLE = {
   ground: { top: '#5a5a82', bottom: '#2c2c48', edge: '#7de2d1' },
   stone: { top: '#5a5a82', bottom: '#2c2c48', edge: '#7de2d1' },
   slab: { top: '#6b5b7b', bottom: '#352a45', edge: '#e8a0bf' },
@@ -49,7 +49,6 @@ function drawPlatform(g: CanvasRenderingContext2D, b: Platform, t: number) {
   if (kind === 'ground') return;
   g.fillStyle = 'rgba(255,255,255,0.35)';
   g.fillRect(x, y, w, 1);
-  // underside shadow so floating platforms read as separate from the background
   g.fillStyle = 'rgba(0,0,0,0.25)';
   g.fillRect(x + 2, y + h, w - 4, 3);
 }
@@ -61,7 +60,6 @@ export function drawPlatforms(g: CanvasRenderingContext2D, platforms: Platform[]
 export function drawGems(g: CanvasRenderingContext2D, coins: Coin[], t: number) {
   for (const c of coins) {
     if (c.got) continue;
-    // bob, and spin about the vertical axis (width follows |cos|) with a glint as it turns face-on
     const spin = Math.cos(t / 18 + c.x * 0.05);
     const r = 7;
     const rx = r * (0.25 + 0.75 * Math.abs(spin));
@@ -83,7 +81,6 @@ export function drawGems(g: CanvasRenderingContext2D, coins: Coin[], t: number) 
   }
 }
 
-// crouch while winding up, stretch while lunging, droop while dazed; eased so mode changes don't snap
 const squishes = new WeakMap<Enemy, number>();
 function slimeSquish(e: Enemy, t: number) {
   const fixed = { windup: -7, lunge: 5, recover: -3 }[e.mode as 'windup' | 'lunge' | 'recover'];
@@ -115,7 +112,7 @@ export function drawSlimes(g: CanvasRenderingContext2D, enemies: Enemy[], t: num
     const cx = e.x + e.w / 2 + (e.mode === 'windup' ? Math.sin(t * 2.3) * 1.2 : 0);
     const base = e.y + e.h;
     const top = base - 22 - squish;
-    const hw = 14 - squish * 0.6; // squash wider, stretch thinner
+    const hw = 14 - squish * 0.6;
 
     g.fillStyle = 'rgba(0,0,0,0.35)';
     g.beginPath();
@@ -150,7 +147,6 @@ export function drawSlimes(g: CanvasRenderingContext2D, enemies: Enemy[], t: num
     g.ellipse(cx - 6, top + 7, 3, 2, -0.5, 0, Math.PI * 2);
     g.fill();
 
-    // angry eyes shifted toward the walking direction, slanted brows, little fangs
     const ex = cx + dir * 2;
     g.fillStyle = '#fff';
     g.beginPath();
@@ -205,29 +201,45 @@ export function drawPuzzle(g: CanvasRenderingContext2D, s: GameState, t: number)
   const { plates, gate, cubes, open } = s;
   const color = open ? '#7de2d1' : '#ff9d3d';
   drawPlatform(g, s.shelf, t);
-  plates.forEach(pl => {
-    const pressed = cubes.some(c => !c.held && overlaps(c, pl));
+  const pressed = plates.map(pl => cubes.some(c => !c.held && overlaps(c, pl)));
+  plates.forEach((pl, i) => {
     g.fillStyle = '#23262b';
     g.fillRect(pl.x - 4, pl.y + 2, pl.w + 8, 4);
-    g.fillStyle = pressed ? '#7de2d1' : '#c9731f';
+    g.fillStyle = pressed[i] ? '#7de2d1' : '#c9731f';
     g.shadowColor = g.fillStyle;
-    g.shadowBlur = pressed ? 12 : 0;
-    g.fillRect(pl.x, pl.y + (pressed ? 3 : 0), pl.w, pressed ? 3 : 4);
+    g.shadowBlur = pressed[i] ? 12 : 0;
+    g.fillRect(pl.x, pl.y + (pressed[i] ? 3 : 0), pl.w, pressed[i] ? 3 : 4);
     g.shadowBlur = 0;
   });
-  // glowing wire from each plate to the gate
-  g.strokeStyle = color;
-  g.globalAlpha = open ? 0.9 : 0.35;
+  const sx = s.shelf.x + s.shelf.w - 4;
+  const wires = [
+    [
+      [plates[0].x + plates[0].w, plates[0].y + plates[0].h - 1],
+      [plates[0].x + plates[0].w, GROUND - 1],
+      [gate.x + gate.w / 2, GROUND - 1],
+    ],
+    [
+      [plates[1].x + plates[1].w, plates[1].y + 6],
+      [sx, plates[1].y + 6],
+      [sx, GROUND - 1],
+      [gate.x + gate.w / 2, GROUND - 1],
+    ],
+    [
+      [gate.x + gate.w / 2, GROUND - 1],
+      [s.portalX + 30, GROUND - 1],
+      [s.portalX + 30, s.portalY - 1],
+    ],
+  ];
+  const lit = [pressed[0], pressed[1], s.key.got];
+  const off = ['#ff9d3d', '#ff9d3d', '#e0566b'];
   g.lineWidth = 2;
-  g.beginPath();
-  g.moveTo(plates[0].x + plates[0].w, GROUND - 1);
-  g.lineTo(gate.x + gate.w / 2, GROUND - 1);
-  g.moveTo(plates[1].x + plates[1].w, plates[1].y + 6);
-  g.lineTo(s.shelf.x + s.shelf.w - 4, plates[1].y + 6);
-  g.lineTo(s.shelf.x + s.shelf.w - 4, s.shelf.y + s.shelf.h);
-  g.moveTo(s.shelf.x + s.shelf.w - 4, GROUND - 1);
-  g.lineTo(gate.x + gate.w / 2, GROUND - 1);
-  g.stroke();
+  wires.forEach((pts, i) => {
+    g.strokeStyle = lit[i] ? '#7de2d1' : off[i];
+    g.globalAlpha = lit[i] ? 0.9 : 0.35;
+    g.beginPath();
+    pts.forEach(([x, y], j) => (j ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.stroke();
+  });
   g.globalAlpha = 1;
   g.fillStyle = '#33383e';
   g.fillRect(gate.x - 4, gate.y, gate.w + 8, 8);
@@ -271,14 +283,36 @@ export function drawKeyGem(g: CanvasRenderingContext2D, key: Coin, t: number) {
   g.restore();
 }
 
-export function drawPortal(g: CanvasRenderingContext2D, t: number, open: boolean) {
-  const px = LEVEL_W - 90;
+export function drawPortal(
+  g: CanvasRenderingContext2D,
+  t: number,
+  open: boolean,
+  portalX: number,
+  floor: number,
+  enter = 0
+) {
+  const px = portalX + 30;
+  const cy = floor - 40;
+  if (enter > 0.4) {
+    const k = (enter - 0.4) / 0.6;
+    g.strokeStyle = '#7de2d1';
+    g.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      const r = (k * 1.6 - i * 0.3) % 1;
+      if (r <= 0 || k * 1.6 < i * 0.3) continue;
+      g.globalAlpha = (1 - r) * 0.8;
+      g.beginPath();
+      g.ellipse(px, cy, 22 + r * 26, 40 + r * 34, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
   const color = open ? '#7de2d1' : '#e0566b';
   g.strokeStyle = color;
   g.lineWidth = 5;
   g.fillStyle = open ? `rgba(125,226,209,${0.25 + Math.sin(t / 15) * 0.1})` : 'rgba(224,86,107,0.18)';
   g.beginPath();
-  g.ellipse(px, GROUND - 40, 22, 40, 0, 0, Math.PI * 2);
+  g.ellipse(px, cy, 22, 40, 0, 0, Math.PI * 2);
   g.shadowColor = color;
   g.shadowBlur = open ? 20 : 8;
   g.fill();
@@ -287,30 +321,28 @@ export function drawPortal(g: CanvasRenderingContext2D, t: number, open: boolean
   if (open) {
     g.lineWidth = 2;
     g.beginPath();
-    g.ellipse(px, GROUND - 40, 12, 26, 0, t / 20, t / 20 + Math.PI * 1.4);
+    g.ellipse(px, cy, 12, 26, 0, t / 20, t / 20 + Math.PI * 1.4);
     g.stroke();
     g.globalAlpha = 0.5;
     g.beginPath();
-    g.ellipse(px, GROUND - 40, 17, 34, 0, -t / 14, -t / 14 + Math.PI);
+    g.ellipse(px, cy, 17, 34, 0, -t / 14, -t / 14 + Math.PI);
     g.stroke();
     g.globalAlpha = 1;
-    // motes drawn inward toward the centre
     g.fillStyle = '#d8fff8';
     for (let i = 0; i < 6; i++) {
       const k = 1 - ((t / 60 + i / 6) % 1);
       const a = i * 2.4 + t / 50;
       g.globalAlpha = 1 - k;
-      g.fillRect(px + Math.cos(a) * 30 * k - 1, GROUND - 40 + Math.sin(a) * 50 * k - 1, 2, 2);
+      g.fillRect(px + Math.cos(a) * 30 * k - 1, cy + Math.sin(a) * 50 * k - 1, 2, 2);
     }
     g.globalAlpha = 1;
     return;
   }
-  // padlock
   g.fillStyle = color;
-  g.fillRect(px - 8, GROUND - 42, 16, 12);
+  g.fillRect(px - 8, cy - 2, 16, 12);
   g.lineWidth = 3;
   g.beginPath();
-  g.arc(px, GROUND - 42, 5, Math.PI, 0);
+  g.arc(px, cy - 2, 5, Math.PI, 0);
   g.stroke();
 }
 
@@ -320,11 +352,6 @@ function poly(g: CanvasRenderingContext2D, pts: number[][]) {
   g.closePath();
 }
 
-// Wraith: a hunched, forward-leaning figure. Knee-bent legs keep a foot planted, the upper body hunches
-// over the hips (more when running, tilting back when rising), and long cloth strips stream behind.
-// Two-segment arm from the shoulder (sx, sy); angles are from straight down, positive forward.
-// Bony hand pointing along `dir` (from straight down): a small palm, four tapering fingers that curl at the
-// tip and fan out as `open` goes 0 -> 1, and a thumb on the side facing forward.
 function drawHand(g: CanvasRenderingContext2D, x: number, y: number, dir: number, open: number) {
   g.save();
   g.translate(x, y);
@@ -354,7 +381,6 @@ function drawHand(g: CanvasRenderingContext2D, x: number, y: number, dir: number
     g.lineTo(mx + Math.sin(base + curl) * len * 0.5, my + Math.cos(base + curl) * len * 0.5);
     g.stroke();
   });
-  // thumb
   g.lineWidth = 0.9;
   g.beginPath();
   g.moveTo(1.4, 0.3);
@@ -378,7 +404,6 @@ function drawArm(
   const hy = ey + Math.cos(lower) * BODY.foreArm;
   g.lineCap = 'round';
   g.strokeStyle = color;
-  // deltoid cap, then a thick upper arm with a bicep bulge and a slimmer forearm
   g.fillStyle = color;
   g.beginPath();
   g.arc(sx, sy, 2.7, 0, Math.PI * 2);
@@ -398,7 +423,6 @@ function drawArm(
   g.moveTo(ex, ey);
   g.lineTo(hx, hy);
   g.stroke();
-  // cuff: a light band just above the wrist
   g.strokeStyle = '#5a6068';
   g.lineWidth = 3.6;
   g.beginPath();
@@ -412,15 +436,11 @@ function drawArm(
 
 const SCALE = 0.92;
 
-// Walk and run are separate movements: below 35% of the speed ramp it is a walk, above 75% a run, with a short
-// blend between.
 const gaitBlend = (r: number) => {
   const k = Math.min(1, Math.max(0, (r - 0.35) / 0.4));
   return k * k * (3 - 2 * k);
 };
 
-// Stride phase in cycles, advanced by distance walked so planted feet stay still while the stride length changes
-// with `run`. Kept per player object, since drawPlayer is called once per frame.
 const cycles = new WeakMap<object, { x: number; cycle: number }>();
 function cycleOf(p: Player) {
   const c = cycles.get(p) ?? { x: p.x, cycle: 0 };
@@ -433,7 +453,6 @@ function cycleOf(p: Player) {
 const HIP_STAND = BODY.standHip;
 const HEM_LAG = 7;
 
-// Landing impact 0..1 from the fall speed, decaying over a few frames.
 const impacts = new WeakMap<object, { vy: number; air: boolean; k: number }>();
 function impactOf(p: Player) {
   const s = impacts.get(p) ?? { vy: 0, air: false, k: 0 };
@@ -445,17 +464,13 @@ function impactOf(p: Player) {
   return s.k;
 }
 
-// Slash effect: replay the cut a few frames back and fill the swept area, so a bright crescent follows the
-// blade. Drawn in the player's frame, so it moves with the player (shortcut: no world-space trail).
 function drawSlash(g: CanvasRenderingContext2D, cooldown: number) {
   const AGES = 16;
   const all = Array.from({ length: AGES + 1 }, (_, i) => swordPose(cooldown + i * 0.5));
   const past = all.filter(s => s.cutting);
   if (past.length <= 2) return;
-  // once the cut has passed, the newest cutting pose is in the past: fade the whole trail out with that lag
   const fade = 1 - all.findIndex(s => s.cutting) / AGES;
   const at = (s: typeof past[number], l: number) => [s.hand.x + Math.cos(s.theta) * l, s.hand.y + bladeY(s.theta, l)];
-  // one crescent: the tip's path is the sharp outer edge, the inner edge falls away to a point behind it
   const n = past.length;
   const age = (i: number) => 1 - i / (n - 1);
   const outer = past.map(s => at(s, BLADE + 8));
@@ -479,7 +494,6 @@ function drawSlash(g: CanvasRenderingContext2D, cooldown: number) {
   g.restore();
 }
 
-// in the slash (hipShift not null) the front foot steps forward with the hips, lifting mid-step, and the back foot is dragged up
 function groundLeg(dist: number, side: -1 | 1, run: number, walk: number, hipShift: number | null) {
   const g0 = gait(dist, side, SCALE, run);
   const shift = hipShift ?? 0;
@@ -490,10 +504,8 @@ function groundLeg(dist: number, side: -1 | 1, run: number, walk: number, hipShi
   return { ...solveLeg(fx, fy), side, roll: g0.roll * walk };
 }
 
-// 0..1 progress of a mantle, undefined unless the player is pulling up
 const climbOf = (p: Player) => (p.climb ? p.climb.t / CLIMB_FRAMES : undefined);
 
-// Where the planted hands are relative to the shoulder (local units), from how far the body has risen and moved forward.
 function gripOf(p: Player) {
   if (!p.climb) return undefined;
   const rise = (p.climb.y0 - p.y) / SCALE;
@@ -503,7 +515,6 @@ function gripOf(p: Player) {
 
 function airLeg(vy: number, side: -1 | 1, hang = false, climb?: number) {
   if (climb !== undefined) {
-    // legs scramble: the front knee comes up onto the ledge, the back leg trails
     const k = Math.min(1, climb / 0.6);
     const front = side === 1;
     return {
@@ -520,10 +531,8 @@ function airLeg(vy: number, side: -1 | 1, hang = false, climb?: number) {
   return { ...solveLeg(fx, fy), side, roll: rising ? -0.4 : 0.3 };
 }
 
-// arms thrown up and back while rising, spread out for balance while falling
 function airArm(vy: number, side: -1 | 1, hang = false, grip?: { x: number; y: number }) {
   if (grip) {
-    // hands stay planted on the ledge while the body rises past them, so the elbows fold back and down
     const sx = side === 1 ? SHOULDER.x : -3;
     return solveArm(
       sx,
@@ -534,13 +543,12 @@ function airArm(vy: number, side: -1 | 1, hang = false, grip?: { x: number; y: n
       BODY.foreArm
     );
   }
-  if (hang) return { upper: side === 1 ? 2.62 : 2.55, lower: side === 1 ? 2.62 : 2.55 }; // hands reach the ledge edge
+  if (hang) return { upper: side === 1 ? 2.62 : 2.55, lower: side === 1 ? 2.62 : 2.55 };
   const front = side === 1;
   if (vy < 0) return { upper: front ? 2.4 : 1.7, lower: front ? 2.9 : 2.2 };
   return { upper: front ? 0.9 : -0.6, lower: front ? 1.3 : -0.9 };
 }
 
-// lean into the run, tip back when rising, forward when falling; near-upright at rest
 function baseHunch(air: boolean, vy: number, breathe: number, run: number, walk: number) {
   if (air) return vy < 0 ? -0.04 : 0.14;
   return lerp(0.05 + breathe * 0.015, 0.38 * run, walk);
@@ -554,7 +562,6 @@ function drawLeg(g: CanvasRenderingContext2D, { knee, foot, side, roll }: Return
   g.moveTo(0, 0);
   g.lineTo(knee.x, knee.y);
   g.stroke();
-  // calf: widest just below the knee, tapering to the ankle
   g.lineWidth = 5.6;
   g.beginPath();
   g.moveTo(knee.x, knee.y);
@@ -580,11 +587,10 @@ function drawLeg(g: CanvasRenderingContext2D, { knee, foot, side, roll }: Return
   ]);
   g.fill();
   g.fillStyle = '#5a6068';
-  g.fillRect(-3, 0.2, 11.5, 1); // sole edge, so the foot reads against the dark ground
+  g.fillRect(-3, 0.2, 11.5, 1);
   g.restore();
 }
 
-// each coat panel's hem swings with the same-side leg and trails behind the motion; at rest it sways a little
 function hemMotion(vy: number, t: number, dist: number, speed: number, run: number, walk: number, air: boolean) {
   const legL = gait(dist - HEM_LAG, -1, SCALE, run).x * walk;
   const legR = gait(dist - HEM_LAG, 1, SCALE, run).x * walk;
@@ -606,7 +612,6 @@ function walkArm(t: number, dist: number, side: -1 | 1, run: number, walk: numbe
 
 type SwordPose = NonNullable<ReturnType<typeof swordPose>> | null;
 
-// The sword rests at the hip: the scabbard points back from the mouth at the front of the hip, hilt forward.
 function drawScabbard(g: CanvasRenderingContext2D, swing: SwordPose) {
   g.save();
   g.translate(swing?.saya ?? KOIGUCHI.x, KOIGUCHI.y);
@@ -624,17 +629,13 @@ function drawScabbard(g: CanvasRenderingContext2D, swing: SwordPose) {
   g.restore();
 }
 
-// The hand leaves the hip, draws forward, and the blade turns flat to cut across the front.
 function drawDrawnBlade(g: CanvasRenderingContext2D, swing: NonNullable<SwordPose>, cooldown: number, hunch: number) {
   const hand = swing.hand;
-  // the torso leans forward when running; keep the cut level by turning the blade back against the lean
   g.save();
   g.translate(hand.x, hand.y);
   g.rotate(-hunch);
   g.translate(-hand.x, -hand.y);
   drawSlash(g, cooldown);
-  // blade: a thin polygon from the hand to the tip, a little thicker as it turns towards the viewer
-  // (the tip travels round an ellipse seen from the side, so it reads as a sweep, not a thrust)
   const l = BLADE * swing.d;
   const tip = [hand.x + Math.cos(swing.theta) * l, hand.y + bladeY(swing.theta, l)];
   const dx = tip[0] - hand.x;
@@ -645,7 +646,6 @@ function drawDrawnBlade(g: CanvasRenderingContext2D, swing: NonNullable<SwordPos
   const ny = (dx / norm) * half;
   g.fillStyle = '#f2fbff';
   g.shadowColor = '#7de2d1';
-  // glow flares while the blade is turning fastest, mid-cut
   g.shadowBlur = 8 + (swing.cutting ? Math.sin(swing.theta) * 10 : 0);
   poly(g, [
     [hand.x + nx, hand.y + ny],
@@ -655,7 +655,6 @@ function drawDrawnBlade(g: CanvasRenderingContext2D, swing: NonNullable<SwordPos
   ]);
   g.fill();
   g.shadowBlur = 0;
-  // hilt and guard behind the hand, along the blade
   g.save();
   g.translate(hand.x, hand.y);
   g.rotate(Math.atan2(dy, dx));
@@ -678,7 +677,6 @@ function drawSword(
 ) {
   drawScabbard(g, swing);
   if (!swing) {
-    // sheathed: the hilt sticks out at the hip and the hand hangs near it
     g.fillStyle = '#23262b';
     g.fillRect(KOIGUCHI.x, KOIGUCHI.y - 1.3, 6, 2.6);
     drawArm(g, shoulder.x, shoulder.y, rest.upper, rest.lower, '#33383e', openness);
@@ -689,7 +687,6 @@ function drawSword(
   drawArm(g, shoulder.x, shoulder.y, arm.upper, arm.lower, '#33383e', 0);
 }
 
-// While the sword moves, the back hand holds the scabbard and pulls it back as the blade is drawn.
 function drawBackArm(
   g: CanvasRenderingContext2D,
   swing: SwordPose,
@@ -701,18 +698,13 @@ function drawBackArm(
   drawArm(g, sx, SHOULDER.y, arm.upper, arm.lower, '#16181c', swing ? 0 : open);
 }
 
-// Wraith: stands tall with a slight forward lean. Legs follow a distance-driven walk cycle with two-bone IK
-// (planted feet don't slide); long cloth strips stream behind.
 export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, cooldown: number) {
   const swing = cooldown > 0 ? swordPose(cooldown) : null;
   const air = !p.ground;
-  // the pelvis drives forward in the slash; the feet follow in a step
   const hipShift = air ? 0 : swing?.hip ?? 0;
   const walk = p.ground ? p.walk : 0;
   const speed = air ? Math.min(1, Math.abs(p.vx) / 3.5) : walk;
   const breathe = Math.sin(t / 25);
-  // Overlapping motion: the legs lead and each upper-body part follows a little later in the cycle, so the
-  // figure flows instead of moving as one block. Phase advances with distance travelled, like the gait.
   const run = gaitBlend(p.run);
   const cycle = cycleOf(p);
   const dist = cycle * strideLength(SCALE, run);
@@ -742,7 +734,6 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   g.ellipse(p.x + p.w / 2, base, air ? 6 : 9, air ? 1.5 : 2, 0, 0, Math.PI * 2);
   g.fill();
 
-  // squash on landing, stretch while rising fast; anchored at the feet
   const impact = impactOf(p);
   const stretch = air ? Math.min(0.08, Math.max(0, -p.vy) * 0.008) : 0;
   const sy = 1 - impact * 0.14 + stretch;
@@ -756,19 +747,15 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   g.lineJoin = 'miter';
   for (const leg of legs) drawLeg(g, leg);
 
-  // upper body, leaning slightly forward from the hips
   g.translate(0, torsoDip);
   g.rotate(hunch);
 
   const open = air ? 1 : 0.3;
   drawBackArm(g, swing, -3 - shoulderShift, armAngles(-1), open);
 
-  // tailored long coat: fitted chest, a defined waist, and a skirt that flares below it. The front is
-  // buttoned from the collar to the waist and opens below, showing the tunic. The skirt edges swing with the legs.
   const hem = 23 - hemLift;
   const waistY = -9;
   const skirtFront = (k: number) => 4 + hemFront * k;
-  // torn, uneven hem: jagged points from the back corner to the front corner, swaying a little
   const rag = Array.from({ length: 13 }, (_, i) => {
     const k = (i + 1) / 14;
     const down = (i % 2 ? -5 : 7) + ((i * 7) % 5) - 2 + Math.sin(t / 90 + i * 2) * 0.9;
@@ -784,7 +771,6 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   ]);
   g.fill();
 
-  // skirt: flares from the waist, back edge trails, front edge opens
   g.fillStyle = '#16181c';
   poly(g, [
     [-6, waistY],
@@ -807,7 +793,6 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   ]);
   g.fill();
 
-  // bodice: shoulders about a head and a half wide, narrowing to the waist
   g.fillStyle = '#2b2e33';
   poly(g, [
     [-5.5, -19],
@@ -831,7 +816,6 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   ]);
   g.fill();
 
-  // lapels: a V from the collar to the top button, and trim down the buttoned front
   g.fillStyle = '#5a6068';
   poly(g, [
     [2.2, -21.5],
@@ -851,7 +835,6 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   g.fillStyle = '#c9a24a';
   for (const by of [-12.5, -10.5]) g.fillRect(3.4, by, 1, 1);
 
-  // rips up the skirt: dark slits from the torn hem, showing the tunic beneath
   g.fillStyle = '#08090b';
   for (const [rx, len] of [
     [-4, 9],
@@ -867,7 +850,6 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
     g.fill();
   }
 
-  // cloth texture: fold creases down the skirt and across the elbow, a stitched seam and a patch
   g.lineCap = 'round';
   g.strokeStyle = 'rgba(0,0,0,0.45)';
   g.lineWidth = 0.7;
@@ -896,14 +878,13 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   g.lineTo(-1.5, waistY);
   g.stroke();
   g.setLineDash([]);
-  g.fillStyle = '#3a3d34'; // mended patch
+  g.fillStyle = '#3a3d34';
   g.fillRect(-4.5, 2, 3.5, 3.5);
   g.strokeStyle = 'rgba(200,200,190,0.4)';
   g.lineWidth = 0.4;
   g.strokeRect(-4.5, 2, 3.5, 3.5);
   g.lineCap = 'butt';
 
-  // high collar
   g.fillStyle = '#202328';
   poly(g, [
     [-5, -19],
@@ -913,11 +894,9 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   ]);
   g.fill();
 
-  // front arm, in front of the robe
   const front = armAngles(1);
   drawSword(g, swing, cooldown, hunch, { x: SHOULDER.x + shoulderShift, y: SHOULDER.y }, front, open);
 
-  // hooded head: the hood is the original shape, scaled up so the head is about a sixth of the height
   g.save();
   g.translate(1.5 + shoulderShift * 0.4, -20 + headDip);
   g.rotate(headTilt);

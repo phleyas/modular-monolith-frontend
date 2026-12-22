@@ -1,6 +1,5 @@
 import { Schema } from 'effect';
 
-// The game mutates its state in place every frame, so every field is a mutableKey and arrays are mutable.
 const num = Schema.mutableKey(Schema.Number);
 const bool = Schema.mutableKey(Schema.Boolean);
 const list = <S extends Schema.Constraint>(s: S) => Schema.mutableKey(Schema.mutable(Schema.Array(s)));
@@ -20,6 +19,7 @@ export type EnemyMode = typeof EnemyMode.Type;
 export const Enemy = Schema.Struct({
   ...Box.fields,
   vx: num,
+  vy: num,
   speed: num,
   dir: num,
   mode: Schema.mutableKey(EnemyMode),
@@ -29,7 +29,6 @@ export const Enemy = Schema.Struct({
 });
 export type Enemy = typeof Enemy.Type;
 
-// mantle from (x0,y0) to (x,y), t in frames
 export const Climb = Schema.Struct({ x0: num, y0: num, x: num, y: num, t: num });
 export type Climb = typeof Climb.Type;
 
@@ -43,8 +42,8 @@ export const Player = Schema.Struct({
   run: num,
   climb: Schema.mutableKey(Schema.optional(Climb)),
   hearts: num,
-  hurt: num, // frames of invulnerability left after a hit
-  hang: num, // frames spent hanging on a ledge, 0 when not
+  hurt: num,
+  hang: num,
 });
 export type Player = typeof Player.Type;
 
@@ -59,6 +58,8 @@ export type Status = typeof Status.Type;
 
 export const GameState = Schema.Struct({
   player: Schema.mutableKey(Player),
+  portalX: num,
+  portalY: num,
   platforms: list(Platform),
   enemies: list(Enemy),
   coins: list(Coin),
@@ -74,6 +75,30 @@ export const GameState = Schema.Struct({
   status: Schema.mutableKey(Status),
 });
 export type GameState = typeof GameState.Type;
+
+const Point = Schema.Struct({ x: num, y: num });
+
+export const Puzzle = Schema.Struct({
+  cubes: list(Point),
+  shelf: Point,
+  plateX: list(Schema.Number),
+  plateY: Schema.optional(Schema.Number),
+  gateX: num,
+});
+export type Puzzle = typeof Puzzle.Type;
+
+export const LevelDef = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  platforms: list(Platform),
+  gems: list(Schema.Struct({ x: num, y: num })),
+  slimeXs: list(Schema.Union([Schema.Number, Point])),
+  key: Schema.optional(Schema.Struct({ x: num, y: num })),
+  portalX: Schema.optional(Schema.Number),
+  portalY: Schema.optional(Schema.Number),
+  puzzle: Schema.optional(Puzzle),
+});
+export type LevelDef = typeof LevelDef.Type;
 
 export const Input = Schema.Struct({
   left: Schema.Boolean,

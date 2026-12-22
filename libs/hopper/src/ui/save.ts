@@ -1,34 +1,49 @@
 import { Effect, Option } from 'effect';
 import { KeyValueStore } from 'effect/persistence';
-import { GameState } from '../data/types';
 import { initialState } from '../data/game';
+import { customLevel } from '../data/level';
+import { GameState, type LevelDef } from '../data/types';
 import { layerIndexedDb } from './indexed-db';
-
-const KEY = 'hopper:save';
 
 export const storage = layerIndexedDb('hopper');
 
+export interface Slot {
+  readonly key: string;
+  readonly fresh: () => GameState;
+}
+export const randomSlot: Slot = { key: 'hopper:save', fresh: () => initialState() };
+export const slotKey = (levelId: string) => `hopper:save:${levelId}`;
+export const levelSlot = (def: LevelDef): Slot => ({
+  key: slotKey(def.id),
+  fresh: () => initialState(0, customLevel(def)),
+});
+
 const store = Effect.map(KeyValueStore.KeyValueStore, kv => KeyValueStore.toSchemaStore(kv, GameState));
 
-export const resetGame = Effect.gen(function* () {
-  yield* (yield* store).remove(KEY);
-}).pipe(Effect.ignore, Effect.provide(storage));
+export const resetGame = (slot: Slot) =>
+  Effect.gen(function* () {
+    yield* (yield* store).remove(slot.key);
+  }).pipe(Effect.ignore, Effect.provide(storage));
 
-// A missing, corrupt or outdated save falls back to a new game.
-export const loadGame = Effect.gen(function* () {
-  const saved = yield* (yield* store).get(KEY);
-  return Option.getOrElse(saved, initialState);
-}).pipe(
-  Effect.withSpan('Hopper.loadGame'),
-  Effect.catch(() => Effect.succeed(initialState()))
-);
+export const loadGame = (slot: Slot) =>
+  Effect.gen(function* () {
+    const saved = yield* (yield* store).get(slot.key);
+    return Option.getOrElse(saved, slot.fresh);
+  }).pipe(
+    Effect.withSpan('Hopper.loadGame'),
+    Effect.catch(() => Effect.succeed(slot.fresh()))
+  );
 
-// Any state is kept, including a finished game, so a reload shows the game-over screen. Storage failures (full,
-// private mode) are logged, not fatal.
+export const loadResult = (slot: Slot) =>
+  Effect.gen(function* () {
+    const saved = yield* (yield* store).get(slot.key);
+    return Option.map(saved, s => ({ status: s.status, score: s.score }));
+  }).pipe(Effect.catch(() => Effect.succeed(Option.none())));
+
 export const saveGame = Effect.fn('Hopper.saveGame')(
-  function* (s: GameState) {
+  function* (slot: Slot, s: GameState) {
     const kv = yield* store;
-    yield* kv.set(KEY, s);
+    yield* kv.set(slot.key, s);
   },
   effect => effect.pipe(Effect.tapError(Effect.logError), Effect.ignore)
 );

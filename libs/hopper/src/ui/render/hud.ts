@@ -18,7 +18,6 @@ export function drawHud(g: CanvasRenderingContext2D, s: GameState, end = 1, t = 
   const last = s.player.hearts === 1;
   for (let i = 0; i < MAX_HEARTS; i++) {
     g.fillStyle = i < s.player.hearts ? '#ff4d6d' : 'rgba(255,255,255,0.25)';
-    // the last heart beats
     const beat = last && i === 0 ? 1 + Math.max(0, Math.sin(t / 7)) * 0.25 : 1;
     g.save();
     g.translate(W - 22 - i * 24, 19);
@@ -28,7 +27,6 @@ export function drawHud(g: CanvasRenderingContext2D, s: GameState, end = 1, t = 
   }
   g.font = 'bold 16px monospace';
   if (s.status !== 'play') {
-    // fade the overlay in and pop the title from a little larger
     const k = 1 - (1 - end) ** 3;
     g.fillStyle = `rgba(0,0,0,${0.55 * k})`;
     g.fillRect(0, 0, W, H);

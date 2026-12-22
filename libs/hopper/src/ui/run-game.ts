@@ -1,9 +1,9 @@
 import { Effect } from 'effect';
-import { initialState, step } from '../data/game';
-import type { Platform } from '../data/types';
+import { step } from '../data/game';
+import type { GameState, Platform } from '../data/types';
 import { ATTACK, GRAB, JUMP, LEFT, RIGHT } from './input';
 import { draw } from './render/draw';
-import { loadGame, saveGame, storage } from './save';
+import { loadGame, saveGame, storage, type Slot } from './save';
 import { burst, dust, Particle, updateParticles } from './render/particles';
 
 const nextFrame = Effect.callback<void>(resume => {
@@ -31,9 +31,14 @@ const listenToKeys = (onKey: (code: string, pressed: boolean) => void) =>
       })
   );
 
-export const runGame = (g: CanvasRenderingContext2D) =>
+export interface Control {
+  paused: boolean;
+  onStatus?: (status: GameState['status']) => void;
+}
+export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Control) =>
   Effect.gen(function* () {
-    let state = yield* loadGame;
+    let state = yield* loadGame(slot);
+    control.onStatus?.(state.status);
     let t = 0;
     let save = false;
     let platform: Platform | undefined;
@@ -43,14 +48,19 @@ export const runGame = (g: CanvasRenderingContext2D) =>
     yield* listenToKeys((code, pressed) => {
       if (pressed) down.add(code);
       else down.delete(code);
-      if (pressed && code === 'Enter' && state.status !== 'play') {
-        state = initialState();
+      if (pressed && code === 'Enter' && state.status !== 'play' && !control.paused) {
+        state = slot.fresh();
+        control.onStatus?.(state.status);
         platform = undefined;
         save = true;
       }
     });
 
     const tick = Effect.sync(() => {
+      if (control.paused) {
+        down.clear();
+        return;
+      }
       const deadBefore = state.enemies.map(e => e.dead);
       const gotBefore = state.coins.map(c => c.got);
       const statusBefore = state.status;
@@ -74,6 +84,11 @@ export const runGame = (g: CanvasRenderingContext2D) =>
       state.coins.forEach((c, i) => {
         if (c.got && !gotBefore[i]) burst(particles, c.x + 8, c.y + 8, '#7de2d1', 10);
       });
+      if (state.status !== statusBefore) control.onStatus?.(state.status);
+      if (state.status === 'win' && statusBefore !== 'win') {
+        burst(particles, state.portalX + 30, state.portalY - 40, '#7de2d1', 36);
+        shake = Math.max(shake, 4);
+      }
       if (state.key.got && !keyBefore) {
         burst(particles, state.key.x + 10, state.key.y + 10, '#ffd166', 28);
         shake = Math.max(shake, 5);
@@ -89,11 +104,9 @@ export const runGame = (g: CanvasRenderingContext2D) =>
       if (p.hurt > hurtBefore) shake = Math.max(shake, 7);
       if (p.ground && !wasGround && fallSpeed > 2) dust(particles, p.x + p.w / 2, p.y + p.h, 8);
       if (!p.ground && wasGround) dust(particles, p.x + p.w / 2, p.y + p.h, 4);
-      // kick up a puff now and then while running
       if (p.ground && p.run > 0.6 && p.vx && t % 9 === 0) dust(particles, p.x + p.w / 2 - p.facing * 6, p.y + p.h, 1);
       updateParticles(particles);
       draw(g, state, t++, particles, shake);
-      // events that matter are saved at once; plain movement and puzzle progress ride on the timer
       save ||=
         state.status !== statusBefore ||
         state.player.hearts !== heartsBefore ||
@@ -109,7 +122,7 @@ export const runGame = (g: CanvasRenderingContext2D) =>
         Effect.suspend(() => {
           if (!save) return Effect.void;
           save = false;
-          return saveGame(state);
+          return saveGame(slot, state);
         })
       ),
       Effect.forever

@@ -25,7 +25,6 @@ const open = (name: string) =>
     db => Effect.sync(() => db.close())
   );
 
-// Strings keyed by string in one object store; the schema store on top stores JSON.
 export const layerIndexedDb = (name: string) =>
   Layer.effect(
     KeyValueStore.KeyValueStore,

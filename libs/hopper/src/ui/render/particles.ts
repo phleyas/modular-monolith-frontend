@@ -29,7 +29,6 @@ export function burst(out: Particle[], x: number, y: number, color: string, n: n
   }
 }
 
-// Small grey puffs that drift sideways and settle, for footsteps, jumps and landings.
 export function dust(out: Particle[], x: number, y: number, n: number) {
   for (let i = 0; i < n; i++) {
     const life = 14 + Math.random() * 8;
@@ -59,7 +58,6 @@ export function updateParticles(ps: Particle[]) {
   for (let i = ps.length - 1; i >= 0; i--) if (ps[i].life <= 0) ps.splice(i, 1);
 }
 
-// Sparks shrink as they fade, dust puffs swell and thin out.
 export function drawParticles(g: CanvasRenderingContext2D, ps: Particle[]) {
   for (const q of ps) {
     const k = Math.max(0, q.life / q.max);

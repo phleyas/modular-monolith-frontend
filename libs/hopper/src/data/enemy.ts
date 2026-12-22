@@ -10,13 +10,8 @@ const LUNGE = 18;
 const RECOVER = 40;
 export const LUNGE_SPEED = 3;
 
-// Slimes only notice the player in front of them (SIGHT) or very close (HEARING), and ignore a player
-// standing well above them. They forget the player after MEMORY frames. While the player's sword is
-// ready they keep their distance; they strike after a swing is spent, or when they run out of patience.
-// A strike is windup (crouch) -> lunge -> recover (dazed), the player's opening.
 const STRIKE_MODES = new Set<Enemy['mode']>(['windup', 'lunge', 'recover']);
 
-// windup -> lunge -> recover -> patrol, one phase per expired timer
 function advanceStrike(e: Enemy) {
   if (--e.timer > 0) return;
   if (e.mode === 'windup') Object.assign(e, { mode: 'lunge', timer: LUNGE, vx: e.dir * LUNGE_SPEED });

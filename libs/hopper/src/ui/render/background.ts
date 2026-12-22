@@ -4,8 +4,6 @@ import { H, W } from '../constants';
 const STARS = Array.from({ length: 60 }, (_, i) => ({ x: (i * 97) % W, y: (i * 53) % 200, r: 0.5 + (i % 3) * 0.5 }));
 const CLOUDS = [100, 380, 700, 1050, 1500, 1900, 2400, 2900];
 
-// The sky gradient spans the whole level height, so climbing takes you from the pink dusk at the ground into the
-// dark sky above. Distant layers move vertically slower than the camera (parallax), like they do horizontally.
 export function drawBackground(g: CanvasRenderingContext2D, cam: number, camY: number, t: number) {
   const sky = g.createLinearGradient(0, -camY, 0, LEVEL_H - camY);
   sky.addColorStop(0, '#1b1646');
@@ -13,9 +11,8 @@ export function drawBackground(g: CanvasRenderingContext2D, cam: number, camY: n
   g.fillStyle = sky;
   g.fillRect(0, 0, W, H);
 
-  // stars fade in as you climb
   const height = Math.min(1, camY / (LEVEL_H - H));
-  const climbed = LEVEL_H - H - camY; // 0 at the ground, so the ground view is unchanged
+  const climbed = LEVEL_H - H - camY;
   for (const st of STARS) {
     g.fillStyle = `rgba(255,255,255,${(0.2 + 0.7 * (1 - height)) * (0.5 + 0.5 * Math.sin(t / 30 + st.x))})`;
     g.fillRect(st.x, st.y + climbed * 0.05, st.r * 2, st.r * 2);
@@ -28,9 +25,8 @@ export function drawBackground(g: CanvasRenderingContext2D, cam: number, camY: n
   g.fill();
   g.shadowBlur = 0;
 
-  // parallax: hills move at 30%, clouds at 50%
   g.fillStyle = '#2b2060';
-  const hillY = GROUND - (LEVEL_H - H) + climbed * 0.7; // the hills sink as you climb
+  const hillY = GROUND - (LEVEL_H - H) + climbed * 0.7;
   for (let i = -1; i < 8; i++) {
     const hx = i * 300 - ((cam * 0.3) % 300);
     g.beginPath();
