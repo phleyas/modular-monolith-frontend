@@ -1,7 +1,6 @@
 import { BUILTIN_LEVELS } from '../level/data/builtin-levels';
 import { initialState, step } from './game';
-import { HANG_DROP } from '../shared/data/rules';
-import { overlaps } from '../shared/data/rules';
+import { HANG_DROP, overlaps } from '../shared/data/rules';
 import { customLevel, HOLE_W, PORTAL_H, PORTAL_W } from '../level/data/level';
 import { GROUND } from '../shared/data/constants';
 import type { Box, GameState, LevelDef } from '../shared/data/types';

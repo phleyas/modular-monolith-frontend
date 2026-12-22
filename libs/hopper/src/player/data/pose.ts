@@ -2,9 +2,8 @@ import { BODY } from './body';
 import { SHOULDER, solveArm } from './sword';
 import { armPose, gait, solveLeg, strideLength } from './gait';
 import { climbHands, REST_OPEN, type HandPose } from './hands';
-import { CLIMB_FRAMES } from '../../shared/data/rules';
+import { CLIMB_FRAMES, lerp } from '../../shared/data/rules';
 import type { Player } from '../../shared/data/types';
-import { lerp } from '../../shared/data/rules';
 
 export const SCALE = 0.92;
 
