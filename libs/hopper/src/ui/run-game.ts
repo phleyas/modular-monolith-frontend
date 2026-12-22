@@ -33,6 +33,7 @@ export const runGame = (g: CanvasRenderingContext2D) =>
   Effect.gen(function* () {
     let state = initialState();
     let t = 0;
+    let shake = 0;
     const particles: Particle[] = [];
     const down = new Set<string>();
     yield* listenToKeys((code, pressed) => {
@@ -44,7 +45,8 @@ export const runGame = (g: CanvasRenderingContext2D) =>
     const tick = Effect.sync(() => {
       const deadBefore = state.enemies.map(e => e.dead);
       const gotBefore = state.coins.map(c => c.got);
-      const { ground: wasGround, vy: fallSpeed } = state.player;
+      const keyBefore = state.key.got;
+      const { ground: wasGround, vy: fallSpeed, hurt: hurtBefore } = state.player;
       step(state, {
         left: LEFT.some(k => down.has(k)),
         right: RIGHT.some(k => down.has(k)),
@@ -53,16 +55,28 @@ export const runGame = (g: CanvasRenderingContext2D) =>
         grab: GRAB.some(k => down.has(k)),
       });
       state.enemies.forEach((e, i) => {
-        if (e.dead && !deadBefore[i]) burst(particles, e.x + 12, e.y + 12, '#f15bb5', 14);
+        if (e.dead && !deadBefore[i]) {
+          burst(particles, e.x + 12, e.y + 12, '#f15bb5', 18);
+          shake = Math.max(shake, 4);
+        }
       });
       state.coins.forEach((c, i) => {
-        if (c.got && !gotBefore[i]) burst(particles, c.x + 8, c.y + 8, '#7de2d1', 8);
+        if (c.got && !gotBefore[i]) burst(particles, c.x + 8, c.y + 8, '#7de2d1', 10);
       });
+      if (state.key.got && !keyBefore) {
+        burst(particles, state.key.x + 10, state.key.y + 10, '#ffd166', 28);
+        shake = Math.max(shake, 5);
+      }
       const p = state.player;
+      if (p.hurt > hurtBefore) shake = Math.max(shake, 7);
       if (p.ground && !wasGround && fallSpeed > 2) dust(particles, p.x + p.w / 2, p.y + p.h, 8);
       if (!p.ground && wasGround) dust(particles, p.x + p.w / 2, p.y + p.h, 4);
+      // kick up a puff now and then while running
+      if (p.ground && p.run > 0.6 && p.vx && t % 9 === 0) dust(particles, p.x + p.w / 2 - p.facing * 6, p.y + p.h, 1);
       updateParticles(particles);
-      draw(g, state, t++, particles);
+      draw(g, state, t++, particles, shake);
+      shake *= 0.85;
+      if (shake < 0.3) shake = 0;
     });
 
     return yield* nextFrame.pipe(Effect.andThen(tick), Effect.forever);

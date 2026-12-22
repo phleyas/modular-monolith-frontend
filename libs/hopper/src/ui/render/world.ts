@@ -61,29 +61,36 @@ export function drawPlatforms(g: CanvasRenderingContext2D, platforms: Platform[]
 export function drawGems(g: CanvasRenderingContext2D, coins: Coin[], t: number) {
   for (const c of coins) {
     if (c.got) continue;
-    const r = 7 + Math.sin(t / 10 + c.x) * 1.5;
+    // bob, and spin about the vertical axis (width follows |cos|) with a glint as it turns face-on
+    const spin = Math.cos(t / 18 + c.x * 0.05);
+    const r = 7;
+    const rx = r * (0.25 + 0.75 * Math.abs(spin));
     const cx = c.x + 8;
-    const cy = c.y + 8;
-    g.fillStyle = '#7de2d1';
+    const cy = c.y + 8 + Math.sin(t / 14 + c.x) * 2;
+    g.fillStyle = spin > 0 ? '#7de2d1' : '#4fb8a8';
     g.shadowColor = '#7de2d1';
     g.shadowBlur = 12;
     g.beginPath();
     g.moveTo(cx, cy - r - 2);
-    g.lineTo(cx + r, cy);
+    g.lineTo(cx + rx, cy);
     g.lineTo(cx, cy + r + 2);
-    g.lineTo(cx - r, cy);
+    g.lineTo(cx - rx, cy);
     g.closePath();
     g.fill();
     g.shadowBlur = 0;
-    g.fillStyle = '#d8fff8';
-    g.fillRect(cx - 2, cy - r / 2, 3, 3);
+    g.fillStyle = `rgba(216,255,248,${0.4 + 0.6 * Math.abs(spin)})`;
+    g.fillRect(cx - rx / 3 - 1, cy - r / 2, 2.5, 3);
   }
 }
 
-// crouch while winding up, stretch while lunging, droop while dazed
+// crouch while winding up, stretch while lunging, droop while dazed; eased so mode changes don't snap
+const squishes = new WeakMap<Enemy, number>();
 function slimeSquish(e: Enemy, t: number) {
   const fixed = { windup: -7, lunge: 5, recover: -3 }[e.mode as 'windup' | 'lunge' | 'recover'];
-  return fixed ?? Math.sin(t / 8 + e.x) * 2;
+  const target = fixed ?? Math.sin(t / 8 + e.x) * 2;
+  const s = lerp(squishes.get(e) ?? target, target, 0.25);
+  squishes.set(e, s);
+  return s;
 }
 
 function drawSlimeMarks(g: CanvasRenderingContext2D, e: Enemy, cx: number, top: number, t: number) {
@@ -105,13 +112,14 @@ export function drawSlimes(g: CanvasRenderingContext2D, enemies: Enemy[], t: num
     if (e.dead) continue;
     const squish = slimeSquish(e, t);
     const dir = e.dir;
-    const cx = e.x + e.w / 2;
+    const cx = e.x + e.w / 2 + (e.mode === 'windup' ? Math.sin(t * 2.3) * 1.2 : 0);
     const base = e.y + e.h;
     const top = base - 22 - squish;
+    const hw = 14 - squish * 0.6; // squash wider, stretch thinner
 
     g.fillStyle = 'rgba(0,0,0,0.35)';
     g.beginPath();
-    g.ellipse(cx, base, 14, 3, 0, 0, Math.PI * 2);
+    g.ellipse(cx, base, hw, 3, 0, 0, Math.PI * 2);
     g.fill();
 
     const body = g.createLinearGradient(0, top, 0, base);
@@ -121,9 +129,9 @@ export function drawSlimes(g: CanvasRenderingContext2D, enemies: Enemy[], t: num
     g.shadowColor = '#9b5de5';
     g.shadowBlur = 10;
     g.beginPath();
-    g.moveTo(cx - 14, base);
-    g.bezierCurveTo(cx - 16, top + 6, cx - 8, top, cx, top);
-    g.bezierCurveTo(cx + 8, top, cx + 16, top + 6, cx + 14, base);
+    g.moveTo(cx - hw, base);
+    g.bezierCurveTo(cx - hw - 2, top + 6, cx - 8, top, cx, top);
+    g.bezierCurveTo(cx + 8, top, cx + hw + 2, top + 6, cx + hw, base);
     g.closePath();
     g.fill();
     g.shadowBlur = 0;
@@ -281,6 +289,20 @@ export function drawPortal(g: CanvasRenderingContext2D, t: number, open: boolean
     g.beginPath();
     g.ellipse(px, GROUND - 40, 12, 26, 0, t / 20, t / 20 + Math.PI * 1.4);
     g.stroke();
+    g.globalAlpha = 0.5;
+    g.beginPath();
+    g.ellipse(px, GROUND - 40, 17, 34, 0, -t / 14, -t / 14 + Math.PI);
+    g.stroke();
+    g.globalAlpha = 1;
+    // motes drawn inward toward the centre
+    g.fillStyle = '#d8fff8';
+    for (let i = 0; i < 6; i++) {
+      const k = 1 - ((t / 60 + i / 6) % 1);
+      const a = i * 2.4 + t / 50;
+      g.globalAlpha = 1 - k;
+      g.fillRect(px + Math.cos(a) * 30 * k - 1, GROUND - 40 + Math.sin(a) * 50 * k - 1, 2, 2);
+    }
+    g.globalAlpha = 1;
     return;
   }
   // padlock
@@ -411,12 +433,27 @@ function cycleOf(p: Player) {
 const HIP_STAND = BODY.standHip;
 const HEM_LAG = 7;
 
+// Landing impact 0..1 from the fall speed, decaying over a few frames.
+const impacts = new WeakMap<object, { vy: number; air: boolean; k: number }>();
+function impactOf(p: Player) {
+  const s = impacts.get(p) ?? { vy: 0, air: false, k: 0 };
+  s.k *= 0.75;
+  if (p.ground && s.air && s.vy > 3) s.k = Math.min(1, s.vy / 11);
+  s.air = !p.ground;
+  s.vy = p.vy;
+  impacts.set(p, s);
+  return s.k;
+}
+
 // Slash effect: replay the cut a few frames back and fill the swept area, so a bright crescent follows the
 // blade. Drawn in the player's frame, so it moves with the player (shortcut: no world-space trail).
 function drawSlash(g: CanvasRenderingContext2D, cooldown: number) {
   const AGES = 16;
-  const past = Array.from({ length: AGES + 1 }, (_, i) => swordPose(cooldown + i * 0.5)).filter(s => s.cutting);
+  const all = Array.from({ length: AGES + 1 }, (_, i) => swordPose(cooldown + i * 0.5));
+  const past = all.filter(s => s.cutting);
   if (past.length <= 2) return;
+  // once the cut has passed, the newest cutting pose is in the past: fade the whole trail out with that lag
+  const fade = 1 - all.findIndex(s => s.cutting) / AGES;
   const at = (s: typeof past[number], l: number) => [s.hand.x + Math.cos(s.theta) * l, s.hand.y + bladeY(s.theta, l)];
   // one crescent: the tip's path is the sharp outer edge, the inner edge falls away to a point behind it
   const n = past.length;
@@ -426,6 +463,7 @@ function drawSlash(g: CanvasRenderingContext2D, cooldown: number) {
   const mid = past.map((s, i) => at(s, BLADE + 8 - 12 * age(i) ** 0.6));
   g.save();
   g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = fade * fade;
   g.fillStyle = 'rgba(60,170,200,0.35)';
   poly(g, [...outer, ...[...inner].reverse()]);
   g.fill();
@@ -505,7 +543,7 @@ function airArm(vy: number, side: -1 | 1, hang = false, grip?: { x: number; y: n
 // lean into the run, tip back when rising, forward when falling; near-upright at rest
 function baseHunch(air: boolean, vy: number, breathe: number, run: number, walk: number) {
   if (air) return vy < 0 ? -0.04 : 0.14;
-  return lerp(0.05 + breathe * 0.015, 0.3 * run, walk);
+  return lerp(0.05 + breathe * 0.015, 0.38 * run, walk);
 }
 
 function drawLeg(g: CanvasRenderingContext2D, { knee, foot, side, roll }: ReturnType<typeof airLeg>) {
@@ -607,7 +645,8 @@ function drawDrawnBlade(g: CanvasRenderingContext2D, swing: NonNullable<SwordPos
   const ny = (dx / norm) * half;
   g.fillStyle = '#f2fbff';
   g.shadowColor = '#7de2d1';
-  g.shadowBlur = 8;
+  // glow flares while the blade is turning fastest, mid-cut
+  g.shadowBlur = 8 + (swing.cutting ? Math.sin(swing.theta) * 10 : 0);
   poly(g, [
     [hand.x + nx, hand.y + ny],
     [tip[0] + nx * 0.3, tip[1] + ny * 0.3],
@@ -699,11 +738,19 @@ export function drawPlayer(g: CanvasRenderingContext2D, p: Player, t: number, co
   const hipY = air ? -27 : -lerp(HIP_STAND, gait(dist, -1, SCALE, run).hip, walk);
 
   g.fillStyle = 'rgba(0,0,0,0.3)';
-  g.fillRect(p.x + p.w / 2 - 8, base, 16, 2);
+  g.beginPath();
+  g.ellipse(p.x + p.w / 2, base, air ? 6 : 9, air ? 1.5 : 2, 0, 0, Math.PI * 2);
+  g.fill();
+
+  // squash on landing, stretch while rising fast; anchored at the feet
+  const impact = impactOf(p);
+  const stretch = air ? Math.min(0.08, Math.max(0, -p.vy) * 0.008) : 0;
+  const sy = 1 - impact * 0.14 + stretch;
+  const sxk = 1 + impact * 0.1 - stretch * 0.6;
 
   g.save();
   g.translate(p.x + p.w / 2, base);
-  g.scale(p.facing * SCALE, SCALE);
+  g.scale(p.facing * SCALE * sxk, SCALE * sy);
   g.translate(hipShift, hipY);
 
   g.lineJoin = 'miter';

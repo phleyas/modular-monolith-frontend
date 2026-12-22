@@ -1,21 +1,29 @@
 import { LEVEL_W } from '../../data/level';
 import type { GameState } from '../../data/types';
-import { W } from '../constants';
+import { H, W } from '../constants';
 import { drawBackground, drawVignette } from './background';
 import { drawHud } from './hud';
 import { drawParticles, Particle } from './particles';
 import { drawGems, drawKeyGem, drawPlatforms, drawPlayer, drawPortal, drawPuzzle, drawSlimes } from './world';
 
 // Eased follow, so sudden player moves (ledge snap, knockback) glide instead of jerking the screen.
-const smooth = new WeakMap<object, number>();
+// The camera leads a little in the facing direction so you see more of what is ahead.
+const smooth = new WeakMap<object, { cam: number; end: number }>();
 
-export function draw(g: CanvasRenderingContext2D, s: GameState, t: number, particles: Particle[]) {
+export function draw(g: CanvasRenderingContext2D, s: GameState, t: number, particles: Particle[], shake = 0) {
   const p = s.player;
-  const target = Math.max(0, Math.min(p.x - 200, LEVEL_W - W));
-  const prev = smooth.get(s) ?? target;
-  const eased = prev + (target - prev) * 0.25;
-  smooth.set(s, eased);
-  const cam = Math.round(eased);
+  const target = Math.max(0, Math.min(p.x - 280 + p.facing * 60, LEVEL_W - W));
+  const prev = smooth.get(s) ?? { cam: target, end: 0 };
+  prev.cam += (target - prev.cam) * 0.1;
+  prev.end = s.status === 'play' ? 0 : Math.min(1, prev.end + 0.05);
+  smooth.set(s, prev);
+  const cam = Math.round(prev.cam);
+  const sx = Math.round((Math.random() - 0.5) * shake * 2);
+  const sy = Math.round((Math.random() - 0.5) * shake * 2);
+  g.fillStyle = '#1b1646'; // covers the edge the shake exposes
+  g.fillRect(0, 0, W, H);
+  g.save();
+  g.translate(sx, sy);
   drawBackground(g, cam, t);
 
   g.save();
@@ -29,7 +37,13 @@ export function draw(g: CanvasRenderingContext2D, s: GameState, t: number, parti
   if (p.hurt <= 0 || Math.floor(t / 4) % 2) drawPlayer(g, p, t, s.cooldown); // blink while invulnerable
   drawParticles(g, particles);
   g.restore();
+  g.restore();
 
   drawVignette(g);
-  drawHud(g, s);
+  // brief red flash right after taking a hit
+  if (p.hurt > 75) {
+    g.fillStyle = `rgba(255,40,70,${((p.hurt - 75) / 15) * 0.3})`;
+    g.fillRect(0, 0, W, H);
+  }
+  drawHud(g, s, prev.end, t);
 }

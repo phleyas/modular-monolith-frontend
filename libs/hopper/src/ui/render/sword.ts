@@ -19,21 +19,23 @@ const DRAW = 11; // how far the hand moves forward; the scabbard is pulled back 
 // An iaido draw-cut (nukitsuke) from the hip: the hand grips the hilt at the hip, the hips drive forward, the
 // hand draws forward while the scabbard is pulled back (saya-biki), then at saya-banare the blade turns flat and
 // cuts across the front at waist height, and it returns to the scabbard. Each stage starts after the one before:
-// hips (0.05-0.3), torso (0.15-0.4), draw (0.08-0.32), cut (0.32-0.5), return sweep (0.58-0.82), sheath
-// (0.78-1). `theta` is the blade direction in the horizontal plane seen from the side: PI = pointing back along
+// hips (0.02-0.2), torso (0.08-0.28), draw (0.04-0.2), cut (0.2-0.42), hold, return sweep (0.6-0.82), sheath
+// (0.8-1). The draw is quick and the cut lands inside the hit window (cooldown > SWING, p < 0.5).
+// `theta` is the blade direction in the horizontal plane seen from the side: PI = pointing back along
 // the scabbard, PI/2 = pointing at the viewer, 0 = pointing forward. The game's cooldown runs 2 * SWING -> 0.
 export function swordPose(cooldown: number) {
   const p = clamp01(1 - cooldown / (2 * SWING));
-  const d = easeOut(0.08, 0.32, p) * (1 - smooth(0.8, 0.95, p));
-  const theta = Math.PI * (1 - easeOut(0.32, 0.66, p) + smooth(0.95, 1, p));
+  const d = easeOut(0.04, 0.2, p) * (1 - smooth(0.8, 0.95, p));
+  const theta = Math.PI * (1 - easeOut(0.2, 0.42, p) + smooth(0.95, 1, p));
   return {
-    hip: 10 * easeOut(0.05, 0.3, p) * (1 - smooth(0.6, 1, p)),
-    lean: 0.4 * easeOut(0.15, 0.4, p) * (1 - smooth(0.6, 1, p)),
+    hip: 10 * easeOut(0.02, 0.2, p) * (1 - smooth(0.6, 1, p)),
+    lean: 0.4 * easeOut(0.08, 0.28, p) * (1 - smooth(0.6, 1, p)),
     d,
     theta,
     hand: { x: KOIGUCHI.x + DRAW * d, y: KOIGUCHI.y - 2.5 * d },
     saya: KOIGUCHI.x - (BLADE - DRAW) * d,
-    cutting: p > 0.3 && p < 0.78,
+    // only the forward cut leaves a trail, not the return to the scabbard
+    cutting: p > 0.18 && p < 0.46,
   };
 }
 

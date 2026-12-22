@@ -1,12 +1,12 @@
 import { BODY } from './body';
 
 export const LEG = BODY.leg;
-// Pose Method running: the foot lands under the body (no overstriding), so the step is short and the cadence high.
-export const REACH = 9;
+// Pose Method running: the foot lands under the body (no overstriding); the push-off leg extends well behind.
+export const REACH = 12;
 const LIFT = 14;
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 export const HIP = 28.5;
-const BOB = 1.5;
+const BOB = 2.2;
 // Running: each foot is on the ground about 30% of the cycle; the rest is swing, with a flight phase (both feet
 // off the ground) after each toe-off. The body is lowest at mid-stance and rises through flight.
 const STANCE = 0.3;
@@ -53,7 +53,7 @@ export function solveLeg(fx: number, fy: number) {
   return { knee, foot };
 }
 
-export const ARM_SWING = 0.6;
+export const ARM_SWING = 0.8;
 
 // Arm angles from straight down (positive = forward). The arm swings opposite its same-side leg: it reaches
 // furthest forward as that leg reaches furthest back. The elbow stays bent near 90 degrees, closing a little
