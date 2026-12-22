@@ -87,6 +87,7 @@ export const GameState = Schema.Struct({
   grabbed: mutableBoolean,
   cooldown: mutableNumber,
   score: mutableNumber,
+  frame: Schema.mutableKey(Schema.optional(Schema.Number)),
   status: Schema.mutableKey(Status),
 });
 export type GameState = typeof GameState.Type;

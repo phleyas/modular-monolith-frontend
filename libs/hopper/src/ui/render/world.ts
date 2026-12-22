@@ -2,6 +2,7 @@ import { GROUND, HOLE_W } from '../../data/level';
 import { BODY } from './body';
 import { BLADE, bladeY, KOIGUCHI, SHOULDER, solveArm, swordPose } from './sword';
 import { armPose, gait, solveLeg, strideLength } from './gait';
+import { climbHands, REST_OPEN, swordHands, type HandPose } from './hands';
 import { CLIMB_FRAMES, overlaps } from '../../data/game';
 import type { Box, Coin, Cube, Enemy, GameState, Hole, Platform, Player } from '../../data/types';
 
@@ -57,28 +58,70 @@ export function drawPlatforms(ctx: CanvasRenderingContext2D, platforms: Platform
   for (const platform of platforms) drawPlatform(ctx, platform, time);
 }
 
-export function drawGems(ctx: CanvasRenderingContext2D, coins: Coin[], time: number) {
-  for (const gem of coins) {
-    if (gem.got) continue;
-    const spin = Math.cos(time / 18 + gem.x * 0.05);
-    const radius = 7;
-    const radiusX = radius * (0.25 + 0.75 * Math.abs(spin));
-    const centerX = gem.x + 8;
-    const centerY = gem.y + 8 + Math.sin(time / 14 + gem.x) * 2;
-    ctx.fillStyle = spin > 0 ? '#7de2d1' : '#4fb8a8';
-    ctx.shadowColor = '#7de2d1';
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.moveTo(centerX, centerY - radius - 2);
-    ctx.lineTo(centerX + radiusX, centerY);
-    ctx.lineTo(centerX, centerY + radius + 2);
-    ctx.lineTo(centerX - radiusX, centerY);
-    ctx.closePath();
+const TEAL = { glow: '#7de2d1', faces: ['#e6fffb', '#a6f0e4', '#7de2d1', '#4fb8a8'], edge: '#2e8a7e' };
+const GOLD = { glow: '#ffd166', faces: ['#fff6d6', '#ffe08a', '#ffd166', '#e0a63a'], edge: '#a8741c' };
+const GIRDLE = -0.3;
+const OUTLINE = [-0.55, -1, 0.55, -1, 1, GIRDLE, 0, 1, -1, GIRDLE];
+// table, crown and pavilion facets, as [shade index, points] in a unit box
+const FACETS: [number, number[]][] = [
+  [0, [-0.55, -1, 0.55, -1, 0.3, GIRDLE, -0.3, GIRDLE]],
+  [1, [-0.55, -1, -0.3, GIRDLE, -1, GIRDLE]],
+  [2, [0.55, -1, 1, GIRDLE, 0.3, GIRDLE]],
+  [2, [-1, GIRDLE, -0.3, GIRDLE, 0, 1]],
+  [1, [-0.3, GIRDLE, 0.3, GIRDLE, 0, 1]],
+  [3, [0.3, GIRDLE, 1, GIRDLE, 0, 1]],
+];
+const path = (ctx: CanvasRenderingContext2D, points: number[]) => {
+  ctx.beginPath();
+  for (let i = 0; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+  ctx.closePath();
+};
+
+function drawCutGem(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  spin: number,
+  look: typeof TEAL
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  // spinning squashes the width and mirrors the facets, so the lit side swaps as it turns
+  ctx.scale((spin < 0 ? -1 : 1) * (0.3 + 0.7 * Math.abs(spin)) * size, size);
+  ctx.fillStyle = look.glow;
+  ctx.shadowColor = look.glow;
+  ctx.shadowBlur = size * 1.5;
+  path(ctx, OUTLINE);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  for (const [shade, points] of FACETS) {
+    ctx.fillStyle = look.faces[shade];
+    path(ctx, points);
     ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = `rgba(216,255,248,${0.4 + 0.6 * Math.abs(spin)})`;
-    ctx.fillRect(centerX - radiusX / 3 - 1, centerY - radius / 2, 2.5, 3);
   }
+  ctx.strokeStyle = look.edge;
+  ctx.lineWidth = 1 / size;
+  path(ctx, OUTLINE);
+  ctx.stroke();
+  ctx.restore();
+  if (Math.abs(spin) > 0.85) {
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillRect(x - size * 0.35, y - size * 0.8, 2, 2);
+  }
+}
+
+export function drawGems(ctx: CanvasRenderingContext2D, coins: Coin[], time: number) {
+  for (const gem of coins)
+    if (!gem.got)
+      drawCutGem(
+        ctx,
+        gem.x + 8,
+        gem.y + 8 + Math.sin(time / 14 + gem.x) * 2,
+        8,
+        Math.cos(time / 18 + gem.x * 0.05),
+        TEAL
+      );
 }
 
 const squishes = new WeakMap<Enemy, number>();
@@ -290,29 +333,8 @@ export function drawHoles(ctx: CanvasRenderingContext2D, holes: Hole[], time: nu
 
 export function drawKeyGem(ctx: CanvasRenderingContext2D, key: Coin, time: number) {
   if (key.got) return;
-  const centerX = key.x + 10;
-  const centerY = key.y + 10 + Math.sin(time / 15) * 3;
-  const radius = 10 + Math.sin(time / 8) * 1.5;
-  ctx.save();
-  ctx.translate(centerX, centerY);
-  ctx.rotate(time / 40);
-  ctx.fillStyle = '#ffd166';
-  ctx.shadowColor = '#ffd166';
-  ctx.shadowBlur = 24;
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const angle = (i * Math.PI) / 4;
-    const pointRadius = i % 2 ? radius * 0.55 : radius + 3;
-    ctx.lineTo(Math.cos(angle) * pointRadius, Math.sin(angle) * pointRadius);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = '#fff6d6';
-  ctx.beginPath();
-  ctx.arc(0, 0, 3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  const size = 12 + Math.sin(time / 8) * 1;
+  drawCutGem(ctx, key.x + 10, key.y + 10 + Math.sin(time / 15) * 3, size, Math.cos(time / 24), GOLD);
 }
 
 export function drawPortal(
@@ -389,10 +411,11 @@ function poly(ctx: CanvasRenderingContext2D, pts: number[][]) {
   ctx.closePath();
 }
 
-function drawHand(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, open: number) {
+function drawHand(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, hand: HandPose) {
+  const { open, turn = 0, flat = 0, fist = 0 } = hand;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(-dir);
+  ctx.rotate(lerp(-dir, -Math.PI / 2, flat) + turn);
   ctx.fillStyle = '#c9cdbd';
   poly(ctx, [
     [-1.6, -0.5],
@@ -407,13 +430,14 @@ function drawHand(ctx: CanvasRenderingContext2D, x: number, y: number, dir: numb
   const lengths = [3.2, 4, 3.8, 3];
   lengths.forEach((len, i) => {
     const base = ((i - 1.5) / 1.5) * (0.12 + open * 0.4);
-    const curl = 0.55 * (1 - open) + 0.15;
+    const curl = 0.55 * (1 - open) + 0.15 + 2.3 * fist;
     const stripeX = (i - 1.5) * 0.85;
     ctx.lineWidth = 0.75;
     ctx.beginPath();
     ctx.moveTo(stripeX, 2);
-    const midX = stripeX + Math.sin(base) * len * 0.6;
-    const midY = 2 + Math.cos(base) * len * 0.6;
+    const knuckle = len * (0.6 - 0.25 * fist);
+    const midX = stripeX + Math.sin(base) * knuckle;
+    const midY = 2 + Math.cos(base) * knuckle;
     ctx.lineTo(midX, midY);
     ctx.lineTo(midX + Math.sin(base + curl) * len * 0.5, midY + Math.cos(base + curl) * len * 0.5);
     ctx.stroke();
@@ -421,7 +445,8 @@ function drawHand(ctx: CanvasRenderingContext2D, x: number, y: number, dir: numb
   ctx.lineWidth = 0.9;
   ctx.beginPath();
   ctx.moveTo(1.4, 0.3);
-  ctx.lineTo(1.4 + Math.sin(0.9 + open * 0.5) * 2.4, 0.3 + Math.cos(0.9 + open * 0.5) * 2.4);
+  const thumb = 0.9 + open * 0.5 - 1.3 * fist;
+  ctx.lineTo(1.4 + Math.sin(thumb) * 2.4, 0.3 + Math.cos(thumb) * 2.4);
   ctx.stroke();
   ctx.restore();
 }
@@ -433,7 +458,7 @@ function drawArm(
   upper: number,
   lower: number,
   color: string,
-  open = 0.3
+  hand: HandPose = { open: REST_OPEN }
 ) {
   const eyeX = shoulderX + Math.sin(upper) * BODY.upperArm;
   const elbowY = shoulderY + Math.cos(upper) * BODY.upperArm;
@@ -466,7 +491,7 @@ function drawArm(
   ctx.moveTo(handX - Math.sin(lower) * 1.6, handY - Math.cos(lower) * 1.6);
   ctx.lineTo(handX - Math.sin(lower) * 0.4, handY - Math.cos(lower) * 0.4);
   ctx.stroke();
-  drawHand(ctx, handX, handY, lower, open);
+  drawHand(ctx, handX, handY, lower, hand);
   ctx.lineCap = 'butt';
   return { hx: handX, hy: handY, ex: eyeX, ey: elbowY };
 }
@@ -717,18 +742,18 @@ function drawSword(
   hunch: number,
   shoulder: { x: number; y: number },
   rest: { upper: number; lower: number },
-  openness: number
+  hand: HandPose
 ) {
   drawScabbard(ctx, swing);
   if (!swing) {
     ctx.fillStyle = '#23262b';
     ctx.fillRect(KOIGUCHI.x, KOIGUCHI.y - 1.3, 6, 2.6);
-    drawArm(ctx, shoulder.x, shoulder.y, rest.upper, rest.lower, '#33383e', openness);
+    drawArm(ctx, shoulder.x, shoulder.y, rest.upper, rest.lower, '#33383e', hand);
     return;
   }
   const arm = solveArm(shoulder.x, shoulder.y, swing.hand.x, swing.hand.y, BODY.upperArm, BODY.foreArm);
   drawDrawnBlade(ctx, swing, cooldown, hunch);
-  drawArm(ctx, shoulder.x, shoulder.y, arm.upper, arm.lower, '#33383e', 0);
+  drawArm(ctx, shoulder.x, shoulder.y, arm.upper, arm.lower, '#33383e', swordHands(cooldown).front);
 }
 
 function drawBackArm(
@@ -736,10 +761,11 @@ function drawBackArm(
   swing: SwordPose,
   shoulderX: number,
   walking: { upper: number; lower: number },
-  open: number
+  hand: HandPose,
+  cooldown: number
 ) {
   const arm = swing ? solveArm(shoulderX, SHOULDER.y, swing.saya, KOIGUCHI.y, BODY.upperArm, BODY.foreArm) : walking;
-  drawArm(ctx, shoulderX, SHOULDER.y, arm.upper, arm.lower, '#16181c', swing ? 0 : open);
+  drawArm(ctx, shoulderX, SHOULDER.y, arm.upper, arm.lower, '#16181c', swing ? swordHands(cooldown).back : hand);
 }
 
 function hunchOf(player: Player, air: boolean, breathe: number, run: number, walk: number) {
@@ -809,8 +835,8 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   ctx.translate(0, torsoDip);
   ctx.rotate(hunch);
 
-  const open = air ? 1 : 0.3;
-  drawBackArm(ctx, swing, -3 - shoulderShift, armAngles(-1), open);
+  const hand = player.hang ? climbHands(climbOf(player)) : { open: air ? 1 : REST_OPEN };
+  drawBackArm(ctx, swing, -3 - shoulderShift, armAngles(-1), hand, cooldown);
 
   const hem = 23 - hemLift;
   const waistY = -9;
@@ -954,7 +980,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   ctx.fill();
 
   const front = armAngles(1);
-  drawSword(ctx, swing, cooldown, hunch, { x: SHOULDER.x + shoulderShift, y: SHOULDER.y }, front, open);
+  drawSword(ctx, swing, cooldown, hunch, { x: SHOULDER.x + shoulderShift, y: SHOULDER.y }, front, hand);
 
   ctx.save();
   ctx.translate(1.5 + shoulderShift * 0.4, -20 + headDip);

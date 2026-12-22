@@ -52,6 +52,8 @@ export const PORTAL_X = 3080;
 export const PORTAL_H = 100;
 export const PORTAL_W = 60;
 export const HOLE_W = 48;
+export const DRIFT = 32;
+export const MOVERS: Partial<Record<PlatformKind, 'x' | 'y'>> = { moss: 'x', ledge: 'y' };
 
 export interface Level {
   platforms: Platform[];
@@ -65,7 +67,7 @@ export interface Level {
   pits?: Pit[];
 }
 
-export function rng(seed: number) {
+export function seededRandom(seed: number) {
   let seedState = seed >>> 0;
   return () => {
     seedState = (seedState + 0x6d2b79f5) >>> 0;
@@ -257,7 +259,9 @@ function spotIn(
       hit({ x: x - 24, y: y - h - HEADROOM, w: w + 48, h: h + HEADROOM }, obstacle)
     );
   const raised = solid
-    .filter(platform => platform.w >= w && platform.x >= from && platform.x + platform.w <= to)
+    .filter(
+      platform => !MOVERS[platform.kind] && platform.w >= w && platform.x >= from && platform.x + platform.w <= to
+    )
     .map(platform => ({ x: Math.round(platform.x + random() * (platform.w - w)), y: platform.y }))
     .filter(spot => fits(spot.x, spot.y));
   const ground = grid(from, to - w)
@@ -295,7 +299,10 @@ function randomHoles(
       .filter(x => floor.some(platform => platform.x <= x && x + HOLE_W <= platform.x + platform.w))
       .map(x => ({ x, y: GROUND }));
     const tops = raised
-      .filter(platform => platform.w >= HOLE_W + 80 && platform.x >= lo && platform.x + platform.w <= hi)
+      .filter(
+        platform =>
+          !MOVERS[platform.kind] && platform.w >= HOLE_W + 80 && platform.x >= lo && platform.x + platform.w <= hi
+      )
       .map(platform => ({ x: Math.round(platform.x + (platform.w - HOLE_W) / 2), y: platform.y }));
     const mouths = [...ground, ...tops].filter(mouth => free(mouth.x));
     const up = mouths.filter(mouth => mouth.y !== GROUND);
@@ -315,7 +322,7 @@ export const toDef = ({ platforms, slimes, ...l }: Level) => ({
 });
 
 export function generateLevel(seed: number): Level {
-  const random = rng(seed);
+  const random = seededRandom(seed);
   const dx = Math.round((SHIFT.min + random() * (SHIFT.max - SHIFT.min)) / 8) * 8;
   const { puzzle, pedestal } = randomPuzzle(random);
   const finale = finaleAt(dx, puzzle);

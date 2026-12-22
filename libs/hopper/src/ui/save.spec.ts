@@ -1,5 +1,6 @@
 import { expect, it } from '@effect/vitest';
 import { Effect, Option } from 'effect';
+import fc from 'fast-check';
 import { KeyValueStore } from 'effect/persistence';
 import { initialState, step } from '../data/game';
 import { customLevel, generateLevel, toDef } from '../data/level';
@@ -21,6 +22,27 @@ it.effect('restores a running game exactly, and starts fresh when nothing is sav
     expect(loaded.player.hearts).toBe(2);
   }).pipe(Effect.provide(KeyValueStore.layerMemory))
 );
+
+const anyInput = fc.record({
+  left: fc.boolean(),
+  right: fc.boolean(),
+  jump: fc.boolean(),
+  attack: fc.boolean(),
+  grab: fc.boolean(),
+});
+
+it('any played game round-trips through a save exactly', () =>
+  fc.assert(
+    fc.asyncProperty(fc.integer({ min: 0, max: 2 ** 32 - 1 }), fc.array(anyInput, { maxLength: 200 }), (seed, inputs) =>
+      Effect.gen(function* () {
+        const state = initialState(seed);
+        for (const input of inputs) step(state, input);
+        yield* saveGame(randomSlot, state);
+        expect(yield* loadGame(randomSlot)).toEqual(state);
+      }).pipe(Effect.provide(KeyValueStore.layerMemory), Effect.runPromise)
+    ),
+    { numRuns: 30 }
+  ));
 
 it.effect('restores a dead game as dead', () =>
   Effect.gen(function* () {

@@ -1,6 +1,6 @@
 import { BUILTIN_LEVELS } from './builtin-levels';
 import { HANG_DROP, initialState, overlaps, step } from './game';
-import { customLevel, GROUND, PORTAL_H, PORTAL_W } from './level';
+import { customLevel, GROUND, HOLE_W, PORTAL_H, PORTAL_W } from './level';
 import type { Box, GameState, LevelDef } from './types';
 
 const idle = { left: false, right: false, jump: false, attack: false, grab: false };
@@ -34,8 +34,81 @@ const reach = (state: GameState, from: Box, to: Box) => {
 };
 const floor = (x: number) => ({ x, y: GROUND, w: 24, h: 0 });
 
+const isWall = (platform: Box) => platform.h > 200;
+const surfacesOf = (state: GameState): Box[] => {
+  const walls = state.platforms.filter(isWall);
+  const grounds = state.platforms.filter(platform => platform.y === GROUND && platform.h === 30);
+  const split = grounds.flatMap(piece =>
+    walls
+      .filter(wall => wall.x > piece.x && wall.x < piece.x + piece.w)
+      .sort((first, second) => first.x - second.x)
+      .reduce<Box[]>(
+        (parts, wall) => {
+          const last = parts[parts.length - 1];
+          return [
+            ...parts.slice(0, -1),
+            { ...last, w: wall.x - last.x },
+            { ...last, x: wall.x + wall.w, w: last.x + last.w - wall.x - wall.w },
+          ];
+        },
+        [{ ...piece }]
+      )
+  );
+  return [...split, ...state.platforms.filter(platform => !grounds.includes(platform)), state.shelf];
+};
+const holds = (surface: Box, point: { x: number; y: number }) =>
+  point.y === surface.y && point.x + HOLE_W / 2 >= surface.x && point.x + HOLE_W / 2 <= surface.x + surface.w;
+const standable = (state: GameState, point: { x: number; y: number }) =>
+  ![...state.platforms, state.shelf].some(platform =>
+    overlaps(platform, { x: point.x, y: point.y - state.player.h, w: HOLE_W, h: state.player.h })
+  );
+const jumpable = (state: GameState, from: Box, to: Box) => {
+  const gap = Math.max(to.x - (from.x + from.w), from.x - (to.x + to.w), 0);
+  if (gap > 250 || from.y - to.y > 140) return false;
+  const starts =
+    from.w > 400
+      ? [to.x - 80, to.x + to.w + 56]
+          .map(x => Math.min(Math.max(x, from.x), from.x + from.w - 24))
+          .map(x => ({ x, y: from.y, w: 24, h: 0 }))
+      : [from];
+  return starts.some(start => reach(structuredClone(state), start, to));
+};
+
 describe.each(BUILTIN_LEVELS)('built-in level $name', def => {
-  it('each platform can be reached by a real jump from the one before (or the ground)', () => {
+  it('no hole mouth is covered by a platform, so the player fits standing on it', () => {
+    const state = initialState(0, customLevel(def));
+    for (const [i, { from, to }] of (state.holes ?? []).entries())
+      expect({ hole: i, open: [from, to].map(at => standable(state, at)) }).toEqual({ hole: i, open: [true, true] });
+  });
+
+  it('every hole can be reached by walking, jumping or other holes', () => {
+    const state = initialState(0, customLevel(def));
+    state.enemies = [];
+    const surfaces = surfacesOf(state);
+    const mouths = (state.holes ?? []).flatMap(({ from, to }) => [
+      { at: from, out: to },
+      { at: to, out: from },
+    ]);
+    const reached = new Set([surfaces.find(surface => holds(surface, { x: state.player.x, y: GROUND })) as Box]);
+    const queue = [...reached];
+    const visit = (surface: Box | undefined) => {
+      if (!surface || reached.has(surface)) return;
+      reached.add(surface);
+      queue.push(surface);
+    };
+    while (queue.length) {
+      const from = queue.shift() as Box;
+      for (const { at, out } of mouths)
+        if (holds(from, at) && standable(state, at)) visit(surfaces.find(surface => holds(surface, out)));
+      for (const to of surfaces) if (!reached.has(to) && jumpable(state, from, to)) visit(to);
+    }
+    for (const [i, { from, to }] of (state.holes ?? []).entries()) {
+      const ok = [from, to].some(at => standable(state, at) && [...reached].some(surface => holds(surface, at)));
+      expect({ hole: i, ok }).toEqual({ hole: i, ok: true });
+    }
+  }, 60000);
+
+  it('each platform can be reached by a real jump from the one before (or the ground, or a cube)', () => {
     const state = initialState(0, customLevel(def));
     state.enemies = [];
     const platforms = state.platforms;
@@ -48,6 +121,7 @@ describe.each(BUILTIN_LEVELS)('built-in level $name', def => {
         floor(platforms[i].x - 80),
         floor(platforms[i].x + platforms[i].w + 56),
         state.shelf,
+        { ...floor(platforms[i].x - 40), y: GROUND - 28 },
       ];
       const ok = froms.some(from => reach(structuredClone(state), from, platforms[i]));
       expect({ platform: i, ok }).toEqual({ platform: i, ok: true });
@@ -72,17 +146,28 @@ describe.each(BUILTIN_LEVELS)('built-in level $name', def => {
       for (const other of pieces) expect(overlaps(extra, other)).toBe(false);
   });
 
+  it('the key gem floats just above a platform, so it can be picked up', () => {
+    const { key, platforms } = initialState(0, customLevel(def));
+    const gap = (platform: Box) => platform.y - key.y - key.h;
+    expect(
+      platforms.some(platform => gap(platform) >= 0 && gap(platform) <= 30 && overlaps(key, { ...platform, y: key.y }))
+    ).toBe(true);
+  });
+
   it('every plate rests on top of a platform or the shelf, so a cube set on it presses it', () => {
     const state = initialState(0, customLevel(def));
     const tops = [...state.platforms, state.shelf].map(platform => platform.y);
     for (const plate of state.plates) expect(tops).toContain(plate.y + plate.h);
   });
 
-  it('the puzzle opens the gate, and the key gem and portal then win', () => {
+  it('the puzzle opens the gate, and with the key gem the portal then wins', () => {
     const state = initialState(0, customLevel(def));
     state.enemies = [];
     state.cubes.forEach((cube, i) => Object.assign(cube, { x: state.plates[i].x + 4, y: state.plates[i].y - cube.h }));
-    Object.assign(state.player, { x: state.gate.x - 60, y: GROUND - state.player.h, ground: true });
+    Object.assign(state.player, { x: state.key.x, y: state.key.y, vy: 0 });
+    step(state, idle);
+    expect(state.key.got).toBe(true);
+    Object.assign(state.player, { x: state.gate.x - 60, y: GROUND - state.player.h, vy: 0, ground: true });
     for (let frame = 0; frame < 30; frame++) step(state, idle);
     expect(state.open).toBe(true);
     for (let tick = 0; tick < 300 && state.status === 'play'; tick++) step(state, { ...idle, right: true });
@@ -229,5 +314,70 @@ describe('Wormholes puzzle', () => {
     expect(plateOf(state, 1)).toBe(true);
     for (let frame = 0; frame < 30; frame++) step(state, idle);
     expect(state.open).toBe(true);
+  }, 60000);
+});
+
+describe('Which Way puzzle', () => {
+  const def = BUILTIN_LEVELS[4];
+  const room = (x: number) => (x < 1000 ? 'A' : x < 1900 ? 'B' : 'C');
+  const walk = (state: GameState, dir: number, until: () => boolean) => {
+    for (let frame = 0; frame < 900 && !until(); frame++) step(state, { ...idle, right: dir > 0, left: dir < 0 });
+    expect(until()).toBe(true);
+  };
+  const standAt = (state: GameState, x: number) =>
+    Object.assign(state.player, { x, y: GROUND - state.player.h, vx: 0, vy: 0, ground: true });
+
+  it('has no shortcut: no jump reaches the top of either wall', () => {
+    const noHoles = () => Object.assign(start(def), { holes: [] });
+    for (const wall of start(def).platforms.filter(platform => platform.h > 200))
+      for (const from of [floor(wall.x - 80), floor(wall.x + 56), ...start(def).platforms.filter(p => p.h <= 200)])
+        expect(reach(noHoles(), from, wall)).toBe(false);
+  }, 60000);
+
+  it('sends you to a different room depending on which way you walk into the hole', () => {
+    const right = start(def);
+    standAt(right, 560);
+    walk(right, 1, () => room(right.player.x) !== 'A');
+    expect(room(right.player.x)).toBe('C');
+    const left = start(def);
+    standAt(left, 740);
+    walk(left, -1, () => room(left.player.x) !== 'A');
+    expect(room(left.player.x)).toBe('B');
+  });
+
+  it('needs a cube to reach the key ledge', () => {
+    const ledge = start(def).platforms.find(platform => platform.x === 1440) as Box;
+    for (const x of [1340, 1380, 1560, 1600]) expect(reach(start(def), floor(x), ledge)).toBe(false);
+  }, 60000);
+
+  it('is solved by pushing one cube through, using the other as a step to the key, then carrying it over', () => {
+    const state = start(def);
+    const ledge = state.platforms.find(platform => platform.x === 1440) as Box;
+    walk(state, 1, () => room(state.player.x) === 'C' && state.player.ground);
+    expect(room(state.cubes[0].x)).toBe('C');
+    standAt(state, 900);
+    walk(state, -1, () => room(state.player.x) === 'B' && state.player.ground);
+    hold(state, 1);
+    dropAt(state, floor(0), 1384);
+    expect(state.cubes[1].x + state.cubes[1].w).toBeLessThanOrEqual(ledge.x);
+    expect(reach(state, state.cubes[1], ledge)).toBe(true);
+    for (let frame = 0; frame < 5; frame++) step(state, idle);
+    expect(state.key.got).toBe(true);
+    hold(state, 1);
+    standAt(state, 1400);
+    walk(state, -1, () => room(state.player.x) === 'A' && state.player.ground);
+    standAt(state, 560);
+    walk(state, 1, () => room(state.player.x) === 'C' && state.player.ground);
+    expect(state.cubes[1].held).toBe(true);
+    dropAt(state, floor(0), state.plates[0].x - 26);
+    expect(plateOf(state, 0)).toBe(true);
+    hold(state, 0);
+    expect(reach(state, floor(state.shelf.x - 40), state.shelf)).toBe(true);
+    dropAt(state, state.shelf, state.plates[1].x - 26);
+    expect(plateOf(state, 1)).toBe(true);
+    for (let frame = 0; frame < 30; frame++) step(state, idle);
+    expect(state.open).toBe(true);
+    for (let tick = 0; tick < 300 && state.status === 'play'; tick++) step(state, { ...idle, right: true });
+    expect(state.status).toBe('win');
   }, 60000);
 });

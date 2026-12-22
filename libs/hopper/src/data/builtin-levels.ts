@@ -19,13 +19,13 @@ const firstSteps: LevelDef = {
   platforms: [
     makePlatform(260, 970, 96),
     makePlatform(420, 900, 96),
-    makePlatform(580, 830, 128, 'moss'),
+    makePlatform(580, 830, 128),
     makePlatform(780, 760, 96),
     makePlatform(950, 690, 160, 'slab'),
-    makePlatform(1180, 760, 96, 'moss'),
+    makePlatform(1180, 760, 96),
     makePlatform(1350, 830, 96),
     makePlatform(1520, 900, 128),
-    makePlatform(1720, 960, 96, 'moss'),
+    makePlatform(1720, 960, 96),
   ],
   gems: [
     gemAt(300, 940),
@@ -47,20 +47,20 @@ const skyTower: LevelDef = {
   name: '2 · Sky Tower',
   platforms: [
     makePlatform(200, 975, 96),
-    makePlatform(360, 905, 64, 'ledge'),
+    makePlatform(360, 905, 64),
     makePlatform(200, 835, 96, 'ice'),
-    makePlatform(360, 765, 64, 'ledge'),
-    makePlatform(200, 695, 96, 'moss'),
-    makePlatform(360, 625, 64, 'ledge'),
+    makePlatform(360, 765, 64),
+    makePlatform(200, 695, 96),
+    makePlatform(360, 625, 64),
     makePlatform(200, 555, 96, 'ice'),
-    makePlatform(360, 485, 64, 'ledge'),
+    makePlatform(360, 485, 64),
     makePlatform(520, 430, 96),
-    makePlatform(690, 390, 64, 'ledge'),
+    makePlatform(690, 390, 64),
     makePlatform(850, 350, 128, 'ice'),
-    makePlatform(1050, 310, 64, 'ledge'),
+    makePlatform(1050, 310, 64),
     makePlatform(1190, 260, 192, 'slab'),
-    makePlatform(1420, 190, 48, 'ledge'),
-    makePlatform(1560, 250, 96, 'moss'),
+    makePlatform(1420, 190, 48),
+    makePlatform(1560, 250, 96),
     makePlatform(1720, 330, 32, 'pillar'),
     makePlatform(1840, 420, 32, 'pillar'),
     makePlatform(1960, 510, 32, 'pillar'),
@@ -77,7 +77,6 @@ const skyTower: LevelDef = {
     gemAt(556, 400),
     gemAt(900, 320),
     gemAt(1270, 230),
-    gemAt(1436, 150),
     gemAt(1728, 300),
     gemAt(1968, 480),
     gemAt(2314, 704),
@@ -95,6 +94,7 @@ const skyTower: LevelDef = {
     ground(1700),
   ],
   ...finaleAt(sky),
+  key: { x: 1434, y: 190 - 30 },
   puzzle: {
     gateX: PUZZLE.gate.x + sky,
     cubes: [
@@ -113,17 +113,17 @@ const gauntlet: LevelDef = {
     makePlatform(220, 986, 32, 'pillar'),
     makePlatform(340, 930, 32, 'pillar'),
     makePlatform(460, 874, 32, 'pillar'),
-    makePlatform(580, 830, 64, 'ledge'),
-    makePlatform(720, 770, 96, 'moss'),
-    makePlatform(880, 710, 64, 'ledge'),
+    makePlatform(580, 830, 64),
+    makePlatform(720, 770, 96),
+    makePlatform(880, 710, 64),
     makePlatform(1020, 650, 160, 'ice'),
     makePlatform(1240, 610, 160, 'ice'),
-    makePlatform(1460, 660, 64, 'ledge'),
+    makePlatform(1460, 660, 64),
     makePlatform(1600, 720, 128),
-    makePlatform(1800, 780, 64, 'ledge'),
-    makePlatform(1960, 840, 96, 'moss'),
-    makePlatform(2130, 900, 64, 'ledge'),
-    makePlatform(2280, 960, 64, 'ledge'),
+    makePlatform(1800, 780, 64),
+    makePlatform(1960, 840, 96),
+    makePlatform(2130, 900, 64),
+    makePlatform(2280, 960, 64),
     makePlatform(2880, 986, 64, 'pillar'),
   ],
   gems: [
@@ -157,6 +157,7 @@ const gauntlet: LevelDef = {
     { x: 1690, y: 720 - 24 },
   ],
   ...finaleAt(0),
+  key: { x: 1360, y: 610 - 30 },
   puzzle: {
     gateX: PUZZLE.gate.x,
     cubes: [
@@ -176,13 +177,13 @@ const wormholes: LevelDef = {
     wall(760, 280),
     makePlatform(840, 640, 128),
     makePlatform(1000, 975, 96),
-    makePlatform(1150, 905, 96, 'moss'),
+    makePlatform(1150, 905, 96),
     makePlatform(1300, 835, 96),
     makePlatform(1460, 765, 192, 'slab'),
     wall(1700, 280),
-    makePlatform(2200, 960, 64, 'ledge'),
+    makePlatform(2200, 960, 64),
     makePlatform(2330, 900, 96, 'ice'),
-    makePlatform(2480, 960, 64, 'ledge'),
+    makePlatform(2480, 960, 64),
   ],
   gems: [
     gemAt(588, 1000),
@@ -196,6 +197,7 @@ const wormholes: LevelDef = {
   ],
   slimeXs: [ground(470), ground(1100), ground(1400), { x: 1480, y: 765 - 24 }, ground(2000), ground(2560)],
   ...finaleAt(0),
+  key: { x: 944, y: 640 - 30 },
   puzzle: {
     ...finaleAt(0).puzzle,
     cubes: [
@@ -211,4 +213,48 @@ const wormholes: LevelDef = {
   ],
 };
 
-export const BUILTIN_LEVELS: LevelDef[] = [firstSteps, skyTower, gauntlet, wormholes];
+// A hole exits on the side you walked in from, so a mouth on a wall top drops you on either side of it.
+// The key ledge is only reachable from a cube, so the middle cube must be a step before it is a payload.
+const onWall = (x: number) => ({ x: x - 8, y: 280 });
+const KEY_LEDGE = { x: 1440, y: GROUND - 196 };
+const whichWay: LevelDef = {
+  id: 'builtin-which-way-2',
+  name: '5 · Which Way',
+  platforms: [
+    makePlatform(380, 960, 96),
+    makePlatform(520, 890, 96),
+    makePlatform(780, 900, 96),
+    wall(1000, 280),
+    makePlatform(KEY_LEDGE.x, KEY_LEDGE.y, 64),
+    wall(1900, 280),
+    makePlatform(2000, 960, 64),
+    makePlatform(2150, 900, 96),
+    makePlatform(2400, 940, 96),
+  ],
+  gems: [
+    gemAt(420, 930),
+    gemAt(560, 860),
+    gemAt(1100, 1000),
+    gemAt(1700, 1000),
+    gemAt(2024, 930),
+    gemAt(2190, 870),
+    gemAt(2440, 910),
+  ],
+  slimeXs: [{ x: 550, y: 890 - 24 }, ground(1750), { x: 2180, y: 900 - 24 }, ground(2600)],
+  ...finaleAt(0),
+  key: { x: KEY_LEDGE.x + 22, y: KEY_LEDGE.y - 30 },
+  puzzle: {
+    ...finaleAt(0).puzzle,
+    cubes: [
+      { x: 300, y: GROUND - 28 },
+      { x: 1150, y: GROUND - 28 },
+    ],
+  },
+  holes: [
+    { from: { x: 640, y: GROUND }, to: onWall(1900) },
+    { from: { x: 1300, y: GROUND }, to: onWall(1000) },
+    { from: { x: 804, y: 900 }, to: { x: 2424, y: 940 } },
+  ],
+};
+
+export const BUILTIN_LEVELS: LevelDef[] = [firstSteps, skyTower, gauntlet, wormholes, whichWay];

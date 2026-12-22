@@ -1,5 +1,17 @@
 import { RECOVER, updateEnemy } from './enemy';
-import { generateLevel, GROUND, HOLE_W, LEVEL_H, LEVEL_W, PORTAL_H, PORTAL_W, PUZZLE, SLIME_H } from './level';
+import {
+  DRIFT,
+  generateLevel,
+  MOVERS,
+  GROUND,
+  HOLE_W,
+  LEVEL_H,
+  LEVEL_W,
+  PORTAL_H,
+  PORTAL_W,
+  PUZZLE,
+  SLIME_H,
+} from './level';
 import type { Box, Enemy, GameState, Hole, Input, Player, Puzzle } from './types';
 
 export const SWING = 10;
@@ -311,9 +323,50 @@ function teleport(state: GameState, body: Box & { vy: number }, spot: Box, to: H
   if (held) Object.assign(held, { x: body.x + body.w / 2 - held.w / 2, y: body.y - held.h - 2 });
 }
 
+const DRIFT_SPEED = (2 * Math.PI) / 240;
+const drift = (frame: number) => Math.round(DRIFT * Math.sin(frame * DRIFT_SPEED));
+
+function shoveOut(body: Box, platform: Box, axis: 'x' | 'y') {
+  if (axis === 'x') body.x = pushedAside(body, platform);
+  else body.y = body.y + body.h / 2 < platform.y + platform.h / 2 ? platform.y - body.h : platform.y + platform.h;
+}
+
+function movePlatforms(state: GameState) {
+  const frame = state.frame ?? 0;
+  state.frame = frame + 1;
+  const delta = drift(frame + 1) - drift(frame);
+  if (!delta) return;
+  const player = state.player;
+  const riders = [player, ...state.cubes.filter(cube => !cube.held), ...state.enemies.filter(enemy => !enemy.dead)];
+  for (const platform of state.platforms) {
+    const axis = MOVERS[platform.kind];
+    if (!axis) continue;
+    const onTop = riders.filter(body => body.y + body.h === platform.y && acrossX(body, platform));
+    const hanging =
+      player.hang > 0 &&
+      player.y === platform.y + HANG_DROP &&
+      Math.abs(player.facing > 0 ? platform.x - player.x - player.w : player.x - platform.x - platform.w) <= 1;
+    const climbing = player.climb?.y === platform.y - player.h && acrossX({ x: player.climb.x, w: player.w }, platform);
+    platform[axis] += delta;
+    for (const body of onTop) body[axis] += delta;
+    if ((hanging || climbing) && !onTop.includes(player)) player[axis] += delta;
+    if (climbing && player.climb) {
+      player.climb[`${axis}0`] += delta;
+      player.climb[axis] += delta;
+    }
+    for (const body of riders)
+      if (!onTop.includes(body) && !(body === player && (hanging || climbing)) && overlaps(body, platform))
+        shoveOut(body, platform, axis);
+  }
+}
+
+const acrossX = (body: { x: number; w: number }, platform: Box) =>
+  body.x < platform.x + platform.w && platform.x < body.x + body.w;
+
 export function step(state: GameState, input: Input): void {
   if (state.status !== 'play') return;
   const player = state.player;
+  movePlatforms(state);
   updateRun(player, input);
   movePlayer(state, input);
   if (state.plates.every(plate => state.cubes.some(cube => !cube.held && overlaps(cube, plate)))) state.open = true;

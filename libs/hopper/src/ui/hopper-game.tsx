@@ -24,7 +24,14 @@ const startGame = (slot: Slot, control: Control) => (canvas: HTMLCanvasElement |
   };
 };
 
-type GameProps = { slot: Slot; onMenu: () => void; onNext?: () => void; onSave?: () => void; onEdit?: () => void };
+type GameProps = {
+  name: string;
+  slot: Slot;
+  onMenu: () => void;
+  onNext?: () => void;
+  onSave?: () => void;
+  onEdit?: () => void;
+};
 
 const GOALS = ['Put a cube on both plates (E to grab)', 'Take the golden gem', 'Enter the portal'];
 const KEYS = [
@@ -53,7 +60,7 @@ const Overlay = ({ title, children }: Readonly<{ title: string; children: React.
   </div>
 );
 
-function Game({ slot, onMenu, onNext, onSave, onEdit }: Readonly<GameProps>) {
+function Game({ name, slot, onMenu, onNext, onSave, onEdit }: Readonly<GameProps>) {
   const [run, setRun] = useState(0);
   const [paused, setPaused] = useState(false);
   const [hud, setHud] = useState<Hud>({ status: 'play', ended: false, score: 0, hearts: MAX_HEARTS, goal: 0 });
@@ -89,6 +96,7 @@ function Game({ slot, onMenu, onNext, onSave, onEdit }: Readonly<GameProps>) {
         <canvas key={run} ref={canvas} className="aspect-video w-full rounded-lg" />
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
           <div className="flex flex-wrap items-center gap-2">
+            <Pill>{name}</Pill>
             <Pill>Score {hud.score}</Pill>
             <Pill>
               <span className="text-amber-300">
@@ -181,6 +189,10 @@ export function HopperGame() {
   const menu = () => setScreen({ t: 'menu' });
 
   const play = (index: number) => setScreen({ t: 'play', slot: levelSlot(levels[index].def), at: index });
+  const restart = async (index: number) => {
+    await Effect.runPromise(resetGame(levelSlot(levels[index].def)));
+    play(index);
+  };
   const tryOut = async (draft: LevelDef, random = false) => {
     const slot = draftSlot(draft);
     await Effect.runPromise(resetGame(slot));
@@ -197,10 +209,17 @@ export function HopperGame() {
   if (screen.t === 'play') {
     const next = screen.at === undefined ? undefined : screen.at + 1;
     const { draft, random } = screen;
-    const nextLevel = next !== undefined && next < levels.length ? () => play(next) : undefined;
+    const nextLevel = next !== undefined && next < levels.length ? () => restart(next) : undefined;
     return (
       <Game
         key={draft?.id ?? screen.slot.key}
+        name={
+          screen.at === undefined
+            ? random
+              ? 'Random level'
+              : draft?.name || 'Untitled level'
+            : levels[screen.at].def.name
+        }
         slot={screen.slot}
         onMenu={menu}
         onNext={random ? playRandom : nextLevel}
@@ -243,13 +262,7 @@ export function HopperGame() {
             <td className="px-6 py-4">{Option.match(result, { onNone: () => '–', onSome: saved => saved.score })}</td>
             <td className="flex gap-2 px-6 py-2 justify-end">
               {over(result) ? (
-                <Button
-                  label="Restart"
-                  onClick={async () => {
-                    await Effect.runPromise(resetGame(levelSlot(level)));
-                    play(levels.findIndex(entry => entry.def.id === level.id));
-                  }}
-                />
+                <Button label="Restart" onClick={() => restart(levels.findIndex(entry => entry.def.id === level.id))} />
               ) : (
                 <Button
                   label={Option.isSome(result) ? 'Resume' : 'Play'}

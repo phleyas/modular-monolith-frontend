@@ -1,6 +1,6 @@
 import fc from 'fast-check';
-import { HANG_DROP, initialState, overlaps, step, SWING } from './game';
-import { generateLevel, GROUND, groundPieces, isFloor, LEVEL_H, LEVEL_W, PUZZLE_GAP, ZONE_W } from './level';
+import { HANG_DROP, initialState, MAX_HEARTS, overlaps, step, SWING } from './game';
+import { generateLevel, GROUND, MOVERS, groundPieces, isFloor, LEVEL_H, LEVEL_W, PUZZLE_GAP, ZONE_W } from './level';
 import type { Box, GameState, Input } from './types';
 
 const idle: Input = { left: false, right: false, jump: false, attack: false, grab: false };
@@ -314,6 +314,8 @@ describe('level generation', () => {
       fc.property(seed, levelSeed => {
         const state = initialState(levelSeed);
         state.enemies = [];
+        // judge moving platforms at their rest spot; in play the player can wait for them to come back
+        for (const platform of state.platforms) if (MOVERS[platform.kind]) platform.kind = 'stone';
         const steps = [
           { x: -1000, y: GROUND, w: 0, h: 0 },
           ...state.platforms.filter(platform => platform.kind !== 'ground'),
@@ -413,6 +415,56 @@ describe('step', () => {
         step(state, idle);
         expect(state.player.run).toBe(0);
       })
+    );
+  });
+
+  it('is deterministic: the same seed and inputs always give the same state', () => {
+    fc.assert(
+      fc.property(seed, inputs, (levelSeed, inputList) => {
+        const a = initialState(levelSeed);
+        const b = initialState(levelSeed);
+        for (const i of inputList) {
+          step(a, i);
+          step(b, i);
+        }
+        expect(a).toEqual(b);
+      })
+    );
+  });
+
+  it('hearts stay between 0 and the max and never grow; the game ends dead exactly when they run out', () => {
+    fc.assert(
+      fc.property(seed, inputs, (levelSeed, inputList) =>
+        run(levelSeed, inputList, (state, before) => {
+          expect(state.player.hearts).toBeGreaterThanOrEqual(0);
+          expect(state.player.hearts).toBeLessThanOrEqual(MAX_HEARTS);
+          expect(state.player.hearts).toBeLessThanOrEqual(before.player.hearts);
+          if (state.player.hearts <= 0) expect(state.status).toBe('dead');
+          if (before.status !== 'play') expect(state.status).toBe(before.status);
+        })
+      )
+    );
+  });
+
+  it('the sword cooldown never exceeds a full swing', () => {
+    fc.assert(
+      fc.property(seed, inputs, (levelSeed, inputList) =>
+        run(levelSeed, inputList, state => expect(state.cooldown).toBeLessThanOrEqual(SWING * 2))
+      )
+    );
+  });
+
+  it('the gate only opens on a frame where every plate carries a resting cube, stays open, and at most one cube is held', () => {
+    fc.assert(
+      fc.property(seed, inputs, (levelSeed, inputList) =>
+        run(levelSeed, inputList, (state, before) => {
+          expect(state.cubes.filter(cube => cube.held).length).toBeLessThanOrEqual(1);
+          if (before.open) expect(state.open).toBe(true);
+          if (state.open && !before.open)
+            for (const plate of state.plates)
+              expect(state.cubes.some(cube => !cube.held && overlaps(cube, plate))).toBe(true);
+        })
+      )
     );
   });
 
@@ -988,5 +1040,45 @@ describe('ledge grab', () => {
     expect(state.player.hang).toBeGreaterThan(0);
     step(state, { ...idle, left: true });
     expect(state.player.hang).toBe(0);
+  });
+});
+
+describe('moss platforms', () => {
+  it('drift side to side and carry whoever stands on them', () => {
+    const state = initialState(1);
+    state.enemies = [];
+    const moss = { x: 500, y: 800, w: 96, h: 16, kind: 'moss' as const };
+    state.platforms = [...groundPieces(), moss];
+    Object.assign(state.player, { x: 530, y: 800 - state.player.h, vx: 0, vy: 0, ground: true });
+    const xs = new Set<number>();
+    for (let frame = 0; frame < 240; frame++) {
+      step(state, idle);
+      xs.add(moss.x);
+      expect(state.player.x - moss.x).toBe(30);
+      expect(state.player.y + state.player.h).toBe(moss.y);
+    }
+    expect(Math.min(...xs)).toBeLessThan(480);
+    expect(Math.max(...xs)).toBeGreaterThan(520);
+    expect(moss.x).toBe(500);
+  });
+});
+
+describe('ledge platforms', () => {
+  it('bob up and down and carry whoever stands on them', () => {
+    const state = initialState(1);
+    state.enemies = [];
+    const ledge = { x: 500, y: 800, w: 64, h: 8, kind: 'ledge' as const };
+    state.platforms = [...groundPieces(), ledge];
+    Object.assign(state.player, { x: 520, y: 800 - state.player.h, vx: 0, vy: 0, ground: true });
+    const ys = new Set<number>();
+    for (let frame = 0; frame < 240; frame++) {
+      step(state, idle);
+      ys.add(ledge.y);
+      expect(state.player.y + state.player.h).toBe(ledge.y);
+      expect(state.player.x).toBe(520);
+    }
+    expect(Math.min(...ys)).toBeLessThan(780);
+    expect(Math.max(...ys)).toBeGreaterThan(820);
+    expect(ledge.y).toBe(800);
   });
 });

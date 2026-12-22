@@ -9,6 +9,7 @@ const SEEDED = 'hopper:seeded';
 const REPLACES: Record<string, string[]> = {
   'builtin-sky-tower-4': ['builtin-sky-tower', 'builtin-sky-tower-2', 'builtin-sky-tower-3'],
   'builtin-slime-gauntlet-3': ['builtin-slime-gauntlet', 'builtin-slime-gauntlet-2'],
+  'builtin-which-way-2': ['builtin-one-way', 'builtin-which-way'],
 };
 const FIRST_SEED = ['builtin-first-steps', 'builtin-sky-tower', 'builtin-slime-gauntlet'];
 
