@@ -1,9 +1,9 @@
-import { GROUND } from '../../data/level';
+import { GROUND, HOLE_W } from '../../data/level';
 import { BODY } from './body';
 import { BLADE, bladeY, KOIGUCHI, SHOULDER, solveArm, swordPose } from './sword';
 import { armPose, gait, solveLeg, strideLength } from './gait';
 import { CLIMB_FRAMES, overlaps } from '../../data/game';
-import type { Box, Coin, Cube, Enemy, GameState, Platform, Player } from '../../data/types';
+import type { Box, Coin, Cube, Enemy, GameState, Hole, Platform, Player } from '../../data/types';
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
@@ -254,6 +254,38 @@ export function drawPuzzle(g: CanvasRenderingContext2D, s: GameState, t: number)
     for (let y = gate.y + ((t * 2) % 24); y < GROUND - 8; y += 24) g.fillRect(gate.x + 3, y, gate.w - 6, 2);
   }
   for (const c of cubes) drawCube(g, c, color, t);
+}
+
+export const HOLE_COLORS = ['#9b5de5', '#2ec4b6', '#f15bb5', '#fee440'];
+export const holeColor = (i: number) => HOLE_COLORS[i % HOLE_COLORS.length];
+
+export function drawHoles(g: CanvasRenderingContext2D, holes: Hole[], t: number) {
+  const mouth = (x: number, y: number, rim: string) => {
+    const cx = x + HOLE_W / 2;
+    g.fillStyle = '#07051a';
+    g.beginPath();
+    g.ellipse(cx, y + 1, HOLE_W / 2, 7, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = rim;
+    g.lineWidth = 2;
+    g.shadowColor = rim;
+    g.shadowBlur = 10;
+    g.beginPath();
+    g.ellipse(cx, y + 1, HOLE_W / 2, 7, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.shadowBlur = 0;
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 2; i++) {
+      const a = t / 12 + i * Math.PI;
+      g.beginPath();
+      g.ellipse(cx, y + 1, HOLE_W / 3, 4, 0, a, a + 2);
+      g.stroke();
+    }
+  };
+  holes.forEach((h, i) => {
+    mouth(h.from.x, h.from.y, holeColor(i));
+    mouth(h.to.x, h.to.y, holeColor(i));
+  });
 }
 
 export function drawKeyGem(g: CanvasRenderingContext2D, key: Coin, t: number) {

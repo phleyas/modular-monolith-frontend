@@ -1,4 +1,4 @@
-import type { Platform, PlatformKind, Puzzle } from './types';
+import type { Hole, Platform, PlatformKind, Puzzle } from './types';
 
 export const GROUND = 1050;
 export const LEVEL_W = 3200;
@@ -51,6 +51,7 @@ export const DEFAULT_PUZZLE: Puzzle = {
 export const PORTAL_X = LEVEL_W - 120;
 export const PORTAL_H = 100;
 export const PORTAL_W = 60;
+export const HOLE_W = 48;
 
 export interface Level {
   platforms: Platform[];
@@ -60,6 +61,7 @@ export interface Level {
   portalX: number;
   portalY: number;
   puzzle: Puzzle;
+  holes?: Hole[];
 }
 
 export function rng(seed: number) {
@@ -80,7 +82,7 @@ export const slimePoint = (s: number | { x: number; y: number }) =>
 
 export const customLevel = (
   d: Pick<Level, 'platforms' | 'gems'> & { slimeXs: (number | { x: number; y: number })[] } & Partial<
-      Pick<Level, 'key' | 'portalX' | 'portalY' | 'puzzle'>
+      Pick<Level, 'key' | 'portalX' | 'portalY' | 'puzzle' | 'holes'>
     >
 ): Level => ({
   platforms: [groundPlatform(), ...d.platforms.map(p => ({ ...p }))],
@@ -90,6 +92,7 @@ export const customLevel = (
   portalX: d.portalX ?? PORTAL_X,
   portalY: d.portalY ?? GROUND,
   puzzle: structuredClone(d.puzzle ?? DEFAULT_PUZZLE),
+  holes: structuredClone(d.holes ?? []),
 });
 
 export const finaleAt = (dx: number): Pick<Level, 'key' | 'portalX' | 'portalY' | 'puzzle'> => ({

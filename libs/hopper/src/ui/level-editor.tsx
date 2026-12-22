@@ -7,6 +7,7 @@ import {
   finaleAt,
   generateLevel,
   GROUND,
+  HOLE_W,
   KINDS,
   LEVEL_W,
   PORTAL_H,
@@ -17,7 +18,7 @@ import {
   slimePoint,
 } from '../data/level';
 import type { LevelDef } from '../data/types';
-import { STYLE } from './render/world';
+import { holeColor, STYLE } from './render/world';
 import { saveLevel } from './levels';
 
 const SCALE = 0.5;
@@ -25,7 +26,7 @@ const FINALE_SHIFT = 1400;
 const colors = (kind: keyof typeof STYLE) =>
   ({ '--top': STYLE[kind].top, '--bottom': STYLE[kind].bottom, '--edge': STYLE[kind].edge } as CSSProperties);
 const PLATFORM = 'border-t-2 border-(--edge) bg-linear-to-b from-(--top) to-(--bottom)';
-type Item = { t: 'p'; i: number } | { t: 'g'; i: number } | { t: 's'; i: number };
+type Item = { t: 'p' | 'g' | 's' | 'h'; i: number };
 const SLIME = { w: 24, h: SLIME_H };
 const GEM = 16;
 
@@ -86,7 +87,16 @@ export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: 
           const p = n.platforms[i];
           n.platforms[i] = { ...p, ...clampPos(px - p.w / 2, py - p.h / 2, p.w) };
         } else if (kind === 'g') n.gems[i] = clampPos(px - GEM / 2, py - GEM / 2, GEM);
-        else n.slimeXs[i] = landingSpot(px - SLIME.w / 2, py, SLIME.w, SLIME.h, d.platforms);
+        else if (kind === 's') n.slimeXs[i] = landingSpot(px - SLIME.w / 2, py, SLIME.w, SLIME.h, d.platforms);
+        else {
+          const spot = landingSpot(px - HOLE_W / 2, py, HOLE_W, 0, [
+            ...d.platforms,
+            { ...PUZZLE.shelf, ...puzzle.shelf },
+          ]);
+          const holes = [...(d.holes ?? [])];
+          holes[i >> 1] = { ...holes[i >> 1], [i % 2 ? 'to' : 'from']: spot };
+          n.holes = holes;
+        }
       }
       return n;
     });
@@ -98,6 +108,7 @@ export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: 
       platforms: t === 'p' ? d.platforms.filter((_, j) => j !== i) : d.platforms,
       gems: t === 'g' ? d.gems.filter((_, j) => j !== i) : d.gems,
       slimeXs: t === 's' ? d.slimeXs.filter((_, j) => j !== i) : d.slimeXs,
+      holes: t === 'h' ? (d.holes ?? []).filter((_, j) => j !== i) : d.holes,
     }));
 
   const drag = (data: string) => ({
@@ -149,7 +160,10 @@ export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: 
             />
           </div>
           <Button label="Random" onClick={randomize} />
-          <Button label="Clear" onClick={() => setDef(d => ({ ...d, platforms: [], gems: [], slimeXs: [] }))} />
+          <Button
+            label="Clear"
+            onClick={() => setDef(d => ({ ...d, platforms: [], gems: [], slimeXs: [], holes: [] }))}
+          />
           <Button label="Cancel" onClick={onClose} />
           <Button label="Save" onClick={save} />
         </div>
@@ -170,6 +184,15 @@ export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: 
           <div {...drag('new:slime')} className={chip}>
             slime
           </div>
+          <Button
+            label="Add hole"
+            onClick={() =>
+              setDef(d => ({
+                ...d,
+                holes: [...(d.holes ?? []), { from: { x: 400, y: GROUND }, to: { x: 600, y: GROUND } }],
+              }))
+            }
+          />
         </div>
       </Card>
       <Card className="p-2">
@@ -248,6 +271,17 @@ export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: 
                 style={box(g.x, g.y, GEM, GEM)}
               />
             ))}
+            {(def.holes ?? []).flatMap((h, i) =>
+              [h.from, h.to].map((m, end) => (
+                <div
+                  key={`h${i}${end}`}
+                  {...drag(`move:h:${i * 2 + end}`)}
+                  title={`Hole: drag to move, double-click to remove the pair`}
+                  onDoubleClick={() => remove({ t: 'h', i })}
+                  className="absolute flex cursor-grab items-center justify-center rounded-[50%] border-2 bg-black text-[9px] font-bold text-white"
+                  style={{ ...box(m.x, m.y - 8, HOLE_W, 16), borderColor: holeColor(i) }}></div>
+              ))
+            )}
             {def.slimeXs.map(slimePoint).map((sl, i) => (
               <div
                 key={`s${i}`}
@@ -261,8 +295,10 @@ export function LevelEditor({ initial, onClose }: { initial: LevelDef; onClose: 
           </div>
         </div>
         <p className="px-1 pt-2 text-xs text-gray-500 dark:text-gray-400">
-          {def.platforms.length} platforms · {def.gems.length} gems · {def.slimeXs.length} slimes · Double-click an item
-          to remove it. Drag the puzzle cubes, shelf, plate and gate, the golden gem and the portal to place them.
+          {def.platforms.length} platforms · {def.gems.length} gems · {def.slimeXs.length} slimes ·{' '}
+          {def.holes?.length ?? 0} holes · Double-click an item to remove it. Drag the puzzle cubes, shelf, plate and
+          gate, the golden gem and the portal to place them. Holes come in pairs with the same color: whatever falls
+          into one comes out of the other, both ways.
         </p>
       </Card>
     </section>

@@ -67,7 +67,7 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
       const heartsBefore = state.player.hearts;
       const scoreBefore = state.score;
       const keyBefore = state.key.got;
-      const { ground: wasGround, vy: fallSpeed, hurt: hurtBefore } = state.player;
+      const { ground: wasGround, vy: fallSpeed, hurt: hurtBefore, x: xBefore, y: yBefore } = state.player;
       step(state, {
         left: LEFT.some(k => down.has(k)),
         right: RIGHT.some(k => down.has(k)),
@@ -100,6 +100,10 @@ export const runGame = (g: CanvasRenderingContext2D, slot: Slot, control: Contro
       if (standingOn && standingOn !== platform) {
         platform = standingOn;
         save = true;
+      }
+      if (Math.abs(p.x - xBefore) > 60 || Math.abs(p.y - yBefore) > 60) {
+        burst(particles, xBefore + p.w / 2, yBefore + p.h, '#c9b6ff', 14);
+        burst(particles, p.x + p.w / 2, p.y + p.h, '#c9b6ff', 14);
       }
       if (p.hurt > hurtBefore) shake = Math.max(shake, 7);
       if (p.ground && !wasGround && fallSpeed > 2) dust(particles, p.x + p.w / 2, p.y + p.h, 8);

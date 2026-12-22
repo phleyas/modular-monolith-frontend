@@ -400,6 +400,76 @@ describe('step', () => {
     );
   });
 
+  const holed = () => {
+    const s = initialState(0);
+    s.enemies = s.enemies.slice(0, 1);
+    s.platforms = s.platforms.slice(0, 1);
+    s.holes = [{ from: { x: 400, y: GROUND }, to: { x: 1200, y: GROUND } }];
+    s.cubes[0].held = false;
+    for (const b of [s.player, s.cubes[0], s.enemies[0]]) Object.assign(b, { x: 2000, y: GROUND - b.h, vx: 0, vy: 0 });
+    s.enemies[0].speed = 0;
+    return s;
+  };
+
+  it.each([
+    ['the player', (s: GameState) => s.player],
+    ['a loose cube', (s: GameState) => s.cubes[0]],
+    ['a slime', (s: GameState) => s.enemies[0]],
+  ])('%s falling into either mouth comes out beside the other, and can always go back', (_, body) => {
+    const s = holed();
+    const b = body(s);
+    const near = (x: number) => Math.abs(b.x + b.w / 2 - (x + 24)) < 60;
+    b.x = 410 - b.w / 2;
+    step(s, idle);
+    expect(near(1200)).toBe(true);
+    expect(b.vy).toBeLessThan(0);
+    for (let f = 0; f < 40; f++) step(s, idle);
+    expect(near(1200)).toBe(true);
+    expect(b.y + b.h).toBe(GROUND);
+    expect(b.x).toBeGreaterThan(1200 + 48);
+    b.x = 1214 - b.w / 2;
+    step(s, idle);
+    expect(near(400)).toBe(true);
+    for (let f = 0; f < 40; f++) step(s, idle);
+    expect(near(400)).toBe(true);
+  });
+
+  it('pops out on the open side when a wall stands next to the mouth', () => {
+    const s = holed();
+    s.platforms.push({ x: 1250, y: 700, w: 32, h: GROUND - 700, kind: 'pillar' });
+    s.player.x = 410 - s.player.w / 2;
+    step(s, idle);
+    expect(s.player.x + s.player.w).toBeLessThanOrEqual(1200);
+  });
+
+  it('a slime at the exit is launched away by whatever comes out, and cannot hurt the player on the way out', () => {
+    const s = holed();
+    const e = s.enemies[0];
+    Object.assign(e, { x: 1212, y: GROUND - e.h, speed: 1 });
+    Object.assign(s.player, { x: 440 - s.player.w / 2, hearts: 1 });
+    step(s, idle);
+    expect(e.vy).toBeLessThan(0);
+    expect(overlaps(e, s.player)).toBe(false);
+    for (let f = 0; f < 60; f++) step(s, idle);
+    expect(s.status).toBe('play');
+    expect(s.player.hearts).toBe(1);
+    expect(e.y + e.h).toBe(GROUND);
+    expect(e.x).toBeGreaterThan(1300);
+  });
+
+  it('a held cube rides through a hole with the player', () => {
+    const s = initialState(0);
+    s.enemies = [];
+    s.platforms = s.platforms.slice(0, 1);
+    s.holes = [{ from: { x: 400, y: GROUND }, to: { x: 1200, y: GROUND } }];
+    Object.assign(s.player, { x: 412, y: GROUND - s.player.h, vy: 0, ground: true });
+    s.cubes[0].held = true;
+    step(s, idle);
+    expect(s.cubes[0].held).toBe(true);
+    expect(Math.abs(s.cubes[0].x - s.player.x)).toBeLessThan(30);
+    expect(s.player.x).toBeGreaterThan(1150);
+  });
+
   it('a gem overlapping the player is collected', () => {
     fc.assert(
       fc.property(seed, s => {

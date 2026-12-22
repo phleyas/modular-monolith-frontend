@@ -7,7 +7,7 @@ const STRIKE_RANGE = 70;
 const PATIENCE = 90;
 const WINDUP = 25;
 const LUNGE = 18;
-const RECOVER = 40;
+export const RECOVER = 40;
 export const LUNGE_SPEED = 3;
 
 const STRIKE_MODES = new Set<Enemy['mode']>(['windup', 'lunge', 'recover']);

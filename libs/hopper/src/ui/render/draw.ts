@@ -4,7 +4,16 @@ import { H, W } from '../constants';
 import { drawBackground, drawVignette } from './background';
 import { drawHud } from './hud';
 import { drawParticles, Particle } from './particles';
-import { drawGems, drawKeyGem, drawPlatforms, drawPlayer, drawPortal, drawPuzzle, drawSlimes } from './world';
+import {
+  drawGems,
+  drawHoles,
+  drawKeyGem,
+  drawPlatforms,
+  drawPlayer,
+  drawPortal,
+  drawPuzzle,
+  drawSlimes,
+} from './world';
 
 const smooth = new WeakMap<object, { cam: number; camY: number; goalY: number; end: number; enter: number }>();
 const EDGE = 70;
@@ -36,6 +45,7 @@ export function draw(g: CanvasRenderingContext2D, s: GameState, t: number, parti
   g.save();
   g.translate(-cam, -camY);
   drawPlatforms(g, s.platforms, t);
+  drawHoles(g, s.holes ?? [], t);
   drawGems(g, s.coins, t);
   drawSlimes(g, s.enemies, t);
   drawPuzzle(g, s, t);

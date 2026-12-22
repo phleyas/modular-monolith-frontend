@@ -1,5 +1,16 @@
-import { updateEnemy } from './enemy';
-import { generateLevel, GROUND, LEVEL_H, LEVEL_W, PORTAL_H, PORTAL_W, PORTAL_X, PUZZLE, SLIME_H } from './level';
+import { RECOVER, updateEnemy } from './enemy';
+import {
+  generateLevel,
+  GROUND,
+  HOLE_W,
+  LEVEL_H,
+  LEVEL_W,
+  PORTAL_H,
+  PORTAL_W,
+  PORTAL_X,
+  PUZZLE,
+  SLIME_H,
+} from './level';
 import type { Box, Enemy, GameState, Input, Player, Puzzle } from './types';
 
 export const SWING = 10;
@@ -8,6 +19,8 @@ const HURT_FRAMES = 90;
 export const CLIMB_FRAMES = 28;
 const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 export const HANG_DROP = 26;
+const POP = 9;
+const LAUNCH = 10;
 export { PORTAL_X };
 export const swordBox = (p: Player): Box => ({ x: p.facing > 0 ? p.x + p.w : p.x - 34, y: p.y + 6, w: 34, h: 14 });
 
@@ -200,6 +213,35 @@ function collect(s: GameState) {
   }
 }
 
+function launch(s: GameState, b: Box, exit: Box) {
+  for (const e of s.enemies) {
+    if (e === b || e.dead || !overlaps(e, exit)) continue;
+    const dir = e.x + e.w / 2 < b.x + b.w / 2 ? -1 : 1;
+    const x = dir > 0 ? Math.max(e.x, exit.x + exit.w + 2) : Math.min(e.x, exit.x - e.w - 2);
+    Object.assign(e, { x, vy: -LAUNCH, vx: dir * 3, dir, mode: 'recover', timer: RECOVER });
+  }
+}
+
+function throughHoles(s: GameState) {
+  const bodies = [s.player, ...s.cubes.filter(c => !c.held), ...s.enemies.filter(e => !e.dead)];
+  const mouths = (s.holes ?? []).flatMap(h => [h, { from: h.to, to: h.from }]);
+  const walls = [...s.platforms, s.shelf];
+  for (const b of bodies)
+    for (const { from, to } of mouths) {
+      const mid = b.x + b.w / 2;
+      if (b.vy !== 0 || b.y + b.h !== from.y || mid < from.x || mid > from.x + HOLE_W) continue;
+      const side = mid < from.x + HOLE_W / 2 ? 1 : -1;
+      const out = (d: number) => ({ x: d > 0 ? to.x + HOLE_W + 2 : to.x - b.w - 2, y: to.y - b.h, w: b.w, h: b.h });
+      const spot = overlapsAny(out(side), walls) ? out(-side) : out(side);
+      Object.assign(b, { x: spot.x, y: spot.y, vy: -POP });
+      launch(s, b, { x: Math.min(to.x, spot.x), y: spot.y, w: HOLE_W + b.w + 2, h: b.h });
+      if (b !== s.player) continue;
+      Object.assign(b, { ground: false, hang: 0, climb: undefined });
+      const held = s.cubes.find(c => c.held);
+      if (held) Object.assign(held, { x: b.x + b.w / 2 - held.w / 2, y: b.y - held.h - 2 });
+    }
+}
+
 export function step(s: GameState, input: Input): void {
   if (s.status !== 'play') return;
   const p = s.player;
@@ -208,6 +250,7 @@ export function step(s: GameState, input: Input): void {
   if (s.plates.every(pl => s.cubes.some(c => !c.held && overlaps(c, pl)))) s.open = true;
   swingSword(s, input.attack);
   updateEnemies(s);
+  throughHoles(s);
   collect(s);
   if (p.y > LEVEL_H + 60) s.status = 'dead';
   const portal = { x: s.portalX, y: s.portalY - PORTAL_H, w: PORTAL_W, h: PORTAL_H };
@@ -255,6 +298,7 @@ export function initialState(seed = Math.floor(Math.random() * 2 ** 32), level =
     cubes: PUZZLE.cubes.map((c, i) => ({ ...c, ...level.puzzle.cubes[i] })),
     plates: PUZZLE.plates.map((c, i) => ({ ...c, x: level.puzzle.plateX[i], y: plateY(c, i, level.puzzle) })),
     shelf: { ...PUZZLE.shelf, ...level.puzzle.shelf },
+    holes: structuredClone(level.holes ?? []),
     grabbed: false,
     gate: { ...PUZZLE.gate, x: level.puzzle.gateX },
     open: false,

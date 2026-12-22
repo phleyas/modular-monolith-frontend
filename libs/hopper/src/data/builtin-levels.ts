@@ -9,6 +9,7 @@ const p = (x: number, y: number, w: number, kind: Platform['kind'] = 'stone'): P
   kind,
 });
 const g = (x: number, y: number) => ({ x, y });
+const wall = (x: number, top: number): Platform => ({ x, y: top, w: 32, h: GROUND - top, kind: 'pillar' });
 const ground = (x: number) => ({ x, y: GROUND - 24 });
 
 const firstSteps: LevelDef = {
@@ -158,4 +159,46 @@ const gauntlet: LevelDef = {
   },
 };
 
-export const BUILTIN_LEVELS: LevelDef[] = [firstSteps, skyTower, gauntlet];
+const wormholes: LevelDef = {
+  id: 'builtin-wormholes',
+  name: '4 · Wormholes',
+  platforms: [
+    wall(760, 280),
+    p(840, 640, 128),
+    p(1000, 975, 96),
+    p(1150, 905, 96, 'moss'),
+    p(1300, 835, 96),
+    p(1460, 765, 192, 'slab'),
+    wall(1700, 280),
+    p(2200, 960, 64, 'ledge'),
+    p(2330, 900, 96, 'ice'),
+    p(2480, 960, 64, 'ledge'),
+  ],
+  gems: [
+    g(588, 1000),
+    g(896, 610),
+    g(1040, 945),
+    g(1190, 875),
+    g(1340, 805),
+    g(1904, 1000),
+    g(2370, 870),
+    g(2306, 1000),
+  ],
+  slimeXs: [ground(470), ground(1100), ground(1400), { x: 1480, y: 765 - 24 }, ground(2000), ground(2560)],
+  ...finaleAt(0),
+  puzzle: {
+    ...finaleAt(0).puzzle,
+    cubes: [
+      { x: 240, y: GROUND - 28 },
+      { x: 300, y: GROUND - 28 },
+    ],
+  },
+  holes: [
+    { from: { x: 560, y: GROUND }, to: { x: 872, y: 640 } },
+    { from: { x: 800, y: GROUND }, to: { x: 400, y: GROUND } },
+    { from: { x: 1560, y: 765 }, to: { x: 1880, y: GROUND } },
+    { from: { x: 2290, y: GROUND }, to: { x: 1200, y: GROUND } },
+  ],
+};
+
+export const BUILTIN_LEVELS: LevelDef[] = [firstSteps, skyTower, gauntlet, wormholes];

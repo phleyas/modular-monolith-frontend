@@ -53,6 +53,11 @@ export type Coin = typeof Coin.Type;
 export const Cube = Schema.Struct({ ...Box.fields, vy: num, held: bool });
 export type Cube = typeof Cube.Type;
 
+const Point = Schema.Struct({ x: num, y: num });
+
+export const Hole = Schema.Struct({ from: Point, to: Point });
+export type Hole = typeof Hole.Type;
+
 export const Status = Schema.Literals(['play', 'dead', 'win']);
 export type Status = typeof Status.Type;
 
@@ -67,6 +72,7 @@ export const GameState = Schema.Struct({
   cubes: list(Cube),
   plates: list(Box),
   shelf: Schema.mutableKey(Platform),
+  holes: Schema.mutableKey(Schema.optional(Schema.mutable(Schema.Array(Hole)))),
   gate: Schema.mutableKey(Box),
   open: bool,
   grabbed: bool,
@@ -75,8 +81,6 @@ export const GameState = Schema.Struct({
   status: Schema.mutableKey(Status),
 });
 export type GameState = typeof GameState.Type;
-
-const Point = Schema.Struct({ x: num, y: num });
 
 export const Puzzle = Schema.Struct({
   cubes: list(Point),
@@ -97,6 +101,7 @@ export const LevelDef = Schema.Struct({
   portalX: Schema.optional(Schema.Number),
   portalY: Schema.optional(Schema.Number),
   puzzle: Schema.optional(Puzzle),
+  holes: Schema.optional(Schema.mutable(Schema.Array(Hole))),
 });
 export type LevelDef = typeof LevelDef.Type;
 
