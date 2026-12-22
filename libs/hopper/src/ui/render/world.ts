@@ -451,6 +451,8 @@ function drawHand(ctx: CanvasRenderingContext2D, x: number, y: number, dir: numb
   ctx.restore();
 }
 
+const REST_HAND: HandPose = { open: REST_OPEN };
+
 function drawArm(
   ctx: CanvasRenderingContext2D,
   shoulderX: number,
@@ -458,7 +460,7 @@ function drawArm(
   upper: number,
   lower: number,
   color: string,
-  hand: HandPose = { open: REST_OPEN }
+  hand: HandPose = REST_HAND
 ) {
   const eyeX = shoulderX + Math.sin(upper) * BODY.upperArm;
   const elbowY = shoulderY + Math.cos(upper) * BODY.upperArm;
@@ -794,6 +796,11 @@ function drawShadow(ctx: CanvasRenderingContext2D, x: number, y: number, air: bo
   ctx.fill();
 }
 
+const handOf = (player: Player, air: boolean): HandPose => {
+  if (player.hang) return climbHands(climbOf(player));
+  return air ? { open: 1 } : REST_HAND;
+};
+
 export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: number, cooldown: number) {
   const swing = cooldown > 0 ? swordPose(cooldown) : null;
   const air = !player.ground;
@@ -835,7 +842,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   ctx.translate(0, torsoDip);
   ctx.rotate(hunch);
 
-  const hand = player.hang ? climbHands(climbOf(player)) : { open: air ? 1 : REST_OPEN };
+  const hand = handOf(player, air);
   drawBackArm(ctx, swing, -3 - shoulderShift, armAngles(-1), hand, cooldown);
 
   const hem = 23 - hemLift;

@@ -216,6 +216,12 @@ const loadRows = async (): Promise<Row[]> =>
     }))
   );
 
+const levelName = ({ at, random, draft }: Extract<Screen, { t: 'play' }>, levels: Row[]) => {
+  if (at !== undefined) return levels[at].def.name;
+  if (random) return 'Random level';
+  return draft?.name || 'Untitled level';
+};
+
 type Screen =
   | { t: 'menu' }
   | { t: 'play'; slot: Slot; at?: number; draft?: LevelDef; random?: boolean }
@@ -254,13 +260,7 @@ export function HopperGame() {
     return (
       <Game
         key={draft?.id ?? screen.slot.key}
-        name={
-          screen.at === undefined
-            ? random
-              ? 'Random level'
-              : draft?.name || 'Untitled level'
-            : levels[screen.at].def.name
-        }
+        name={levelName(screen, levels)}
         slot={screen.slot}
         onMenu={menu}
         onNext={random ? playRandom : nextLevel}
