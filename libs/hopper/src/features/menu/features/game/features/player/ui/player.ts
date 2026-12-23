@@ -121,7 +121,11 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   );
 
   // green sash at the hips, its knotted tails hanging from the front and swinging with the robe
-  const sashRow = robe(0).findIndex(({ y }) => y > -1);
+  // a fast fall can drag the whole robe above the hips; the sash then sits on the top row
+  const sashRow = Math.max(
+    0,
+    robe(0).findIndex(({ y }) => y > -1)
+  );
   const sash = Array.from({ length: ROBE.cols }, (_, c) => robe(c)[sashRow]);
   ctx.strokeStyle = '#647f6c';
   ctx.lineWidth = 2;
