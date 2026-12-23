@@ -8,7 +8,7 @@ export function updateRun(player: Player, input: Input) {
   if (player.hang && holdsOn(player, dir)) return;
   if (dir) player.run += (1 - player.run) * 0.05;
   else if (player.ground) player.run = 0;
-  player.vx = dir * 3.5 * (0.4 + 0.6 * player.run);
+  player.vx = dir * 3.5 * (0.3 + 0.7 * player.run);
   if (player.vx) player.facing = Math.sign(player.vx);
   player.walk += ((player.ground && player.vx !== 0 ? 1 : 0) - player.walk) * 0.2;
   if (input.jump && player.ground) {
@@ -36,6 +36,14 @@ export function collidePlayer(state: GameState, input: Input) {
   moveVertically(player, solids);
   if (player.hang) mantle(state, input);
   else grabLedge(state, (input.right ? 1 : 0) - (input.left ? 1 : 0));
+}
+
+export function settleBody(state: GameState) {
+  const player = state.player;
+  player.vx *= 0.85;
+  stepX(player);
+  player.vy += 0.5;
+  moveVertically(player, [...state.platforms, state.shelf]);
 }
 
 function moveVertically(player: Player, solids: Box[]) {

@@ -3,7 +3,7 @@ import { step } from './game';
 import type { GameState, Input, Platform } from '../../../../shared/data/types';
 import { ATTACK, GRAB, JUMP, LEFT, MENU, RIGHT } from './features/controls/input';
 import { listenToKeys } from './features/controls/keyboard';
-import { draw } from './draw';
+import { advanceView, draw } from './draw';
 import { loadGame, saveGame, type Slot } from './save';
 import { burst, dust, Particle, updateParticles } from './features/scenery/particles';
 
@@ -11,8 +11,11 @@ const STEP_MS = 1000 / 60;
 const MAX_STEPS = 5;
 const JITTER_MS = 1;
 
-export const stepsDue = (behind: number) => {
-  const capped = Math.min(behind, MAX_STEPS * STEP_MS);
+export const stepsDue = (behind: number, frameMs: number) => {
+  // a frame within a millisecond of whole steps counts as exactly that: screens run a hair off 60 Hz, and the drift otherwise piles up into a skipped then doubled step
+  const whole = Math.round(frameMs / STEP_MS) * STEP_MS;
+  const snapped = Math.abs(frameMs - whole) < JITTER_MS ? whole : frameMs;
+  const capped = Math.min(behind + snapped, MAX_STEPS * STEP_MS);
   const steps = Math.max(0, Math.floor((capped + JITTER_MS) / STEP_MS));
   return { steps, behind: capped - steps * STEP_MS };
 };
@@ -30,7 +33,33 @@ const exposeForDev = (hook: () => object) =>
     () => Effect.sync(() => delete (window as { hopper?: unknown }).hopper)
   );
 
-export type Hud = { status: GameState['status']; ended: boolean; score: number; hearts: number; goal: number };
+export type Hud = {
+  status: GameState['status'];
+  ended: boolean;
+  score: number;
+  hearts: number;
+  goal: number;
+  hz?: number;
+};
+
+const RATE_SAMPLES = 30;
+// the browser never says the refresh rate; the median gap between frames does, unbothered by the odd slow frame
+export const refreshRate = (gapsMs: number[]) => {
+  const sorted = [...gapsMs].sort((a, b) => a - b);
+  return Math.round(1000 / sorted[Math.floor(sorted.length / 2)]);
+};
+// above 60 Hz some refreshes fall between game steps; draw those in between instead of repeating the last step
+const INTERPOLATE_ABOVE_HZ = 65;
+const TELEPORT = 60;
+
+type Moved = { x: number; y: number };
+const movers = (state: GameState): Moved[] => [
+  state.player,
+  ...state.platforms,
+  state.shelf,
+  ...state.enemies,
+  ...state.cubes,
+];
 
 export interface Control {
   paused: boolean;
@@ -98,6 +127,8 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     let save = false;
     let platform: Platform | undefined;
     let shake = 0;
+    let hz = 60;
+    let lastPositions: [Moved, number, number][] = [];
     const particles: Particle[] = [];
     const down = new Set<string>();
     const held: Partial<Input> = {};
@@ -118,6 +149,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         return;
       }
       const before = snapshot(state);
+      lastPositions = movers(state).map(body => [body, body.x, body.y]);
       const touch = control.touch ?? {};
       step(state, {
         left: !!touch.left || LEFT.some(keyName => down.has(keyName)),
@@ -142,13 +174,15 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         save = true;
       }
       updateParticles(particles);
-      const ended = draw(ctx, state, time++, particles, shake);
+      const ended = advanceView(state);
+      time++;
       const hud: Hud = {
         status: state.status,
         ended,
         score: state.score,
         hearts: state.player.hearts,
         goal: state.key.got ? 2 : Number(state.open),
+        hz,
       };
       const hudText = JSON.stringify(hud);
       if (hudText !== shown) {
@@ -165,12 +199,28 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     };
     let last: number | undefined;
     let behind = 0;
+    const gaps: number[] = [];
+    const render = (alpha: number) => {
+      const moved =
+        alpha < 1 ? lastPositions.filter(([body, x, y]) => Math.hypot(body.x - x, body.y - y) < TELEPORT) : [];
+      const now = moved.map(([body]) => [body.x, body.y]);
+      for (const [body, x, y] of moved)
+        Object.assign(body, { x: x + (body.x - x) * alpha, y: y + (body.y - y) * alpha });
+      draw(ctx, state, time, particles, shake, alpha);
+      moved.forEach(([body], i) => Object.assign(body, { x: now[i][0], y: now[i][1] }));
+    };
     const tick = (now: number) =>
       Effect.sync(() => {
-        const due = stepsDue(behind + now - (last ?? now - STEP_MS));
+        const gap = now - (last ?? now - STEP_MS);
         last = now;
+        gaps.push(gap);
+        if (gaps.length > RATE_SAMPLES) gaps.shift();
+        if (gaps.length === RATE_SAMPLES && time % RATE_SAMPLES === 0) hz = refreshRate(gaps);
+        const due = stepsDue(behind, gap);
         behind = due.behind;
         for (let i = 0; i < due.steps; i++) advance();
+        if (control.paused) return;
+        render(hz > INTERPOLATE_ABOVE_HZ ? Math.min(1, Math.max(0, behind / STEP_MS)) : 1);
       });
 
     yield* exposeForDev(() => ({
