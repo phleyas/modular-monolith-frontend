@@ -1,8 +1,8 @@
 import fc from 'fast-check';
-import { initialState, step } from './game';
-import { groundPieces } from '../../../../shared/data/level';
-import { GROUND } from '../../../../shared/data/constants';
-import { idle, seed } from '../../../../test-helpers';
+import { initialState, step } from '../game';
+import { groundPieces } from '../../../../../shared/data/level';
+import { GROUND } from '../../../../../shared/data/constants';
+import { idle, seed } from '../../../../../test-helpers';
 
 describe('slimes', () => {
   it('a slime turns back at the edge of a pit instead of walking in', () => {

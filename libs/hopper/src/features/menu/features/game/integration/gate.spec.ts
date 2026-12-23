@@ -1,6 +1,6 @@
 import fc from 'fast-check';
-import { overlaps } from '../../../../../../shared/data/rules';
-import { seed, inputs, run } from '../../../../../../test-helpers';
+import { overlaps } from '../../../../../shared/data/rules';
+import { seed, inputs, run } from '../../../../../test-helpers';
 
 describe('gate', () => {
   it('the gate only opens on a frame where every plate carries a resting cube, stays open, and at most one cube is held', () => {

@@ -1,10 +1,10 @@
 import fc from 'fast-check';
-import { initialState, step } from './game';
-import { GROUND } from '../../../../shared/data/constants';
-import { overlaps } from '../../../../shared/data/rules';
-import type { Box, GameState } from '../../../../shared/data/types';
-import { idle, seed, jumpLands } from '../../../../test-helpers';
-import { runs } from '../../../../test-runs';
+import { initialState, step } from '../game';
+import { GROUND } from '../../../../../shared/data/constants';
+import { overlaps } from '../../../../../shared/data/rules';
+import type { Box, GameState } from '../../../../../shared/data/types';
+import { idle, seed, jumpLands } from '../../../../../test-helpers';
+import { runs } from '../../../../../test-runs';
 
 describe('puzzle solvability', () => {
   it('every puzzle is solvable with real moves and the level can then be won', () => {

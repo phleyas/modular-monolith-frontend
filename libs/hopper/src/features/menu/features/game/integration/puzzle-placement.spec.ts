@@ -1,10 +1,10 @@
 import fc from 'fast-check';
-import { isFloor } from '../../../../shared/data/level';
-import { initialState } from './game';
-import { PUZZLE_GAP, ZONE_W } from '../../../../shared/data/generate';
-import { GROUND } from '../../../../shared/data/constants';
-import { overlaps } from '../../../../shared/data/rules';
-import { seed } from '../../../../test-helpers';
+import { isFloor } from '../../../../../shared/data/level';
+import { initialState } from '../game';
+import { PUZZLE_GAP, ZONE_W } from '../../../../../shared/data/generate';
+import { GROUND } from '../../../../../shared/data/constants';
+import { overlaps } from '../../../../../shared/data/rules';
+import { seed } from '../../../../../test-helpers';
 
 describe('puzzle placement', () => {
   it('places the puzzle randomly but always in front of the gate, with nothing overlapping', () => {

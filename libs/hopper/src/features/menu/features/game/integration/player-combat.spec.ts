@@ -1,10 +1,10 @@
 import fc from 'fast-check';
-import { initialState, step } from './game';
-import { groundPieces } from '../../../../shared/data/level';
-import { MAX_HEARTS } from './features/player/data/rules';
-import { GROUND } from '../../../../shared/data/constants';
-import { SWING } from '../../../../shared/data/rules';
-import { idle, seed, inputs, run } from '../../../../test-helpers';
+import { initialState, step } from '../game';
+import { groundPieces } from '../../../../../shared/data/level';
+import { MAX_HEARTS } from '../features/player/data/rules';
+import { GROUND } from '../../../../../shared/data/constants';
+import { SWING } from '../../../../../shared/data/rules';
+import { idle, seed, inputs, run } from '../../../../../test-helpers';
 
 describe('player combat', () => {
   it('hearts stay between 0 and the max and never grow; the game ends dead exactly when they run out', () => {

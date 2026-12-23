@@ -1,10 +1,10 @@
 import fc from 'fast-check';
-import { initialState, step } from './game';
-import { ZONE_W } from '../../../../shared/data/generate';
-import { groundPieces } from '../../../../shared/data/level';
-import { GROUND, LEVEL_W } from '../../../../shared/data/constants';
-import type { GameState, Input } from '../../../../shared/data/types';
-import { idle, seed, inputs } from '../../../../test-helpers';
+import { initialState, step } from '../game';
+import { ZONE_W } from '../../../../../shared/data/generate';
+import { groundPieces } from '../../../../../shared/data/level';
+import { GROUND, LEVEL_W } from '../../../../../shared/data/constants';
+import type { GameState, Input } from '../../../../../shared/data/types';
+import { idle, seed, inputs } from '../../../../../test-helpers';
 
 describe('cube puzzle', () => {
   const room = (levelSeed: number) => {

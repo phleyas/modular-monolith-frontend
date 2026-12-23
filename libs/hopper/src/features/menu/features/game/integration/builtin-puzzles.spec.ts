@@ -1,8 +1,8 @@
-import { step } from './game';
-import { BUILTIN_LEVELS } from '../../../../shared/data/builtin-levels';
-import { GROUND } from '../../../../shared/data/constants';
-import type { Box, GameState } from '../../../../shared/data/types';
-import { idle, reach, floor, start, hold, dropAt, plateOf } from '../../../../test-helpers';
+import { step } from '../game';
+import { BUILTIN_LEVELS } from '../../../../../shared/data/builtin-levels';
+import { GROUND } from '../../../../../shared/data/constants';
+import type { Box, GameState } from '../../../../../shared/data/types';
+import { idle, reach, floor, start, hold, dropAt, plateOf } from '../../../../../test-helpers';
 
 describe('Sky Tower puzzle', () => {
   const def = BUILTIN_LEVELS[1];

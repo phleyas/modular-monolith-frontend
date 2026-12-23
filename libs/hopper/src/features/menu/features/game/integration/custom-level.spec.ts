@@ -1,8 +1,8 @@
-import { initialState, step } from './game';
-import { overlaps } from '../../../../shared/data/rules';
+import { initialState, step } from '../game';
+import { overlaps } from '../../../../../shared/data/rules';
 import fc from 'fast-check';
-import { customLevel, DEFAULT_PUZZLE, finaleAt, PORTAL_X, PUZZLE } from '../../../../shared/data/level';
-import { GROUND } from '../../../../shared/data/constants';
+import { customLevel, DEFAULT_PUZZLE, finaleAt, PORTAL_X, PUZZLE } from '../../../../../shared/data/level';
+import { GROUND } from '../../../../../shared/data/constants';
 
 describe('customLevel finale', () => {
   const base = { platforms: [], gems: [], slimeXs: [] };

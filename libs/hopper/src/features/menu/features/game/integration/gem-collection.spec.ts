@@ -1,8 +1,8 @@
 import fc from 'fast-check';
-import { initialState, step } from './game';
-import { groundPieces } from '../../../../shared/data/level';
-import { overlaps } from '../../../../shared/data/rules';
-import { idle, seed } from '../../../../test-helpers';
+import { initialState, step } from '../game';
+import { groundPieces } from '../../../../../shared/data/level';
+import { overlaps } from '../../../../../shared/data/rules';
+import { idle, seed } from '../../../../../test-helpers';
 
 describe('gem collection', () => {
   it('a gem overlapping the player is collected', () => {

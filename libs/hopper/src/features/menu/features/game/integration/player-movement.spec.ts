@@ -1,7 +1,7 @@
 import fc from 'fast-check';
-import { initialState, step } from './game';
-import { GROUND } from '../../../../shared/data/constants';
-import { idle, seed } from '../../../../test-helpers';
+import { initialState, step } from '../game';
+import { GROUND } from '../../../../../shared/data/constants';
+import { idle, seed } from '../../../../../test-helpers';
 
 describe('player movement', () => {
   it('the walk blend eases in while walking on the ground and out when stopping, never snapping', () => {

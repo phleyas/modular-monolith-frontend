@@ -1,8 +1,8 @@
 import fc from 'fast-check';
-import { initialState } from './game';
-import { GROUND } from '../../../../shared/data/constants';
-import { overlaps } from '../../../../shared/data/rules';
-import { seed } from '../../../../test-helpers';
+import { initialState } from '../game';
+import { GROUND } from '../../../../../shared/data/constants';
+import { overlaps } from '../../../../../shared/data/rules';
+import { seed } from '../../../../../test-helpers';
 
 describe('hole placement', () => {
   it('places holes randomly, each pair on one side of the gate, clear of the puzzle, key gem and portal', () => {

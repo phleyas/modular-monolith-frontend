@@ -1,6 +1,6 @@
-import { initialState, step } from './game';
-import { groundPieces } from '../../../../shared/data/level';
-import { idle } from '../../../../test-helpers';
+import { initialState, step } from '../game';
+import { groundPieces } from '../../../../../shared/data/level';
+import { idle } from '../../../../../test-helpers';
 
 describe('moss platforms', () => {
   it('drift side to side and carry whoever stands on them', () => {

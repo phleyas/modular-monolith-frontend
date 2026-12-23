@@ -1,8 +1,8 @@
 import fc from 'fast-check';
-import { initialState, step } from './game';
-import { groundPieces, isFloor } from '../../../../shared/data/level';
-import { GROUND } from '../../../../shared/data/constants';
-import { idle, seed } from '../../../../test-helpers';
+import { initialState, step } from '../game';
+import { groundPieces, isFloor } from '../../../../../shared/data/level';
+import { GROUND } from '../../../../../shared/data/constants';
+import { idle, seed } from '../../../../../test-helpers';
 
 describe('pits', () => {
   it('cuts deadly pits into the floor: walking in kills, a running jump clears them, even carrying a cube', () => {

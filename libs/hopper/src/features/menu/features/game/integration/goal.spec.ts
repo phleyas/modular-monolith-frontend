@@ -1,8 +1,8 @@
 import fc from 'fast-check';
-import { initialState, step } from './game';
-import { GROUND, LEVEL_W } from '../../../../shared/data/constants';
-import { overlaps } from '../../../../shared/data/rules';
-import { idle, seed } from '../../../../test-helpers';
+import { initialState, step } from '../game';
+import { GROUND, LEVEL_W } from '../../../../../shared/data/constants';
+import { overlaps } from '../../../../../shared/data/rules';
+import { idle, seed } from '../../../../../test-helpers';
 
 describe('portal and key gem', () => {
   it('the sealed portal can be walked past, and stepping into it with the key gem wins', () => {

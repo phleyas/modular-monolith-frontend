@@ -1,9 +1,9 @@
 import fc from 'fast-check';
-import { initialState } from './game';
-import { MOVERS } from '../../../../shared/data/level';
-import { GROUND } from '../../../../shared/data/constants';
-import { seed, jumpLands } from '../../../../test-helpers';
-import { runs } from '../../../../test-runs';
+import { initialState } from '../game';
+import { MOVERS } from '../../../../../shared/data/level';
+import { GROUND } from '../../../../../shared/data/constants';
+import { seed, jumpLands } from '../../../../../test-helpers';
+import { runs } from '../../../../../test-runs';
 
 describe('platform reachability', () => {
   it('every platform is reachable by a real jump from the previous one (or the ground)', () => {

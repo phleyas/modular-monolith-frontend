@@ -1,6 +1,6 @@
-import { initialState, step } from './game';
-import { customLevel, SLIME_H } from '../../../../shared/data/level';
-import { GROUND } from '../../../../shared/data/constants';
+import { initialState, step } from '../game';
+import { customLevel, SLIME_H } from '../../../../../shared/data/level';
+import { GROUND } from '../../../../../shared/data/constants';
 
 const idle = { left: false, right: false, jump: false, attack: false, grab: false };
 const platform = { x: 200, y: 900, w: 100, h: 16, kind: 'stone' as const };

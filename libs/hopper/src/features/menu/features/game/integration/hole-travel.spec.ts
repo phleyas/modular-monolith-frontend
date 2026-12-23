@@ -1,9 +1,9 @@
-import { initialState, step } from './game';
-import { groundPieces } from '../../../../shared/data/level';
-import { GROUND } from '../../../../shared/data/constants';
-import { overlaps } from '../../../../shared/data/rules';
-import type { GameState } from '../../../../shared/data/types';
-import { idle } from '../../../../test-helpers';
+import { initialState, step } from '../game';
+import { groundPieces } from '../../../../../shared/data/level';
+import { GROUND } from '../../../../../shared/data/constants';
+import { overlaps } from '../../../../../shared/data/rules';
+import type { GameState } from '../../../../../shared/data/types';
+import { idle } from '../../../../../test-helpers';
 
 describe('holes', () => {
   const holed = () => {
