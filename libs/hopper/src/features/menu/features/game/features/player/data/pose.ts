@@ -7,10 +7,7 @@ import type { Player } from '../../../../../../../shared/data/types';
 
 export const SCALE = 0.92;
 
-export const gaitBlend = (run: number) => {
-  const amount = Math.min(1, Math.max(0, (run - 0.35) / 0.4));
-  return amount * amount * (3 - 2 * amount);
-};
+export const gaitBlend = (run: number) => Math.min(1, Math.max(0, (run - 0.2) / 0.65));
 
 const cycles = new WeakMap<object, { x: number; cycle: number }>();
 export function cycleOf(player: Player) {
@@ -94,7 +91,7 @@ function airArm(vy: number, side: -1 | 1, hang = false, grip?: { x: number; y: n
 
 function baseHunch(air: boolean, vy: number, breathe: number, run: number, walk: number) {
   if (air) return vy < 0 ? -0.04 : 0.14;
-  return lerp(0.05 + breathe * 0.015, 0.38 * run, walk);
+  return lerp(0.05 + breathe * 0.015, 0.38 * run * run, walk);
 }
 
 export function hemMotion(
@@ -154,6 +151,8 @@ export const REST_HAND: HandPose = { open: REST_OPEN };
 
 export const handOf = (player: Player, air: boolean): HandPose => {
   if (player.hang) return climbHands(climbOf(player));
-  return air ? { open: 1 } : REST_HAND;
+  if (air) return { open: 1 };
+  const fist = player.vx ? gaitBlend(player.run) : 0;
+  return { open: REST_OPEN * (1 - fist), fist };
 };
 export type LegPose = ReturnType<typeof airLeg>;
