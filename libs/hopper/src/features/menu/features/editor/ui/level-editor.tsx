@@ -95,26 +95,37 @@ export function LevelEditor({
   return (
     <section className={`flex ${WIDE} flex-col gap-4 p-4`}>
       <Card className="flex flex-col gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-48 flex-1">
-            <Input
-              value={def.name}
-              placeholder="Level name"
-              onChange={name => {
-                setError('');
-                setDef({ ...def, name });
-              }}
-              onEnter={save}
+        <Input
+          value={def.name}
+          placeholder="Level name"
+          onChange={name => {
+            setError('');
+            setDef({ ...def, name });
+          }}
+          onEnter={save}
+        />
+        <div className="flex flex-wrap justify-between gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button label="Random" onClick={randomize} />
+            <Button
+              label="Clear"
+              onClick={() => setDef(level => ({ ...level, platforms: [], gems: [], slimeXs: [], holes: [], pits: [] }))}
+            />
+            <Button
+              label="Add hole"
+              onClick={() =>
+                setDef(level => ({
+                  ...level,
+                  holes: [...(level.holes ?? []), { from: { x: 400, y: GROUND }, to: { x: 600, y: GROUND } }],
+                }))
+              }
             />
           </div>
-          <Button label="Random" onClick={randomize} />
-          <Button
-            label="Clear"
-            onClick={() => setDef(level => ({ ...level, platforms: [], gems: [], slimeXs: [], holes: [], pits: [] }))}
-          />
-          <Button label="Play" onClick={() => onPlay(def)} />
-          <Button label="Cancel" onClick={onClose} />
-          <Button label="Save" onClick={save} />
+          <div className="flex flex-wrap gap-2">
+            <Button label="Play" onClick={() => onPlay(def)} />
+            <Button label="Cancel" onClick={onClose} />
+            <Button label="Save" onClick={save} />
+          </div>
         </div>
         {error && <p className="text-sm text-red-600 dark:text-red-500">{error}</p>}
         <div className="flex flex-wrap items-stretch gap-2">
@@ -133,15 +144,6 @@ export function LevelEditor({
           <div {...drag('new:slime')} className={chip}>
             slime
           </div>
-          <Button
-            label="Add hole"
-            onClick={() =>
-              setDef(level => ({
-                ...level,
-                holes: [...(level.holes ?? []), { from: { x: 400, y: GROUND }, to: { x: 600, y: GROUND } }],
-              }))
-            }
-          />
         </div>
       </Card>
       <Card className="p-2">

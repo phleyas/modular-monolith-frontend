@@ -1,4 +1,4 @@
-import { Button, Table } from '@frontend/shared';
+import { Button } from '@frontend/shared';
 import { Effect, Option } from 'effect';
 import { useEffect, useState } from 'react';
 import type { LevelDef } from '../../../shared/data/types';
@@ -11,9 +11,6 @@ import { toDef } from '../../../shared/data/level';
 import { generateLevel } from '../../../shared/data/generate';
 
 const blank = (): LevelDef => ({ id: crypto.randomUUID(), name: '', platforms: [], gems: [], slimeXs: [] });
-// touch screens: cover the page (navbar too) and fit the 16:9 canvas to the screen
-const CELL = 'px-3 py-4 sm:px-6';
-const COUNTS = new Set(['Platforms', 'Gems', 'Slimes']);
 const RESULT = { play: 'In progress', win: 'Won', dead: 'Lost' } as const;
 const over = (result: Row['result']) => Option.exists(result, saved => saved.status !== 'play');
 type Row = { def: LevelDef; result: Option.Option<{ status: keyof typeof RESULT; score: number }> };
@@ -93,38 +90,26 @@ export function HopperMenu() {
         </p>
       )}
 
-      <Table
-        rowKey={row => row.def.id}
-        data={levels}
-        header={
-          <>
-            {['Name', 'Platforms', 'Gems', 'Slimes', 'Result', 'Points', ''].map(h => (
-              <th key={h} scope="col" className={`px-3 py-3 sm:px-6 ${COUNTS.has(h) ? 'hidden md:table-cell' : ''}`}>
-                {h}
-              </th>
-            ))}
-          </>
-        }
-        renderRow={({ def: level, result }) => (
-          <>
-            <td className={`${CELL} text-base font-semibold text-gray-900 dark:text-white sm:whitespace-nowrap`}>
-              {level.name}
-            </td>
-            <td className={`${CELL} hidden md:table-cell`}>{level.platforms.length}</td>
-            <td className={`${CELL} hidden md:table-cell`}>{level.gems.length}</td>
-            <td className={`${CELL} hidden md:table-cell`}>{level.slimeXs.length}</td>
-            <td className={CELL}>
-              {Option.match(result, { onNone: () => 'Unplayed', onSome: saved => RESULT[saved.status] })}
-            </td>
-            <td className={CELL}>{Option.match(result, { onNone: () => '–', onSome: saved => saved.score })}</td>
-            <td className="flex flex-wrap justify-end gap-2 px-3 py-2 sm:px-6">
+      <ul className="flex flex-col gap-3">
+        {levels.map(({ def: level, result }, index) => (
+          <li
+            key={level.id}
+            className="flex flex-col gap-3 rounded-lg bg-white p-4 shadow-md dark:bg-gray-800 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="break-words text-base font-semibold text-gray-900 dark:text-white">{level.name}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {Option.match(result, {
+                  onNone: () => 'Unplayed',
+                  onSome: saved => `${RESULT[saved.status]} · ${saved.score} pts`,
+                })}
+                {` · ${level.platforms.length} platforms · ${level.gems.length} gems · ${level.slimeXs.length} slimes`}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
               {over(result) ? (
-                <Button label="Restart" onClick={() => restart(levels.findIndex(entry => entry.def.id === level.id))} />
+                <Button label="Restart" onClick={() => restart(index)} />
               ) : (
-                <Button
-                  label={Option.isSome(result) ? 'Resume' : 'Play'}
-                  onClick={() => play(levels.findIndex(entry => entry.def.id === level.id))}
-                />
+                <Button label={Option.isSome(result) ? 'Resume' : 'Play'} onClick={() => play(index)} />
               )}
               <Button label="Edit" onClick={() => setScreen({ t: 'edit', def: level })} />
               {Option.isSome(result) && !over(result) && (
@@ -144,10 +129,10 @@ export function HopperMenu() {
                   await refresh();
                 }}
               />
-            </td>
-          </>
-        )}
-      />
+            </div>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }
