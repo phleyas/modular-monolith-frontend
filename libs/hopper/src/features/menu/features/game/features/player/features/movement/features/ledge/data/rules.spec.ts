@@ -8,7 +8,7 @@ const falling = () =>
     player: { x: 473, y: 229, w: 24, h: 40, vx: 0, vy: 3, ground: false, hang: 0, facing: 1, run: 0 },
     platforms: [{ x: 500, y: 200, w: 100, h: 16, kind: 'stone' }],
     shelf: { x: 3000, y: GROUND - 130, w: 100, h: 16 },
-  } as unknown as GameState);
+  }) as unknown as GameState;
 
 describe('ledge rules', () => {
   it('grabs a ledge when falling past its top, and hangs', () => {

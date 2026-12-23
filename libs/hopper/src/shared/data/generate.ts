@@ -133,7 +133,7 @@ function floorFeatures(
   const pits: Pit[] = [];
   const blocks: Platform[] = [];
   for (const [lo, hi] of areas)
-    for (let x = lo + MARGIN + random() * 200; x < hi - MARGIN; ) {
+    for (let x = lo + MARGIN + random() * 200; x < hi - MARGIN;) {
       const pit = random() < 0.5;
       const w = pit
         ? PIT_W.min + Math.floor(random() * ((PIT_W.max - PIT_W.min) / 8 + 1)) * 8

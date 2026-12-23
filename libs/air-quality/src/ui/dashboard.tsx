@@ -43,10 +43,9 @@ export function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
         {sensors.length > 0 && (
           <>
-           
             <Card>
               <Chart config={config} />
-            </Card> 
+            </Card>
             <AqiCard sensors={sensors} />
             <HistoricalCard className="md:col-span-2" sensors={sensors} />
           </>

@@ -51,7 +51,7 @@ const strokePath = (ctx: CanvasRenderingContext2D, points: Vec[]) => {
 export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: number, cooldown: number, fall = -1) {
   const swing = cooldown > 0 ? swordPose(cooldown) : null;
   const air = !player.ground;
-  const hipShift = air ? 0 : swing?.hip ?? 0;
+  const hipShift = air ? 0 : (swing?.hip ?? 0);
   const walk = player.ground ? player.walk : 0;
   const speed = air ? Math.min(1, Math.abs(player.vx) / 3.5) : walk;
   const breathe = Math.sin(time / 25);

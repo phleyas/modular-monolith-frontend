@@ -11,7 +11,7 @@ const makeState = () =>
     gate: { x: 3500, y: 0, w: 16, h: GROUND },
     cubes: [],
     open: true,
-  } as unknown as GameState);
+  }) as unknown as GameState;
 
 describe('movement rules', () => {
   it('starts at a walk and builds into a run', () => {

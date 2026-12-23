@@ -63,7 +63,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, cam: number, camY:
 
 function drawCloud(
   ctx: CanvasRenderingContext2D,
-  cloud: typeof CLOUDS[number],
+  cloud: (typeof CLOUDS)[number],
   cam: number,
   climbed: number,
   time: number

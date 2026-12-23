@@ -45,7 +45,7 @@ export function TouchPad({
     if (pressed) event.currentTarget.setPointerCapture(event.pointerId);
     onInput(key, pressed);
   };
-  const button = ({ key, label }: typeof PAD[number]) => (
+  const button = ({ key, label }: (typeof PAD)[number]) => (
     <button
       key={key}
       type="button"

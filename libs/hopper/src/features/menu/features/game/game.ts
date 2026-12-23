@@ -30,7 +30,7 @@ export function step(state: GameState, input: Input): void {
 }
 
 const plateY = (plate: Box, i: number, puzzle: Puzzle) =>
-  i === 0 ? puzzle.plateY ?? plate.y : puzzle.shelf.y - plate.h;
+  i === 0 ? (puzzle.plateY ?? plate.y) : puzzle.shelf.y - plate.h;
 
 export function initialState(seed = Math.floor(Math.random() * 2 ** 32), level = generateLevel(seed)): GameState {
   return {

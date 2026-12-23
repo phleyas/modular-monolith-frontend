@@ -5,7 +5,7 @@ import { BLADE, bladeY, KOIGUCHI, SHOULDER, solveArm, swordPose } from './sword'
 
 const TOTAL = 2 * SWING;
 const poses = Array.from({ length: TOTAL + 1 }, (_, i) => swordPose(TOTAL - i));
-const first = (matches: (pose: typeof poses[number]) => boolean) => poses.findIndex(matches);
+const first = (matches: (pose: (typeof poses)[number]) => boolean) => poses.findIndex(matches);
 
 describe('swordPose (iaido draw-cut)', () => {
   it('starts and ends at the hip: hand on the hilt at the scabbard mouth, blade sheathed pointing back', () => {

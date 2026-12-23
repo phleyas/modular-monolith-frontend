@@ -14,7 +14,7 @@ const stateWith = (cube: Box & { held?: boolean; vy?: number }, extra: Partial<G
     open: false,
     grabbed: false,
     ...extra,
-  } as unknown as GameState);
+  }) as unknown as GameState;
 
 describe('puzzle rules', () => {
   it('a cube falls onto the floor and rests there', () => {

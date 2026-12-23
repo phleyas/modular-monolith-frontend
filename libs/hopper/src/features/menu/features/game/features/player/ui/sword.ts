@@ -10,7 +10,7 @@ function drawSlash(ctx: CanvasRenderingContext2D, cooldown: number) {
   const past = poses.filter(pose => pose.cutting);
   if (past.length <= 2) return;
   const fade = 1 - poses.findIndex(pose => pose.cutting) / SLASH_AGES;
-  const bladePoint = (pose: typeof past[number], length: number) => [
+  const bladePoint = (pose: (typeof past)[number], length: number) => [
     pose.hand.x + Math.cos(pose.theta) * length,
     pose.hand.y + bladeY(pose.theta, length),
   ];
