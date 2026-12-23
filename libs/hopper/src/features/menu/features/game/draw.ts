@@ -9,9 +9,13 @@ import { drawPlatforms } from './features/platforms/ui/draw';
 import { drawPlayer } from './features/player/ui/player';
 import { drawPortal } from './features/goal/ui/draw';
 import { drawPuzzle } from './features/puzzle/ui/draw';
+import { fallAngle } from './features/player/data/fall';
 import { drawSlimes } from './features/enemies/slimes';
 
-const smooth = new WeakMap<object, { cam: number; camY: number; goalY: number; end: number; enter: number }>();
+const smooth = new WeakMap<
+  object,
+  { cam: number; camY: number; goalY: number; end: number; enter: number; fall: number }
+>();
 const CAMERA_EDGE = 70;
 const ENTER_FRAMES = 75;
 
@@ -19,13 +23,14 @@ export function draw(ctx: CanvasRenderingContext2D, state: GameState, time: numb
   const player = state.player;
   const target = Math.max(0, Math.min(player.x - 280 + player.facing * 60, LEVEL_W - W));
   const centred = Math.max(0, Math.min(player.y + player.h / 2 - H * 0.6, LEVEL_H - H));
-  const prev = smooth.get(state) ?? { cam: target, camY: centred, goalY: centred, end: 0, enter: 0 };
+  const prev = smooth.get(state) ?? { cam: target, camY: centred, goalY: centred, end: 0, enter: 0, fall: 0 };
   const onScreenY = player.y - prev.camY;
   if (player.ground || player.hang || onScreenY < CAMERA_EDGE || onScreenY + player.h > H - CAMERA_EDGE)
     prev.goalY = centred;
   prev.cam += (target - prev.cam) * 0.1;
   prev.camY += (prev.goalY - prev.camY) * 0.06;
   prev.enter = state.status === 'win' ? Math.min(1, prev.enter + 1 / ENTER_FRAMES) : 0;
+  prev.fall = state.status === 'dead' ? prev.fall + 1 : 0;
   const banner = state.status === 'play' || (state.status === 'win' && prev.enter < 1);
   prev.end = banner ? 0 : Math.min(1, prev.end + 0.05);
   smooth.set(state, prev);
@@ -50,7 +55,14 @@ export function draw(ctx: CanvasRenderingContext2D, state: GameState, time: numb
   drawPortal(ctx, time, state.key.got, state.portalX, state.portalY, prev.enter);
   drawKeyGem(ctx, state.key, time);
   if (prev.enter > 0) drawEntering(ctx, state, time);
-  else if (player.hurt <= 0 || Math.floor(time / 4) % 2) drawPlayer(ctx, player, time, state.cooldown);
+  else if (state.status === 'dead' && player.hearts <= 0) {
+    ctx.save();
+    ctx.translate(player.x + player.w / 2, player.y + player.h);
+    ctx.rotate(-player.facing * fallAngle(prev.fall));
+    ctx.translate(-(player.x + player.w / 2), -(player.y + player.h));
+    drawPlayer(ctx, player, time, state.cooldown);
+    ctx.restore();
+  } else if (player.hurt <= 0 || Math.floor(time / 4) % 2) drawPlayer(ctx, player, time, state.cooldown);
   drawParticles(ctx, particles);
   ctx.restore();
   ctx.restore();
