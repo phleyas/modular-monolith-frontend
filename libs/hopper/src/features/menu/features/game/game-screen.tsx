@@ -6,7 +6,7 @@ import { pause as pauseGame, runGame, type Control, type Hud } from './run-game'
 import { MAX_HEARTS } from './features/player/data/rules';
 import { resetGame, type Slot } from './save';
 import { storage } from '../../../../shared/data/storage';
-import { swipeShowsHud, TouchPad } from './features/controls/touch-pad';
+import { swipeShowsHud, TouchPad, usePeekingHud } from './features/controls/touch-pad';
 import { KEY_HELP } from './features/controls/input';
 const TOUCH_FULLSCREEN =
   'pointer-coarse:fixed pointer-coarse:inset-0 pointer-coarse:z-[60] pointer-coarse:justify-center pointer-coarse:bg-black pointer-coarse:p-0';
@@ -65,9 +65,9 @@ const Overlay = ({ title, children }: Readonly<{ title: string; children: React.
 export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEdit }: Readonly<GameScreenProps>) {
   const [run, setRun] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [hudShown, setHudShown] = useState(true);
   const swipeStart = useRef<number | undefined>(undefined);
   const [hud, setHud] = useState<Hud>({ status: 'play', ended: false, score: 0, hearts: MAX_HEARTS, goal: 0 });
+  const [hudShown, setHudShown] = usePeekingHud(`${run}:${hud.goal}:${hud.hearts}`);
   const control = useRef<Control>({ paused: false, onHud: setHud, onPause: setPaused, touch: {} });
   const pause = (isPaused: boolean) => pauseGame(control.current, isPaused);
   const press = useCallback(
@@ -94,82 +94,85 @@ export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEd
       <p className="hidden text-center text-sm text-white/70 pointer-coarse:portrait:block">
         Turn your phone sideways for a bigger view
       </p>
-      <div className={`relative ${WIDE} pointer-coarse:max-w-[calc(100dvh*16/9)]`}>
-        <canvas
-          key={run}
-          ref={canvas}
-          className="aspect-video w-full touch-none rounded-lg"
-          onPointerDown={event => {
-            if (event.pointerType !== 'mouse') swipeStart.current = event.clientY;
-          }}
-          onPointerUp={event => {
-            const shown = swipeShowsHud(swipeStart.current, event.clientY);
-            swipeStart.current = undefined;
-            if (shown !== undefined) setHudShown(shown);
-          }}
-        />
-        <div
-          className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-1 p-1.5 transition duration-300 sm:gap-2 sm:p-3 ${
-            hudShown ? '' : 'invisible -translate-y-full opacity-0'
-          }`}>
-          <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-            <Pill>{name}</Pill>
-            <Pill>Score {hud.score}</Pill>
-            {hud.hz && <Pill>{hud.hz} Hz</Pill>}
-            <Pill>
-              <span className="text-amber-300">
-                {Math.min(hud.goal + 1, GOALS.length)}/{GOALS.length}
-              </span>
-              <span className="hidden sm:inline"> {GOALS[hud.goal]}</span>
-            </Pill>
-          </div>
-          <div className="pointer-events-auto flex items-center gap-2">
-            <Pill>
-              <span className="sr-only">Hearts: {hud.hearts}</span>
-              {Array.from({ length: MAX_HEARTS }, (_, i) => (
-                <span
-                  key={i}
-                  aria-hidden
-                  className={`text-lg leading-none ${i < hud.hearts ? 'text-rose-500' : 'text-white/25'} ${
-                    hud.hearts === 1 && i === 0 ? 'inline-block animate-pulse' : ''
-                  }`}>
-                  ♥
+      <div className="flex w-full items-center justify-center">
+        {!paused && !hud.ended && <TouchPad side="left" onInput={press} />}
+        <div className={`relative min-w-0 ${WIDE} pointer-coarse:max-w-[calc(100dvh*16/9)]`}>
+          <canvas
+            key={run}
+            ref={canvas}
+            className="aspect-video w-full touch-none rounded-lg"
+            onPointerDown={event => {
+              if (event.pointerType !== 'mouse') swipeStart.current = event.clientY;
+            }}
+            onPointerUp={event => {
+              const shown = swipeShowsHud(swipeStart.current, event.clientY);
+              swipeStart.current = undefined;
+              if (shown !== undefined) setHudShown(shown);
+            }}
+          />
+          <div
+            className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-1 p-1.5 transition-all duration-500 ease-in-out sm:gap-2 sm:p-3 ${
+              hudShown ? '' : 'invisible -translate-y-full opacity-0'
+            }`}>
+            <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+              <Pill>{name}</Pill>
+              <Pill>Score {hud.score}</Pill>
+              {hud.hz && <Pill>{hud.hz} Hz</Pill>}
+              <Pill>
+                <span className="text-amber-300">
+                  {Math.min(hud.goal + 1, GOALS.length)}/{GOALS.length}
                 </span>
-              ))}
-            </Pill>
-            <div className="-mb-2">
-              <Button
-                label="Menu"
-                onClick={event => {
-                  event.currentTarget.blur();
-                  pause(true);
-                }}
-              />
+                <span className="hidden sm:inline"> {GOALS[hud.goal]}</span>
+              </Pill>
+            </div>
+            <div className="pointer-events-auto flex items-center gap-2">
+              <Pill>
+                <span className="sr-only">Hearts: {hud.hearts}</span>
+                {Array.from({ length: MAX_HEARTS }, (_, i) => (
+                  <span
+                    key={i}
+                    aria-hidden
+                    className={`text-lg leading-none ${i < hud.hearts ? 'text-rose-500' : 'text-white/25'} ${
+                      hud.hearts === 1 && i === 0 ? 'inline-block animate-pulse' : ''
+                    }`}>
+                    ♥
+                  </span>
+                ))}
+              </Pill>
+              <div className="-mb-2">
+                <Button
+                  label="Menu"
+                  onClick={event => {
+                    event.currentTarget.blur();
+                    pause(true);
+                  }}
+                />
+              </div>
             </div>
           </div>
+          {paused && (
+            <Overlay title="Paused">
+              <Button label="Resume" onClick={() => pause(false)} />
+              <Button label="Restart level" onClick={reset} />
+              {onSave && <Button label="Save level" onClick={onSave} />}
+              {onEdit && <Button label="Edit level" onClick={onEdit} />}
+              <Button label="Levels list" onClick={onMenu} />
+            </Overlay>
+          )}
+          {!paused && hud.ended && (
+            <Overlay title={won ? 'You win!' : 'Game over'}>
+              <p className="mb-4 text-center text-gray-500 dark:text-gray-400">Score {hud.score}</p>
+              {won && onNext && <Button label={nextLabel ?? (onSave ? 'New level' : 'Next level')} onClick={onNext} />}
+              {won && onSave && <Button label="Save level" onClick={onSave} />}
+              <Button label={won ? 'Play again' : 'Try again'} onClick={reset} />
+              <Button label="Levels list" onClick={onMenu} />
+              <p className="text-center text-xs text-gray-500 pointer-coarse:hidden dark:text-gray-400">
+                Press <Kbd>Enter ↵</Kbd> to {won && onNext ? 'continue' : 'restart'}
+              </p>
+            </Overlay>
+          )}
         </div>
-        {!paused && !hud.ended && <TouchPad onInput={press} />}
-        {paused && (
-          <Overlay title="Paused">
-            <Button label="Resume" onClick={() => pause(false)} />
-            <Button label="Restart level" onClick={reset} />
-            {onSave && <Button label="Save level" onClick={onSave} />}
-            {onEdit && <Button label="Edit level" onClick={onEdit} />}
-            <Button label="Levels list" onClick={onMenu} />
-          </Overlay>
-        )}
-        {!paused && hud.ended && (
-          <Overlay title={won ? 'You win!' : 'Game over'}>
-            <p className="mb-4 text-center text-gray-500 dark:text-gray-400">Score {hud.score}</p>
-            {won && onNext && <Button label={nextLabel ?? (onSave ? 'New level' : 'Next level')} onClick={onNext} />}
-            {won && onSave && <Button label="Save level" onClick={onSave} />}
-            <Button label={won ? 'Play again' : 'Try again'} onClick={reset} />
-            <Button label="Levels list" onClick={onMenu} />
-            <p className="text-center text-xs text-gray-500 pointer-coarse:hidden dark:text-gray-400">
-              Press <Kbd>Enter ↵</Kbd> to {won && onNext ? 'continue' : 'restart'}
-            </p>
-          </Overlay>
-        )}
+        {!paused && !hud.ended && <TouchPad side="right" holding={hud.holding} onInput={press} />}
       </div>
       <ul className="flex flex-wrap justify-center pointer-coarse:hidden gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
         {KEY_HELP.map(([keyName, what]) => (
