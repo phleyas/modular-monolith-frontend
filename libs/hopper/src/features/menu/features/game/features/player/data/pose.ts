@@ -19,7 +19,6 @@ export function cycleOf(player: Player) {
 }
 
 const HIP_STAND = BODY.standHip;
-const HEM_LAG = 7;
 
 const impacts = new WeakMap<object, { vy: number; air: boolean; k: number }>();
 export function impactOf(player: Player) {
@@ -92,26 +91,6 @@ function airArm(vy: number, side: -1 | 1, hang = false, grip?: { x: number; y: n
 function baseHunch(air: boolean, vy: number, breathe: number, run: number, walk: number) {
   if (air) return vy < 0 ? -0.04 : 0.14;
   return lerp(0.05 + breathe * 0.015, 0.38 * run * run, walk);
-}
-
-export function hemMotion(
-  vy: number,
-  time: number,
-  dist: number,
-  speed: number,
-  run: number,
-  walk: number,
-  air: boolean
-) {
-  const legL = gait(dist - HEM_LAG, -1, SCALE, run).x * walk;
-  const legR = gait(dist - HEM_LAG, 1, SCALE, run).x * walk;
-  const trail = speed * run * 2.5 + (air ? 1 : 0);
-  const idleSway = air ? 0 : Math.sin(time / 25) * 0.5 * (1 - walk);
-  return {
-    hemBack: -trail + legL * 0.45 + idleSway,
-    hemFront: -trail + legR * 0.45 - idleSway,
-    hemLift: air ? Math.max(-3, Math.min(4, vy * 0.6)) : 0,
-  };
 }
 
 function walkArm(time: number, dist: number, side: -1 | 1, run: number, walk: number) {

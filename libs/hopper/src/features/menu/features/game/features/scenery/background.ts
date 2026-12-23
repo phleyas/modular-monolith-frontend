@@ -22,8 +22,9 @@ const PUFFS = [
 
 export function drawBackground(ctx: CanvasRenderingContext2D, cam: number, camY: number, time: number) {
   const sky = ctx.createLinearGradient(0, -camY, 0, LEVEL_H - camY);
-  sky.addColorStop(0, '#1b1646');
-  sky.addColorStop(1, '#e8728a');
+  sky.addColorStop(0, '#1c2640');
+  sky.addColorStop(0.7, '#6f86a6');
+  sky.addColorStop(1, '#dcc2b4');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, H);
 
@@ -41,8 +42,16 @@ export function drawBackground(ctx: CanvasRenderingContext2D, cam: number, camY:
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  ctx.fillStyle = '#2b2060';
   const hillY = GROUND - (LEVEL_H - H) + climbed * 0.7;
+  // a pale far ridge behind dark near hills, so the layers separate against the sky
+  ctx.fillStyle = '#a5b5bf';
+  for (let i = -1; i < 8; i++) {
+    const hillX = i * 300 - ((cam * 0.15) % 300);
+    ctx.beginPath();
+    ctx.ellipse(hillX, hillY, 170, 100, 0, Math.PI, 0);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#86a08b';
   for (let i = -1; i < 8; i++) {
     const hillX = i * 300 - ((cam * 0.3) % 300);
     ctx.beginPath();
@@ -70,16 +79,16 @@ function drawCloud(
     puffs.arc(x + dx * size, y + dy * size, r * size, 0, Math.PI * 2);
   }
   const shade = ctx.createLinearGradient(0, y - 38 * size, 0, y + 8 * size);
-  const alpha = cloud.far ? 0.5 : 1;
-  shade.addColorStop(0, `rgba(255,244,250,${0.55 * alpha})`);
-  shade.addColorStop(0.6, `rgba(250,200,225,${0.4 * alpha})`);
-  shade.addColorStop(1, `rgba(190,120,170,${0.3 * alpha})`);
+  const alpha = cloud.far ? 0.6 : 1.3;
+  shade.addColorStop(0, `rgba(250,248,242,${0.55 * alpha})`);
+  shade.addColorStop(0.6, `rgba(222,230,238,${0.4 * alpha})`);
+  shade.addColorStop(1, `rgba(150,170,196,${0.3 * alpha})`);
   ctx.save();
   ctx.beginPath();
   ctx.rect(x - 60 * size, y - 60 * size, 130 * size, 68 * size);
   ctx.clip();
   ctx.fillStyle = shade;
-  ctx.shadowColor = `rgba(255,220,235,${0.35 * alpha})`;
+  ctx.shadowColor = `rgba(235,240,245,${0.35 * alpha})`;
   ctx.shadowBlur = 12 * size;
   ctx.fill(puffs);
   ctx.restore();

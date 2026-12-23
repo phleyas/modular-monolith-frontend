@@ -1,8 +1,9 @@
 import { BODY } from '../data/body';
 import type { HandPose } from '../data/hands';
-import { REST_HAND, type LegPose } from '../data/pose';
+import type { LegPose } from '../data/pose';
 import { lerp } from '../../../../../../../shared/data/rules';
-import { poly } from '../../../../../../../shared/ui/canvas';
+import { stepCloth, type Shape, type Vec } from '../data/cloth';
+import { poly, smoothPoly } from '../../../../../../../shared/ui/canvas';
 
 function drawHand(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, hand: HandPose) {
   const { open, turn = 0, flat = 0, fist = 0 } = hand;
@@ -48,10 +49,10 @@ export function drawArm(
   ctx: CanvasRenderingContext2D,
   shoulderX: number,
   shoulderY: number,
-  upper: number,
-  lower: number,
+  { upper, lower }: { upper: number; lower: number },
   color: string,
-  hand: HandPose = REST_HAND
+  hand: HandPose,
+  sleeve: SleeveCloth & { side: keyof typeof SLEEVES }
 ) {
   const eyeX = shoulderX + Math.sin(upper) * BODY.upperArm;
   const elbowY = shoulderY + Math.cos(upper) * BODY.upperArm;
@@ -61,9 +62,9 @@ export function drawArm(
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.arc(shoulderX, shoulderY, 2.7, 0, Math.PI * 2);
+  ctx.arc(shoulderX, shoulderY, 3.4, 0, Math.PI * 2);
   ctx.fill();
-  ctx.lineWidth = 4.8;
+  ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.moveTo(shoulderX, shoulderY);
   ctx.lineTo(eyeX, elbowY);
@@ -78,19 +79,76 @@ export function drawArm(
   ctx.moveTo(eyeX, elbowY);
   ctx.lineTo(handX, handY);
   ctx.stroke();
-  ctx.strokeStyle = '#5a6068';
-  ctx.lineWidth = 3.6;
-  ctx.beginPath();
-  ctx.moveTo(handX - Math.sin(lower) * 1.6, handY - Math.cos(lower) * 1.6);
-  ctx.lineTo(handX - Math.sin(lower) * 0.4, handY - Math.cos(lower) * 0.4);
-  ctx.stroke();
   drawHand(ctx, handX, handY, lower, hand);
+  drawSleeve(ctx, eyeX, elbowY, lower, color, sleeve);
   ctx.lineCap = 'butt';
   return { hx: handX, hy: handY, ex: eyeX, ey: elbowY };
 }
 
+// world space the cloth lives in: the canvas transform when drawPlayer started, inverted
+export type SleeveCloth = { owner: object; time: number; facing: number; world: DOMMatrix };
+
+const SLEEVE_REACH = BODY.foreArm + 2.5;
+// sleeve cloth in forearm space (x along the arm from the elbow, y across it): elbow ring and arm seam follow the arm,
+// both sides and the mouth hang free, so the wide sleeve drapes and trails like the cloak
+const sleeveShape = (key: string): Shape => ({
+  key,
+  cols: 4,
+  rows: 3,
+  rest: (c, r) => ({ x: (c / 3) * SLEEVE_REACH, y: (r - 1) * lerp(2.6, 5, c / 3) }),
+  pinned: (c, r) => c === 0 || (r === 1 && c <= 2),
+  keep: { pull: 0.4, reach: 2.5 },
+});
+const SLEEVES = { front: sleeveShape('sleeve-front'), back: sleeveShape('sleeve-back') };
+// torn strip lengths at the three mouth points
+const SLEEVE_RAGS = [1.4, 1.8, 1.2];
+
+function drawSleeve(
+  ctx: CanvasRenderingContext2D,
+  elbowX: number,
+  elbowY: number,
+  lower: number,
+  color: string,
+  cloth: SleeveCloth & { side: keyof typeof SLEEVES }
+) {
+  const [dirX, dirY] = [Math.sin(lower), Math.cos(lower)];
+  const toWorld = cloth.world.multiply(ctx.getTransform());
+  const toLocal = toWorld.inverse();
+  const pin = ({ x, y }: Vec) => {
+    const world = toWorld.transformPoint({ x: elbowX + dirX * x - dirY * y, y: elbowY + dirY * x + dirX * y });
+    return { x: world.x, y: world.y };
+  };
+  const shape = SLEEVES[cloth.side];
+  const pts = stepCloth(cloth.owner, shape, pin, cloth.time, cloth.facing).map(point => {
+    const local = toLocal.transformPoint(point);
+    return [local.x, local.y];
+  });
+  const at = (c: number, r: number) => pts[r * shape.cols + c];
+  const mouth = [0, 1, 2].flatMap(r => {
+    const [[x, y], [px, py]] = [at(3, r), at(2, r)];
+    const len = Math.hypot(x - px, y - py) || 1;
+    const tip = [x + ((x - px) / len) * SLEEVE_RAGS[r], y + ((y - py) / len) * SLEEVE_RAGS[r]];
+    if (r === 2) return [tip];
+    const [nx, ny] = at(3, r + 1);
+    return [tip, [(x + nx) / 2 - ((x - px) / len) * 0.5, (y + ny) / 2 - ((y - py) / len) * 0.5]];
+  });
+  const edge = (r: number) => [0, 1, 2, 3].map(c => at(c, r));
+  ctx.fillStyle = color;
+  smoothPoly(ctx, [...edge(0), ...mouth, ...edge(2).reverse()]);
+  ctx.fill();
+  // worn green binding around the cuff
+  ctx.strokeStyle = '#647f6c';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  [0, 1, 2].forEach(r => {
+    const [x, y] = pts[r * shape.cols + 2];
+    return r ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  });
+  ctx.stroke();
+}
+
 export function drawLeg(ctx: CanvasRenderingContext2D, { knee, foot, side, roll }: LegPose) {
-  ctx.strokeStyle = side === -1 ? '#16181c' : '#2b2e33';
+  ctx.strokeStyle = side === -1 ? '#141d30' : '#253b33';
   ctx.lineCap = 'round';
   ctx.lineWidth = 7;
   ctx.beginPath();
@@ -111,7 +169,7 @@ export function drawLeg(ctx: CanvasRenderingContext2D, { knee, foot, side, roll 
   ctx.save();
   ctx.translate(foot.x, foot.y);
   ctx.rotate(-roll);
-  ctx.fillStyle = '#0b0c0e';
+  ctx.fillStyle = '#0d1c33';
   poly(ctx, [
     [-2.6, -4.5],
     [2.4, -4.5],
@@ -121,7 +179,7 @@ export function drawLeg(ctx: CanvasRenderingContext2D, { knee, foot, side, roll 
     [-3, 1.2],
   ]);
   ctx.fill();
-  ctx.fillStyle = '#5a6068';
+  ctx.fillStyle = '#7d97a8';
   ctx.fillRect(-3, 0.2, 11.5, 1);
   ctx.restore();
 }
