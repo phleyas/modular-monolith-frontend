@@ -1,5 +1,5 @@
 import { LEVEL_W } from '../../../../../../../../../shared/data/constants';
-import { overlaps } from '../../../../../../../../../shared/data/rules';
+import { overlaps, pushedAside } from '../../../../../../../../../shared/data/rules';
 import type { Box, GameState, Input, Player } from '../../../../../../../../../shared/data/types';
 import { grabLedge, holdsOn, mantle } from '../features/ledge/data/rules';
 
@@ -25,14 +25,11 @@ export const stepX = (player: Player) => {
 export function collidePlayer(state: GameState, input: Input) {
   const player = state.player;
   if (player.climb) return;
-  const solids = [
-    ...state.platforms,
-    state.shelf,
-    ...state.cubes.filter(cube => !cube.held),
-    ...(state.open ? [] : [state.gate]),
-  ];
+  const cubes: Box[] = state.cubes.filter(cube => !cube.held);
+  const solids = [...state.platforms, state.shelf, ...cubes, ...(state.open ? [] : [state.gate])];
+  const before = { ...player, x: player.x - player.vx };
   for (const solid of solids)
-    if (overlaps(player, solid)) player.x = player.vx > 0 ? solid.x - player.w : solid.x + solid.w;
+    if (overlaps(player, solid)) pushOut(player, solid, overlaps(before, solid) && !cubes.includes(solid));
   moveVertically(player, solids);
   if (player.hang) mantle(state, input);
   else grabLedge(state, (input.right ? 1 : 0) - (input.left ? 1 : 0));
@@ -44,6 +41,17 @@ export function settleBody(state: GameState) {
   stepX(player);
   player.vy += 0.5;
   moveVertically(player, [...state.platforms, state.shelf]);
+}
+
+// already inside before this step's x move: leave by the shortest way, since pushing along x alone can fling the player across a wide solid like the floor
+// cubes keep the plain push: they are narrow, and the Sky Tower climb relies on it to land past the high cube
+function pushOut(player: Player, solid: Box, stuck: boolean) {
+  const dx = (player.vx > 0 ? solid.x - player.w : solid.x + solid.w) - player.x;
+  if (!stuck) return void (player.x += dx);
+  const aside = pushedAside(player, solid) - player.x;
+  const dy = (player.y + player.h / 2 < solid.y + solid.h / 2 ? solid.y - player.h : solid.y + solid.h) - player.y;
+  if (Math.abs(aside) <= Math.abs(dy)) player.x += aside;
+  else player.y += dy;
 }
 
 function moveVertically(player: Player, solids: Box[]) {
