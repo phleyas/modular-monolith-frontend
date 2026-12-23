@@ -30,13 +30,13 @@ const loadRows = Effect.fn('Hopper.loadRows')(function* () {
 });
 const showRows = (
   setLevels: (rows: Row[]) => void,
-  setRandom: (def: Option.Option<LevelDef>) => void,
+  setSavedRandom: (def: Option.Option<LevelDef>) => void,
   setError: (message: string) => void
 ) =>
   runStored(Effect.all([loadRows(), resumableRandom]), setError).then(loaded => {
     if (!loaded.ok) return;
     setLevels(loaded.value[0]);
-    setRandom(loaded.value[1]);
+    setSavedRandom(loaded.value[1]);
   });
 
 const levelName = ({ at, random, draft }: Extract<Screen, { t: 'play' }>, levels: Row[]) => {
@@ -53,11 +53,11 @@ type Screen =
 export function HopperMenu() {
   const [screen, setScreen] = useState<Screen>({ t: 'menu' });
   const [levels, setLevels] = useState<Row[]>([]);
-  const [savedRandom, setRandom] = useState<Option.Option<LevelDef>>(Option.none());
+  const [savedRandom, setSavedRandom] = useState<Option.Option<LevelDef>>(Option.none());
   const [error, setError] = useState('');
-  const refresh = () => showRows(setLevels, setRandom, setError);
+  const refresh = () => showRows(setLevels, setSavedRandom, setError);
   useEffect(() => {
-    if (screen.t === 'menu') void showRows(setLevels, setRandom, setError);
+    if (screen.t === 'menu') void showRows(setLevels, setSavedRandom, setError);
   }, [screen]);
   const menu = () => setScreen({ t: 'menu' });
 

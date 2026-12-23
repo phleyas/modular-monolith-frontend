@@ -47,7 +47,10 @@ export function settleBody(state: GameState) {
 // cubes keep the plain push: they are narrow, and the Sky Tower climb relies on it to land past the high cube
 function pushOut(player: Player, solid: Box, stuck: boolean) {
   const dx = (player.vx > 0 ? solid.x - player.w : solid.x + solid.w) - player.x;
-  if (!stuck) return void (player.x += dx);
+  if (!stuck) {
+    player.x += dx;
+    return;
+  }
   const aside = pushedAside(player, solid) - player.x;
   const dy = (player.y + player.h / 2 < solid.y + solid.h / 2 ? solid.y - player.h : solid.y + solid.h) - player.y;
   if (Math.abs(aside) <= Math.abs(dy)) player.x += aside;
