@@ -59,7 +59,7 @@ export function TouchPad({
     </button>
   );
   return (
-    <div className="hidden shrink-0 flex-col justify-center gap-3 px-2 pointer-coarse:flex">
+    <div className="hidden shrink-0 grid-cols-2 place-items-center gap-2 px-2 pointer-coarse:grid [&>:nth-child(3)]:col-span-2">
       {PAD.filter(pad => pad.side === side).map(button)}
     </div>
   );
