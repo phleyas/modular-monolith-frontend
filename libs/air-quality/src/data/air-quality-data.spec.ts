@@ -45,12 +45,12 @@ describe('AirQualityData (properties)', () => {
     await fc.assert(
       fc.asyncProperty(fc.constantFrom('locations', 'sensors', 'measurements'), async kind => {
         stubFetch(() => json({}));
-        const out: unknown[] =
-          kind === 'locations'
-            ? await run(d => d.getLocations('a', 'b'))
-            : kind === 'sensors'
-            ? await run(d => d.getSensors(1))
-            : await run(d => d.getHourlyMeasurements(1, 8));
+        const calls = {
+          locations: () => run(d => d.getLocations('a', 'b')),
+          sensors: () => run(d => d.getSensors(1)),
+          measurements: () => run(d => d.getHourlyMeasurements(1, 8)),
+        };
+        const out: unknown[] = await calls[kind]();
         expect(out).toEqual([]);
       })
     );

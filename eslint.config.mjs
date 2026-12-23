@@ -44,6 +44,10 @@ export default [
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.cts', '**/*.mts', '**/*.js', '**/*.jsx', '**/*.cjs', '**/*.mjs'],
     ...sonarjs.configs.recommended,
-    rules: { 'sonarjs/cognitive-complexity': ['error', 15] },
+    rules: {
+      'sonarjs/cognitive-complexity': ['error', 15],
+      'sonarjs/no-nested-conditional': 'error',
+      'max-params': ['error', 7],
+    },
   },
 ];

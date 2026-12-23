@@ -33,9 +33,11 @@ export function smooth(xs: number[], ys: number[], steps = 8) {
   const n = xs.length;
   if (n < 3) return { xs, ys };
   const m = xs.slice(1).map((x, i) => (x === xs[i] ? 0 : (ys[i + 1] - ys[i]) / (x - xs[i])));
-  const t = ys.map((_, i) =>
-    i === 0 ? m[0] : i === n - 1 ? m[n - 2] : m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2
-  );
+  const t = ys.map((_, i) => {
+    if (i === 0) return m[0];
+    if (i === n - 1) return m[n - 2];
+    return m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  });
   m.forEach((mi, i) => {
     if (mi === 0) {
       t[i] = t[i + 1] = 0;

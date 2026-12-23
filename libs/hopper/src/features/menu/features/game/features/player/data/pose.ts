@@ -146,7 +146,11 @@ type Settled = { legs: LegPose[]; arms: [ArmAngles, ArmAngles]; hipY: number };
 type ArmAngles = { upper: number; lower: number };
 const eased = new WeakMap<object, { mode: string; age: number; from: Settled; last: Settled }>();
 
-const modeOf = (player: Player) => (player.ground ? 'ground' : player.hang ? 'hang' : player.vy < 0 ? 'rise' : 'fall');
+const modeOf = (player: Player) => {
+  if (player.ground) return 'ground';
+  if (player.hang) return 'hang';
+  return player.vy < 0 ? 'rise' : 'fall';
+};
 const mix = (a: { x: number; y: number }, b: { x: number; y: number }, t: number) => ({
   x: lerp(a.x, b.x, t),
   y: lerp(a.y, b.y, t),

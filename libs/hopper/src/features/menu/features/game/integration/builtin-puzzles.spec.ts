@@ -123,7 +123,10 @@ describe('Wormholes puzzle', () => {
 
 describe('Which Way puzzle', () => {
   const def = BUILTIN_LEVELS[4];
-  const room = (x: number) => (x < 1000 ? 'A' : x < 1900 ? 'B' : 'C');
+  const room = (x: number) => {
+    if (x < 1000) return 'A';
+    return x < 1900 ? 'B' : 'C';
+  };
   const walk = (state: GameState, dir: number, until: () => boolean) => {
     for (let frame = 0; frame < 900 && !until(); frame++) step(state, { ...idle, right: dir > 0, left: dir < 0 });
     expect(until()).toBe(true);

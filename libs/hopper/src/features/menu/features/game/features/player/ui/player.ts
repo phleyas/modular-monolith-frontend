@@ -6,7 +6,7 @@ import type { Player } from '../../../../../../../shared/data/types';
 import { lerp } from '../../../../../../../shared/data/rules';
 import { poly } from '../../../../../../../shared/ui/canvas';
 import { drawLeg, drawShadow } from './limbs';
-import { drawBackArm, drawSword } from './sword';
+import { drawBackArm, drawScabbard, drawSword } from './sword';
 
 const leanOf = (hunch: number, dying?: ReturnType<typeof fallPose>) =>
   dying ? lerp(hunch, dying.hunch, dying.blend) : hunch;
@@ -204,16 +204,8 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   ctx.fill();
 
   const front = armAngles(1);
-  drawSword(
-    ctx,
-    swing,
-    cooldown,
-    hunch,
-    { x: SHOULDER.x + shoulderShift, y: SHOULDER.y },
-    front,
-    hand,
-    dying ? hunch - lean : 0
-  );
+  drawScabbard(ctx, swing, dying ? hunch - lean : 0);
+  drawSword(ctx, swing, cooldown, hunch, { x: SHOULDER.x + shoulderShift, y: SHOULDER.y }, front, hand);
 
   ctx.save();
   ctx.translate(1.5 + shoulderShift * 0.4, -20 + headDip);

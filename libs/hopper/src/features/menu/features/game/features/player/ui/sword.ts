@@ -41,7 +41,7 @@ function drawSlash(ctx: CanvasRenderingContext2D, cooldown: number) {
 
 export type SwordPose = NonNullable<ReturnType<typeof swordPose>> | null;
 
-function drawScabbard(ctx: CanvasRenderingContext2D, swing: SwordPose, tilt: number) {
+export function drawScabbard(ctx: CanvasRenderingContext2D, swing: SwordPose, tilt: number) {
   ctx.save();
   ctx.translate(swing?.saya ?? KOIGUCHI.x, KOIGUCHI.y);
   ctx.rotate(0.12 + tilt);
@@ -102,10 +102,8 @@ export function drawSword(
   hunch: number,
   shoulder: { x: number; y: number },
   rest: { upper: number; lower: number },
-  hand: HandPose,
-  sayaTilt = 0
+  hand: HandPose
 ) {
-  drawScabbard(ctx, swing, sayaTilt);
   if (!swing) {
     ctx.fillStyle = '#23262b';
     ctx.fillRect(KOIGUCHI.x, KOIGUCHI.y - 1.3, 6, 2.6);
