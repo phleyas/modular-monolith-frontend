@@ -7,7 +7,7 @@ import type { Player } from '../../../../../../../shared/data/types';
 
 export const SCALE = 0.92;
 
-export const gaitBlend = (run: number) => Math.min(1, Math.max(0, (run - 0.2) / 0.65));
+export const gaitBlend = (run: number) => Math.min(1, Math.max(0, (run - 0.2) / 0.75));
 
 const cycles = new WeakMap<object, { x: number; cycle: number }>();
 export function cycleOf(player: Player) {

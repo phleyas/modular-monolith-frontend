@@ -4,9 +4,9 @@ export const LEG = BODY.leg;
 export const REACH = 12;
 export const HIP = 28.5;
 const lerp = (from: number, to: number, amount: number) => from + (to - from) * amount;
-// run 0 = walk, 0.5 = jog (measured from mocap), 1 = sprint
+// run 0 = walk, 0.25..0.75 = jog (measured from mocap), 1 = sprint
 const stage = (run: number, walk: number, jog: number, sprint: number) =>
-  run < 0.5 ? lerp(walk, jog, run * 2) : lerp(jog, sprint, (run - 0.5) * 2);
+  run < 0.25 ? lerp(walk, jog, run * 4) : run < 0.75 ? jog : lerp(jog, sprint, (run - 0.75) * 4);
 
 const smooth = (amount: number) => amount * amount * (3 - 2 * amount);
 
