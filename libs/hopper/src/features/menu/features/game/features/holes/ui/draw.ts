@@ -2,8 +2,14 @@ import { holeColor } from '../../../../../../../shared/ui/colors';
 import { HOLE_W } from '../../../../../../../shared/data/level';
 import type { Hole } from '../../../../../../../shared/data/types';
 
-export function drawHoles(ctx: CanvasRenderingContext2D, holes: Hole[], time: number) {
+export function drawHoles(
+  ctx: CanvasRenderingContext2D,
+  holes: Hole[],
+  time: number,
+  near: (point: { x: number; y: number; w: number }) => boolean = () => true
+) {
   const mouth = (x: number, y: number, rim: string) => {
+    if (!near({ x, y, w: HOLE_W })) return;
     const centerX = x + HOLE_W / 2;
     ctx.fillStyle = '#07051a';
     ctx.beginPath();
