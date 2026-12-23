@@ -1,6 +1,6 @@
 import { Button, Card, Input } from '@frontend/shared';
 import { useState, type CSSProperties, type DragEvent } from 'react';
-import { ADD, addPlatform, type Draft, GEM_SIZE, MOVE, SLIME } from '../data/drop-rules';
+import { type Draft, GEM_SIZE, placeFor, SLIME } from '../data/drop-rules';
 import {
   BLOCK,
   DEFAULT_PUZZLE,
@@ -24,7 +24,7 @@ import { WIDE } from '../../../../../shared/ui/constants';
 
 const SCALE = 0.5;
 const colors = (kind: keyof typeof STYLE) =>
-  ({ '--top': STYLE[kind].top, '--bottom': STYLE[kind].bottom, '--edge': STYLE[kind].edge } as CSSProperties);
+  ({ '--top': STYLE[kind].top, '--bottom': STYLE[kind].bottom, '--edge': STYLE[kind].edge }) as CSSProperties;
 const PLATFORM = 'border-t-2 border-(--edge) bg-linear-to-b from-(--top) to-(--bottom)';
 type Item = { t: 'p' | 'g' | 's' | 'h' | 'k'; i: number };
 
@@ -44,8 +44,8 @@ export function LevelEditor({
     event.preventDefault();
     const bounds = event.currentTarget.getBoundingClientRect();
     const point = { x: (event.clientX - bounds.left) / SCALE, y: (event.clientY - bounds.top) / SCALE };
-    const [op, kind, idx] = event.dataTransfer.getData('text/plain').split(':');
-    const place = op === 'new' ? ADD[kind] ?? addPlatform(kind) : MOVE[kind];
+    const target = placeFor(event.dataTransfer.getData('text/plain'));
+    if (!target) return;
     setDef(level => {
       const next: Draft = {
         ...level,
@@ -53,7 +53,7 @@ export function LevelEditor({
         gems: [...level.gems],
         slimeXs: [...level.slimeXs],
       };
-      place?.(next, point, Number(idx));
+      target.place(next, point, target.i);
       return next;
     });
   };

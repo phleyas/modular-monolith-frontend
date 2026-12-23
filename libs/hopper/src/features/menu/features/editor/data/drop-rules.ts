@@ -9,17 +9,20 @@ import {
   SLIME_H,
 } from '../../../../../shared/data/level';
 import { clampPortal, clampPos, clampX, cubeSpot, landingSpot, PLATE_ON_SHELF } from './placement';
-import type { LevelDef } from '../../../../../shared/data/types';
+import { Option, Schema } from 'effect';
+import { type LevelDef, PlatformKind } from '../../../../../shared/data/types';
 
 export const SLIME = { w: 24, h: SLIME_H };
 export const GEM_SIZE = 16;
 
 export type Draft = { -readonly [K in keyof LevelDef]: LevelDef[K] };
+const Single = Schema.Literals(['portal', 'key', 'shelf', 'plate', 'gate']);
+const Indexed = Schema.Literals(['cube', 'p', 'g', 's', 'h']);
 type Place = (level: Draft, point: { x: number; y: number }, i: number) => void;
 const puzzleOf = (level: LevelDef) => level.puzzle ?? DEFAULT_PUZZLE;
 const surfaces = (level: LevelDef) => [...level.platforms, { ...PUZZLE.shelf, ...puzzleOf(level).shelf }];
 
-export const addPlatform = (kind: string): Place | undefined => {
+const addPlatform = (kind: PlatformKind): Place | undefined => {
   const kindInfo = KINDS.find(kindInfo => kindInfo.kind === kind);
   if (!kindInfo) return undefined;
   const w = kindInfo.blocks[0] * BLOCK;
@@ -32,13 +35,13 @@ export const addPlatform = (kind: string): Place | undefined => {
     });
 };
 
-export const ADD: Record<string, Place> = {
+const ADD = {
   gem: (level, point) => level.gems.push(clampPos(point.x - GEM_SIZE / 2, point.y - GEM_SIZE / 2, GEM_SIZE)),
   slime: (level, point) =>
     level.slimeXs.push(landingSpot(point.x - SLIME.w / 2, point.y, SLIME.w, SLIME.h, level.platforms)),
-};
+} satisfies Record<'gem' | 'slime', Place>;
 
-export const MOVE: Record<string, Place> = {
+const MOVE = {
   portal: (level, point) => {
     const spot = landingSpot(point.x - PORTAL_W / 2, point.y, PORTAL_W, PORTAL_H, surfaces(level));
     level.portalX = clampPortal(spot.x);
@@ -75,4 +78,22 @@ export const MOVE: Record<string, Place> = {
     holes[i >> 1] = { ...holes[i >> 1], [i % 2 ? 'to' : 'from']: spot };
     level.holes = holes;
   },
+} satisfies Record<typeof Single.Type | typeof Indexed.Type, Place>;
+
+const Index = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+export const DragData = Schema.Union([
+  Schema.TemplateLiteralParser(['new:', Schema.Literals(['gem', 'slime'])]),
+  Schema.TemplateLiteralParser(['new:', PlatformKind]),
+  Schema.TemplateLiteralParser(['move:', Single]),
+  Schema.TemplateLiteralParser(['move:', Indexed, ':', Index]),
+]);
+const decodeDrag = Schema.decodeUnknownOption(DragData);
+
+export const placeFor = (data: string): { place: Place; i: number } | undefined => {
+  const parsed = Option.getOrUndefined(decodeDrag(data));
+  if (!parsed) return undefined;
+  if (parsed.length === 4) return { place: MOVE[parsed[1]], i: parsed[3] };
+  if (parsed[0] === 'move:') return { place: MOVE[parsed[1]], i: 0 };
+  const place = parsed[1] === 'gem' || parsed[1] === 'slime' ? ADD[parsed[1]] : addPlatform(parsed[1]);
+  return place && { place, i: 0 };
 };
