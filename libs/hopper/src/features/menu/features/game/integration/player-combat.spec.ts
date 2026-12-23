@@ -1,0 +1,110 @@
+import fc from 'fast-check';
+import { initialState, step } from '../game';
+import { groundPieces } from '../../../../../shared/data/level';
+import { MAX_HEARTS } from '../features/player/data/rules';
+import { GROUND } from '../../../../../shared/data/constants';
+import { SWING } from '../../../../../shared/data/rules';
+import { idle, seed, inputs, run } from '../../../../../test-helpers';
+
+describe('player combat', () => {
+  it('hearts stay between 0 and the max and never grow; the game ends dead exactly when they run out', () => {
+    fc.assert(
+      fc.property(seed, inputs, (levelSeed, inputList) =>
+        run(levelSeed, inputList, (state, before) => {
+          expect(state.player.hearts).toBeGreaterThanOrEqual(0);
+          expect(state.player.hearts).toBeLessThanOrEqual(MAX_HEARTS);
+          expect(state.player.hearts).toBeLessThanOrEqual(before.player.hearts);
+          if (state.player.hearts <= 0) expect(state.status).toBe('dead');
+          if (before.status !== 'play') expect(state.status).toBe(before.status);
+        })
+      )
+    );
+  });
+
+  it('the sword cooldown never exceeds a full swing', () => {
+    fc.assert(
+      fc.property(seed, inputs, (levelSeed, inputList) =>
+        run(levelSeed, inputList, state => expect(state.cooldown).toBeLessThanOrEqual(SWING * 2))
+      )
+    );
+  });
+
+  it('a sword swing kills any slime within reach in front, even on contact', () => {
+    fc.assert(
+      fc.property(seed, fc.boolean(), fc.integer({ min: 0, max: 20 }), (levelSeed, left, gap) => {
+        const state = initialState(levelSeed);
+        state.platforms = groundPieces();
+        const player = state.player;
+        Object.assign(player, { x: 400, y: GROUND - player.h, ground: true, facing: left ? -1 : 1 });
+        const enemy = state.enemies[0];
+        state.enemies = [enemy];
+        enemy.vx = 0;
+        enemy.x = left ? player.x - gap - enemy.w : player.x + player.w + gap;
+        enemy.y = GROUND - enemy.h;
+        step(state, { ...idle, attack: true });
+        expect(enemy.dead).toBe(true);
+        expect(state.status).toBe('play');
+        expect(state.cooldown).toBeGreaterThan(SWING);
+      })
+    );
+  });
+
+  it('stomping several slimes at once kills them all and costs no heart', () => {
+    fc.assert(
+      fc.property(seed, fc.integer({ min: 2, max: 3 }), fc.integer({ min: 0, max: 10 }), (levelSeed, count, spread) => {
+        const state = initialState(levelSeed);
+        state.platforms = groundPieces();
+        state.holes = [];
+        const player = state.player;
+        const enemy = state.enemies[0];
+        state.enemies = Array.from({ length: count }, (_, i) => ({
+          ...structuredClone(enemy),
+          x: 400 + i * spread,
+          y: GROUND - enemy.h,
+          vx: 0,
+          dead: false,
+        }));
+        Object.assign(player, { x: 400, y: GROUND - enemy.h - player.h - 4, ground: false, vx: 0, vy: 6, hang: 0 });
+        step(state, idle);
+        expect(state.enemies.every(enemy => enemy.dead)).toBe(true);
+        expect(player.hearts).toBe(3);
+        expect(player.hurt).toBe(0);
+      })
+    );
+  });
+
+  it('touching a slime costs a heart, grants brief invulnerability, and the last heart kills', () => {
+    const state = initialState(1);
+    const player = state.player;
+    Object.assign(player, { x: 400, y: GROUND - player.h, ground: true });
+    const enemy = state.enemies[0];
+    Object.assign(enemy, { vx: 0, x: player.x, y: GROUND - enemy.h });
+    step(state, idle);
+    expect(player.hearts).toBe(2);
+    expect(state.status).toBe('play');
+    Object.assign(player, { x: 400, y: GROUND - player.h, ground: true });
+    step(state, idle);
+    expect(player.hearts).toBe(2);
+    player.hurt = 0;
+    player.hearts = 1;
+    Object.assign(player, { x: 400, y: GROUND - player.h, ground: true });
+    step(state, idle);
+    expect(state.status).toBe('dead');
+  });
+
+  it('touching a slime from the side without swinging kills a one-heart player', () => {
+    fc.assert(
+      fc.property(seed, fc.integer({ min: 0, max: 20 }), (levelSeed, dx) => {
+        const state = initialState(levelSeed);
+        const player = state.player;
+        Object.assign(player, { x: 400, y: GROUND - player.h, ground: true, hearts: 1 });
+        const enemy = state.enemies[0];
+        enemy.vx = 0;
+        enemy.x = player.x + dx;
+        enemy.y = GROUND - enemy.h;
+        step(state, idle);
+        expect(state.status).toBe('dead');
+      })
+    );
+  });
+});

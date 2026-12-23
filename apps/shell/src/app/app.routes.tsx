@@ -1,4 +1,5 @@
 import { airQualityRoutes } from '@frontend/air-quality';
+import { hopperRoutes } from '@frontend/hopper';
 import { lazyTitled, Titled } from '@frontend/shared';
 import { Navigate, RouteObject } from 'react-router-dom';
 import { Home } from '../ui/home';
@@ -24,6 +25,7 @@ export const appRoutes: RouteObject[] = [
         ),
       },
       { path: 'air-quality', children: airQualityRoutes },
+      { path: 'hopper', children: hopperRoutes },
       { index: true, element: <Navigate to="/air-quality" replace /> },
       { path: '*', element: <Navigate to="/home" replace /> },
     ],

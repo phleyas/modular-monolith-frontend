@@ -11,6 +11,7 @@ Tooling is managed by [mise](https://mise.jdx.dev) (`mise.toml`, Node 24); run `
 - `mise run start:local` / `start:remote` – serve `shell` against `localhost:5000` or `api.ignaciokoestner.de` (sets `VITE_API_BASE_URL`; plain `start` defaults to local in dev)
 - `mise run build` – production build of `shell`
 - `mise run test` – all tests (Vitest via Nx)
+- `mise run mutate` – Stryker mutation tests for `hopper` (`npx nx mutate hopper`); HTML report in `reports/mutation/hopper`
 - `mise run lint` – ESLint for all projects (excludes `open-api`)
 - `mise run format` – Prettier (v2) over the repo
 - `mise run openapi` – regenerate `libs/open-api` from `swagger.json`
