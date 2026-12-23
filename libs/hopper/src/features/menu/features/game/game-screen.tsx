@@ -37,6 +37,7 @@ export type GameScreenProps = {
   slot: Slot;
   onMenu: () => void;
   onNext?: () => void;
+  nextLabel?: string;
   onSave?: () => void;
   onEdit?: () => void;
 };
@@ -61,7 +62,7 @@ const Overlay = ({ title, children }: Readonly<{ title: string; children: React.
   </div>
 );
 
-export function GameScreen({ name, slot, onMenu, onNext, onSave, onEdit }: Readonly<GameScreenProps>) {
+export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEdit }: Readonly<GameScreenProps>) {
   const [run, setRun] = useState(0);
   const [paused, setPaused] = useState(false);
   const [hudShown, setHudShown] = useState(true);
@@ -159,7 +160,7 @@ export function GameScreen({ name, slot, onMenu, onNext, onSave, onEdit }: Reado
         {!paused && hud.ended && (
           <Overlay title={won ? 'You win!' : 'Game over'}>
             <p className="mb-4 text-center text-gray-500 dark:text-gray-400">Score {hud.score}</p>
-            {won && onNext && <Button label={onSave ? 'New level' : 'Next level'} onClick={onNext} />}
+            {won && onNext && <Button label={nextLabel ?? (onSave ? 'New level' : 'Next level')} onClick={onNext} />}
             {won && onSave && <Button label="Save level" onClick={onSave} />}
             <Button label={won ? 'Play again' : 'Try again'} onClick={reset} />
             <Button label="Levels list" onClick={onMenu} />

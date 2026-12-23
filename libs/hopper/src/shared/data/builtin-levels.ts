@@ -259,3 +259,5 @@ const whichWay: LevelDef = {
 };
 
 export const BUILTIN_LEVELS: LevelDef[] = [firstSteps, skyTower, gauntlet, wormholes, whichWay];
+
+export const isBuiltin = (def: { id: string }) => BUILTIN_LEVELS.some(level => level.id === def.id);

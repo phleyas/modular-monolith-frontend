@@ -8,6 +8,7 @@ import { GameScreen } from '../features/game/game-screen';
 import { draftSlot, levelSlot, loadResult, resetGame, type Slot } from '../features/game/save';
 import { runStored } from '../../../shared/data/storage';
 import { toDef } from '../../../shared/data/level';
+import { isBuiltin } from '../../../shared/data/builtin-levels';
 import { generateLevel } from '../../../shared/data/generate';
 
 const blank = (): LevelDef => ({ id: crypto.randomUUID(), name: '', platforms: [], gems: [], slimeXs: [] });
@@ -62,16 +63,17 @@ export function HopperMenu() {
   };
 
   if (screen.t === 'play') {
-    const next = screen.at === undefined ? undefined : screen.at + 1;
-    const { draft, random } = screen;
-    const nextLevel = next !== undefined && next < levels.length ? () => restart(next) : undefined;
+    const { draft, random, at } = screen;
+    const lastLevel = at !== undefined && at + 1 >= levels.length;
+    const nextLevel = at === undefined ? undefined : () => restart(at + 1);
     return (
       <GameScreen
         key={draft?.id ?? screen.slot.key}
         name={levelName(screen, levels)}
         slot={screen.slot}
         onMenu={menu}
-        onNext={random ? playRandom : nextLevel}
+        onNext={random || lastLevel ? playRandom : nextLevel}
+        nextLabel={lastLevel ? 'Random level' : undefined}
         onSave={draft && (() => keep(draft))}
         onEdit={draft && (() => setScreen({ t: 'edit', def: draft }))}
       />
@@ -111,7 +113,7 @@ export function HopperMenu() {
               ) : (
                 <Button label={Option.isSome(result) ? 'Resume' : 'Play'} onClick={() => play(index)} />
               )}
-              <Button label="Edit" onClick={() => setScreen({ t: 'edit', def: level })} />
+              {!isBuiltin(level) && <Button label="Edit" onClick={() => setScreen({ t: 'edit', def: level })} />}
               {Option.isSome(result) && !over(result) && (
                 <Button
                   label="Reset"
@@ -121,14 +123,16 @@ export function HopperMenu() {
                   }}
                 />
               )}
-              <Button
-                label="Delete"
-                onClick={async () => {
-                  if (!window.confirm(`Delete "${level.name}"?`)) return;
-                  await runStored(deleteLevel(level.id), setError);
-                  await refresh();
-                }}
-              />
+              {!isBuiltin(level) && (
+                <Button
+                  label="Delete"
+                  onClick={async () => {
+                    if (!window.confirm(`Delete "${level.name}"?`)) return;
+                    await runStored(deleteLevel(level.id), setError);
+                    await refresh();
+                  }}
+                />
+              )}
             </div>
           </li>
         ))}
