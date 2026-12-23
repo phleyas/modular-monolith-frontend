@@ -29,9 +29,9 @@ export function usePeekingHud(peek: string) {
 const PAD: { key: Key; label: string; side: Side }[] = [
   { key: 'left', label: '◀', side: 'left' },
   { key: 'right', label: '▶', side: 'left' },
+  { key: 'jump', label: '▲', side: 'right' },
   { key: 'grab', label: 'Grab', side: 'right' },
   { key: 'attack', label: 'Slash', side: 'right' },
-  { key: 'jump', label: '▲', side: 'right' },
 ];
 
 // on-screen buttons beside the game on touch screens; each one holds its input while a finger is on it
@@ -50,7 +50,9 @@ export function TouchPad({
       key={key}
       type="button"
       aria-label={key}
-      className="flex size-14 touch-none select-none items-center justify-center rounded-full bg-white/20 text-sm font-semibold text-white active:bg-white/45 sm:size-16"
+      className={`${
+        key === 'jump' ? 'col-span-2' : ''
+      } flex size-14 touch-none select-none items-center justify-center rounded-full bg-white/20 text-sm font-semibold text-white active:bg-white/45 sm:size-16`}
       onPointerDown={hold(key, true)}
       onPointerUp={hold(key, false)}
       onPointerCancel={hold(key, false)}
@@ -59,7 +61,7 @@ export function TouchPad({
     </button>
   );
   return (
-    <div className="hidden shrink-0 flex-col justify-center gap-3 px-2 pointer-coarse:flex">
+    <div className="hidden shrink-0 grid-cols-2 place-items-center gap-2 px-2 pointer-coarse:grid">
       {PAD.filter(pad => pad.side === side).map(button)}
     </div>
   );
