@@ -39,6 +39,7 @@ export type Hud = {
   score: number;
   hearts: number;
   goal: number;
+  holding?: boolean;
   hz?: number;
 };
 
@@ -182,6 +183,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         score: state.score,
         hearts: state.player.hearts,
         goal: state.key.got ? 2 : Number(state.open),
+        holding: state.cubes.some(cube => cube.held),
         hz,
       };
       const hudText = JSON.stringify(hud);
