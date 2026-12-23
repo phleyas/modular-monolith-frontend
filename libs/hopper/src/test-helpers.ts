@@ -29,15 +29,19 @@ export const jumpLands = (state: GameState, fromY: number, x: number, hold: numb
   return false;
 };
 
+const settle = (state: GameState, dir: number) => {
+  if (!state.player.hang) return;
+  for (let frame = 0; frame < 40 && !state.player.ground; frame++)
+    step(state, { ...idle, jump: frame % 2 === 0, right: dir > 0, left: dir < 0 });
+};
+
 export const reach = (state: GameState, from: Box, to: Box) => {
   for (const x of [from.x + from.w - 24, from.x + from.w / 2, from.x])
     for (let hold = 0; hold < 60; hold++)
       for (const dir of [1, -1]) {
         const copy = structuredClone(state);
         if (jumpLands(copy, from.y, x, hold, dir, to)) {
-          if (copy.player.hang)
-            for (let frame = 0; frame < 40 && !copy.player.ground; frame++)
-              step(copy, { ...idle, jump: frame % 2 === 0, right: dir > 0, left: dir < 0 });
+          settle(copy, dir);
           Object.assign(state, copy);
           return true;
         }

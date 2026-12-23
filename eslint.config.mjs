@@ -12,6 +12,7 @@ export default [
   {
     ignores: [
       '**/dist',
+      'tmp/**',
       'libs/open-api/src/**',
       '**/android',
       '**/vite.config.*.timestamp*',
@@ -43,6 +44,6 @@ export default [
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.cts', '**/*.mts', '**/*.js', '**/*.jsx', '**/*.cjs', '**/*.mjs'],
     ...sonarjs.configs.recommended,
-    rules: {},
+    rules: { 'sonarjs/cognitive-complexity': ['error', 15] },
   },
 ];
