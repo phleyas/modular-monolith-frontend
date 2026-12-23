@@ -2,6 +2,23 @@
 @plugin "@tailwindcss/forms";
 @source "../../../libs";
 
+@theme {
+  --animate-turn-sideways: turn-sideways 2.4s ease-in-out infinite;
+  @keyframes turn-sideways {
+    0%,
+    20% {
+      transform: rotate(0deg);
+    }
+    50%,
+    80% {
+      transform: rotate(-90deg);
+    }
+    100% {
+      transform: rotate(0deg);
+    }
+  }
+}
+
 /* Tailwind 4 defaults buttons to cursor: default; restore the pointer (per the v4 upgrade guide). */
 @layer base {
   button:not(:disabled),

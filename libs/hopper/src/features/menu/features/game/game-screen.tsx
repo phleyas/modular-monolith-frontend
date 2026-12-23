@@ -80,11 +80,17 @@ export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEd
     // the game is hidden while a phone is upright, so it must not keep running unseen
     const upright = window.matchMedia?.('(pointer: coarse) and (orientation: portrait)');
     if (!upright) return;
-    const check = () => upright.matches && pauseGame(control.current, true);
-    check();
-    upright.addEventListener('change', check);
-    return () => upright.removeEventListener('change', check);
-  }, [control]);
+    if (upright.matches) pauseGame(control.current, true);
+    // turning back sideways starts the level over rather than dropping the player mid-jump
+    const turned = async () => {
+      if (upright.matches) return pauseGame(control.current, true);
+      await storage.runPromise(resetGame(slot));
+      setRun(count => count + 1);
+      pauseGame(control.current, false);
+    };
+    upright.addEventListener('change', turned);
+    return () => upright.removeEventListener('change', turned);
+  }, [control, slot]);
   useEffect(() => {
     control.current.onNext = onNext;
   }, [control, onNext]);
@@ -100,12 +106,16 @@ export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEd
   const won = hud.status === 'win';
   return (
     <section className={`flex flex-col items-center gap-3 p-0 sm:p-4 ${TOUCH_FULLSCREEN}`}>
-      <div className="hidden h-full flex-col items-center justify-center gap-6 p-8 text-center text-white pointer-coarse:portrait:flex">
-        <span aria-hidden className="inline-block rotate-90 animate-pulse text-7xl">
-          📱
-        </span>
-        <p className="text-2xl font-semibold">Turn your phone sideways</p>
-        <p className="text-white/70">Gem Hopper plays in landscape.</p>
+      <div className="hidden h-full w-full flex-col items-center justify-center gap-8 bg-gradient-to-b from-indigo-950 to-black p-8 text-center text-white pointer-coarse:portrait:flex">
+        <div
+          aria-hidden
+          className="flex h-28 w-16 animate-turn-sideways items-center justify-center rounded-2xl border-4 border-white/80">
+          <div className="h-16 w-9 rounded bg-amber-300/80" />
+        </div>
+        <div className="flex flex-col gap-2">
+          <h2 className="text-3xl font-bold">Turn your phone sideways</h2>
+          <p className="text-lg text-white/70">Gem Hopper plays in landscape. The level starts over when you turn.</p>
+        </div>
         <Button label="Levels list" onClick={onMenu} />
       </div>
       <div className="flex w-full items-center justify-center pointer-coarse:portrait:hidden">
