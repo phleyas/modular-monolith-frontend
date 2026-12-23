@@ -2,7 +2,7 @@ import { BODY } from '../data/body';
 import { BLADE, bladeY, KOIGUCHI, SHOULDER, solveArm, swordPose } from '../data/sword';
 import { swordHands, type HandPose } from '../data/hands';
 import { poly } from '../../../../../../../shared/ui/canvas';
-import { drawArm } from './limbs';
+import { drawArm, type SleeveCloth } from './limbs';
 
 function drawSlash(ctx: CanvasRenderingContext2D, cooldown: number) {
   const SLASH_AGES = 16;
@@ -45,7 +45,7 @@ export function drawScabbard(ctx: CanvasRenderingContext2D, swing: SwordPose, ti
   ctx.save();
   ctx.translate(swing?.saya ?? KOIGUCHI.x, KOIGUCHI.y);
   ctx.rotate(0.12 + tilt);
-  ctx.fillStyle = '#111316';
+  ctx.fillStyle = '#0f2238';
   poly(ctx, [
     [1.5, -2],
     [-BLADE - 1, -1.2],
@@ -53,7 +53,7 @@ export function drawScabbard(ctx: CanvasRenderingContext2D, swing: SwordPose, ti
     [1.5, 2],
   ]);
   ctx.fill();
-  ctx.fillStyle = '#c9a24a';
+  ctx.fillStyle = '#9bb59c';
   ctx.fillRect(-0.5, -2.4, 2.4, 4.8);
   ctx.restore();
 }
@@ -87,7 +87,7 @@ function drawDrawnBlade(ctx: CanvasRenderingContext2D, swing: NonNullable<SwordP
   ctx.save();
   ctx.translate(hand.x, hand.y);
   ctx.rotate(Math.atan2(dy, dx));
-  ctx.fillStyle = '#23262b';
+  ctx.fillStyle = '#1a263a';
   ctx.fillRect(-6, -1.2, 6, 2.4);
   ctx.fillStyle = '#ffd166';
   ctx.fillRect(-0.4, -3, 1.8, 6);
@@ -101,18 +101,18 @@ export function drawSword(
   cooldown: number,
   hunch: number,
   shoulder: { x: number; y: number },
-  rest: { upper: number; lower: number },
-  hand: HandPose
+  rest: { upper: number; lower: number; hand: HandPose },
+  sleeve: SleeveCloth
 ) {
   if (!swing) {
-    ctx.fillStyle = '#23262b';
+    ctx.fillStyle = '#1a263a';
     ctx.fillRect(KOIGUCHI.x, KOIGUCHI.y - 1.3, 6, 2.6);
-    drawArm(ctx, shoulder.x, shoulder.y, rest.upper, rest.lower, '#33383e', hand);
+    drawArm(ctx, shoulder.x, shoulder.y, rest, '#304d43', rest.hand, { ...sleeve, side: 'front' });
     return;
   }
   const arm = solveArm(shoulder.x, shoulder.y, swing.hand.x, swing.hand.y, BODY.upperArm, BODY.foreArm);
   drawDrawnBlade(ctx, swing, cooldown, hunch);
-  drawArm(ctx, shoulder.x, shoulder.y, arm.upper, arm.lower, '#33383e', swordHands(cooldown).front);
+  drawArm(ctx, shoulder.x, shoulder.y, arm, '#304d43', swordHands(cooldown).front, { ...sleeve, side: 'front' });
 }
 
 export function drawBackArm(
@@ -121,8 +121,12 @@ export function drawBackArm(
   shoulderX: number,
   walking: { upper: number; lower: number },
   hand: HandPose,
-  cooldown: number
+  cooldown: number,
+  sleeve: SleeveCloth
 ) {
   const arm = swing ? solveArm(shoulderX, SHOULDER.y, swing.saya, KOIGUCHI.y, BODY.upperArm, BODY.foreArm) : walking;
-  drawArm(ctx, shoulderX, SHOULDER.y, arm.upper, arm.lower, '#16181c', swing ? swordHands(cooldown).back : hand);
+  drawArm(ctx, shoulderX, SHOULDER.y, arm, '#141d30', swing ? swordHands(cooldown).back : hand, {
+    ...sleeve,
+    side: 'back',
+  });
 }

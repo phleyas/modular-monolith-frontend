@@ -1,19 +1,52 @@
 import { SHOULDER, swordPose } from '../data/sword';
 import { strideLength } from '../data/gait';
 import { fallPose } from '../data/fall';
-import { cycleOf, gaitBlend, handOf, hemMotion, hunchOf, impactOf, limbsOf, SCALE } from '../data/pose';
+import { cycleOf, gaitBlend, handOf, hunchOf, impactOf, limbsOf, SCALE } from '../data/pose';
+import { CLOAK, ROBE, stepCloth, type Shape, type Vec } from '../data/cloth';
 import type { Player } from '../../../../../../../shared/data/types';
 import { lerp } from '../../../../../../../shared/data/rules';
-import { poly } from '../../../../../../../shared/ui/canvas';
+import { poly, smoothPoly } from '../../../../../../../shared/ui/canvas';
 import { drawLeg, drawShadow } from './limbs';
 import { drawBackArm, drawScabbard, drawSword } from './sword';
 
 const leanOf = (hunch: number, dying?: ReturnType<typeof fallPose>) =>
   dying ? lerp(hunch, dying.hunch, dying.blend) : hunch;
 
-// lying down, the coat folds against the floor instead of sweeping through it
-const floorReach = (dying: ReturnType<typeof fallPose> | undefined, hipY: number, torsoDip: number, lean: number) =>
-  dying ? (-hipY - torsoDip) / Math.max(0.05, Math.cos(lean)) - 7 : Infinity;
+// torn strips hanging below each hem point, and how far each notch between them is ripped up
+const RAGS = { strips: [1.6, 2.8, 1, 2.2, 1.4, 0.6], notches: [0.7, 0.3, 1.1, 0.5, 0.8] };
+
+// simulated panel with a torn hem; returns its columns so the caller can add folds and trims
+function drawPanel(ctx: CanvasRenderingContext2D, shape: Shape, grid: Vec[], fill: string) {
+  const { cols, rows } = shape;
+  const at = (c: number, r: number) => grid[r * cols + c];
+  const column = (c: number) => Array.from({ length: rows }, (_, r) => at(c, r));
+  const hem = Array.from({ length: cols }, (_, c) => at(c, rows - 1));
+  const ragged = hem.flatMap((point, c) => {
+    const above = at(c, rows - 2);
+    const len = Math.hypot(point.x - above.x, point.y - above.y) || 1;
+    const strip = RAGS.strips[c % RAGS.strips.length];
+    const tip = [point.x + ((point.x - above.x) / len) * strip, point.y + ((point.y - above.y) / len) * strip];
+    if (c === cols - 1) return [tip];
+    const next = hem[c + 1];
+    return [tip, [(point.x + next.x) / 2, (point.y + next.y) / 2 - RAGS.notches[c % RAGS.notches.length]]];
+  });
+  ctx.fillStyle = fill;
+  smoothPoly(ctx, [
+    ...column(0).map(({ x, y }) => [x, y]),
+    ...ragged,
+    ...column(cols - 1)
+      .reverse()
+      .map(({ x, y }) => [x, y]),
+  ]);
+  ctx.fill();
+  return column;
+}
+
+const strokePath = (ctx: CanvasRenderingContext2D, points: Vec[]) => {
+  ctx.beginPath();
+  points.forEach(({ x, y }, i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+};
 
 export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: number, cooldown: number, fall = -1) {
   const swing = cooldown > 0 ? swordPose(cooldown) : null;
@@ -33,7 +66,6 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   const headDip = lerp(breathe * 0.2, Math.cos(2 * phase - 1.8) * 0.9, walk);
   const hunch = hunchOf(player, air, breathe, run, walk) + hunchWave + (swing?.lean ?? 0);
   const headTilt = 0.05 + speed * 0.1 + (air && player.vy > 0 ? 0.05 : 0) + headWave;
-  const { hemBack, hemFront, hemLift } = hemMotion(player.vy, time, dist, speed, run, walk, air);
   const base = player.y + player.h;
 
   const standing = limbsOf(player, time, dist, run, walk, swing ? hipShift : null);
@@ -47,6 +79,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   const shoulderY = 1 - impact * 0.14 + stretch;
   const scaleX = 1 + impact * 0.1 - stretch * 0.6;
 
+  const sleeve = { owner: player, time, facing: player.facing, world: ctx.getTransform().inverse() };
   ctx.save();
   ctx.translate(player.x + player.w / 2, base);
   ctx.scale(player.facing * SCALE * scaleX, SCALE * shoulderY);
@@ -60,72 +93,72 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   ctx.rotate(lean);
 
   const hand = handOf(player, air);
-  drawBackArm(ctx, swing, -3 - shoulderShift, armAngles(-1), hand, cooldown);
+  drawBackArm(ctx, swing, -3 - shoulderShift, armAngles(-1), hand, cooldown, sleeve);
 
-  const hem = Math.min(23 - hemLift, floorReach(dying, hipY, torsoDip, lean));
-  const waistY = -9;
-  const skirtFront = (depth: number) => 4 + hemFront * depth;
-  const rag = Array.from({ length: 13 }, (_, i) => {
-    const depth = (i + 1) / 14;
-    const down = (i % 2 ? -5 : 7) + ((i * 7) % 5) - 2 + Math.sin(time / 90 + i * 2) * 0.9;
-    return [(-7.5 + hemBack) * (1 - depth) + (skirtFront(1) + 4) * depth, hem - 1.5 + down] as number[];
+  // the cloak lives in world space; pinned points follow the body, the rest is simulated
+  const sx = player.facing * SCALE * scaleX;
+  const sy = SCALE * shoulderY;
+  const [cos, sin] = [Math.cos(lean), Math.sin(lean)];
+  const originX = player.x + player.w / 2;
+  const toWorld = ({ x, y }: Vec): Vec => ({
+    x: originX + sx * (hipShift + x * cos - y * sin),
+    y: base + sy * (hipY + torsoDip + x * sin + y * cos),
   });
-  const tattered = [[-7.5 + hemBack, hem + 1], ...rag, [skirtFront(1) + 4, hem]];
-  ctx.fillStyle = '#08090b';
-  poly(ctx, [
-    [2, waistY],
-    [skirtFront(0.3), 0],
-    [skirtFront(0.8) + 1, hem - 1],
-    [skirtFront(1) - 3, hem - 1],
-  ]);
+  const toLocal = ({ x, y }: Vec): Vec => {
+    const [lx, ly] = [(x - originX) / sx - hipShift, (y - base) / sy - hipY - torsoDip];
+    return { x: lx * cos + ly * sin, y: -lx * sin + ly * cos };
+  };
+  const floor = player.ground || dying ? base : undefined;
+  const simulate = (shape: Shape) => stepCloth(player, shape, toWorld, time, player.facing, floor).map(toLocal);
+
+  ctx.lineCap = 'round';
+  const robe = drawPanel(ctx, ROBE, simulate(ROBE), '#253b33');
+  ctx.strokeStyle = '#9bb59c';
+  ctx.lineWidth = 0.6;
+  strokePath(
+    ctx,
+    robe(ROBE.cols - 1).filter(({ y }) => y > -2)
+  );
+
+  // green sash at the hips, its knotted tails hanging from the front and swinging with the robe
+  const sashRow = robe(0).findIndex(({ y }) => y > -1);
+  const sash = Array.from({ length: ROBE.cols }, (_, c) => robe(c)[sashRow]);
+  ctx.strokeStyle = '#647f6c';
+  ctx.lineWidth = 2;
+  strokePath(ctx, sash);
+  const knot = sash[ROBE.cols - 2];
+  ctx.lineWidth = 0.9;
+  for (const c of [ROBE.cols - 2, ROBE.cols - 3]) strokePath(ctx, [knot, ...robe(c).slice(sashRow + 1, sashRow + 3)]);
+  ctx.fillStyle = '#9bb59c';
+  ctx.beginPath();
+  ctx.arc(knot.x, knot.y, 1, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#16181c';
-  poly(ctx, [
-    [-6, waistY],
-    [5, waistY],
-    [skirtFront(0.3), 0],
-    ...[...tattered].reverse(),
-    [-5.5 + hemBack * 0.4, 1],
-    [-6, waistY],
-  ]);
+  const cloakPoints = simulate(CLOAK);
+  const cloak = drawPanel(ctx, CLOAK, cloakPoints, '#141d30');
+  // stitched patch over a tear, sewn onto the cloth so it moves with it
+  const corner = (c: number, r: number) => cloakPoints[r * CLOAK.cols + c];
+  const patch = [corner(1, 4), corner(2, 4), corner(2, 5), corner(1, 5)].map(({ x, y }, i, all) => {
+    const mid = all.reduce((sum, point) => ({ x: sum.x + point.x / 4, y: sum.y + point.y / 4 }), { x: 0, y: 0 });
+    return [lerp(mid.x, x, 0.55), lerp(mid.y, y, 0.55 + i * 0.05)];
+  });
+  ctx.fillStyle = '#243249';
+  poly(ctx, patch);
   ctx.fill();
-  ctx.fillStyle = '#2b2e33';
-  poly(ctx, [
-    [-3, waistY],
-    [5, waistY],
-    [skirtFront(0.3) - 1, 0],
-    [skirtFront(1) + 4, hem],
-    [skirtFront(1) - 3, hem - 0.5],
-    [skirtFront(0.5) - 3, 2],
-    [-1, waistY + 2],
-  ]);
-  ctx.fill();
+  ctx.strokeStyle = '#6f8aa0';
+  ctx.lineWidth = 0.4;
+  ctx.setLineDash([0.6, 0.6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+  ctx.lineWidth = 0.8;
+  for (const c of [1, 3]) strokePath(ctx, cloak(c).slice(1));
+  ctx.strokeStyle = '#3a4d66';
+  ctx.lineWidth = 0.5;
+  strokePath(ctx, cloak(CLOAK.cols - 1));
+  ctx.lineCap = 'butt';
 
-  ctx.fillStyle = '#2b2e33';
-  poly(ctx, [
-    [-5.5, -19],
-    [5.5, -19],
-    [6.5, -16],
-    [5.5, -12],
-    [4.5, waistY],
-    [-4.5, waistY],
-    [-5.5, -12],
-    [-6.5, -16],
-  ]);
-  ctx.fill();
-  ctx.fillStyle = '#16181c';
-  poly(ctx, [
-    [-5.5, -19],
-    [-1, -19],
-    [-1, waistY],
-    [-4.5, waistY],
-    [-5.5, -12],
-    [-6.5, -16],
-  ]);
-  ctx.fill();
-
-  ctx.fillStyle = '#5a6068';
+  ctx.fillStyle = '#7d97a8';
   poly(ctx, [
     [2.2, -21.5],
     [5.8, -19],
@@ -133,68 +166,26 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
     [1.4, -16],
   ]);
   ctx.fill();
-  ctx.strokeStyle = '#5a6068';
-  ctx.lineWidth = 0.8;
+  ctx.fillStyle = '#9bb59c';
   ctx.beginPath();
-  ctx.moveTo(4, -13.5);
-  ctx.lineTo(4.5, waistY);
-  ctx.lineTo(skirtFront(0.3) - 1, 0);
-  for (const [x, y] of [...tattered].reverse()) ctx.lineTo(x, y);
-  ctx.stroke();
-  ctx.fillStyle = '#c9a24a';
-  for (const stripeY of [-12.5, -10.5]) ctx.fillRect(3.4, stripeY, 1, 1);
+  ctx.arc(3.6, -17.5, 0.9, 0, Math.PI * 2);
+  ctx.fill();
 
-  ctx.fillStyle = '#08090b';
-  for (const [radiusX, len] of [
-    [-4, 9],
-    [-0.5, 12],
-    [3, 7],
-  ]) {
-    const sway = hemBack * 0.3 + Math.sin(time / 110 + radiusX) * 0.5;
-    poly(ctx, [
-      [radiusX - 0.8, hem - len],
-      [radiusX + 0.8 + sway, hem + 1],
-      [radiusX - 1.4 + sway, hem + 1],
-    ]);
-    ctx.fill();
-  }
+  // wrapped collar of the robe, crossing over the chest
+  ctx.strokeStyle = '#6f8aa0';
+  ctx.lineWidth = 0.9;
+  strokePath(ctx, [
+    { x: -1, y: -19.5 },
+    { x: 4.5, y: -10 },
+  ]);
+  ctx.strokeStyle = '#9bb59c';
+  ctx.lineWidth = 0.5;
+  strokePath(ctx, [
+    { x: -0.2, y: -19.8 },
+    { x: 5.2, y: -10.4 },
+  ]);
 
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-  ctx.lineWidth = 0.7;
-  for (const [footX, fl] of [
-    [-5, 12],
-    [-2.5, 15],
-    [0.5, 13],
-    [2.5, 10],
-  ]) {
-    ctx.beginPath();
-    ctx.moveTo(footX, waistY + 3);
-    ctx.quadraticCurveTo(footX + hemBack * 0.15 - 0.8, (waistY + hem) / 2, footX + hemBack * 0.3 - 1, waistY + fl + 4);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-  ctx.beginPath();
-  ctx.moveTo(-4, -17);
-  ctx.lineTo(-3.5, waistY);
-  ctx.moveTo(1, waistY + 4);
-  ctx.lineTo(0.5 + hemBack * 0.2, hem - 4);
-  ctx.stroke();
-  ctx.setLineDash([1, 1.2]);
-  ctx.strokeStyle = 'rgba(200,200,190,0.35)';
-  ctx.beginPath();
-  ctx.moveTo(-1.5, -18);
-  ctx.lineTo(-1.5, waistY);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.fillStyle = '#3a3d34';
-  ctx.fillRect(-4.5, 2, 3.5, 3.5);
-  ctx.strokeStyle = 'rgba(200,200,190,0.4)';
-  ctx.lineWidth = 0.4;
-  ctx.strokeRect(-4.5, 2, 3.5, 3.5);
-  ctx.lineCap = 'butt';
-
-  ctx.fillStyle = '#202328';
+  ctx.fillStyle = '#1d2a40';
   poly(ctx, [
     [-5, -19],
     [-2.5, -21.5],
@@ -205,15 +196,15 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
 
   const front = armAngles(1);
   drawScabbard(ctx, swing, dying ? hunch - lean : 0);
-  drawSword(ctx, swing, cooldown, hunch, { x: SHOULDER.x + shoulderShift, y: SHOULDER.y }, front, hand);
+  drawSword(ctx, swing, cooldown, hunch, { x: SHOULDER.x + shoulderShift, y: SHOULDER.y }, { ...front, hand }, sleeve);
 
   ctx.save();
   ctx.translate(1.5 + shoulderShift * 0.4, -20 + headDip);
   ctx.rotate(headTilt);
-  ctx.fillStyle = '#08090b';
+  ctx.fillStyle = '#061226';
   ctx.fillRect(-2, -1, 4, 3);
   ctx.scale(0.65, 0.65);
-  ctx.fillStyle = '#2b2e33';
+  ctx.fillStyle = '#253b33';
   poly(ctx, [
     [-8, 0],
     [-6, -17],
@@ -223,7 +214,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
     [5, 0],
   ]);
   ctx.fill();
-  ctx.fillStyle = '#16181c';
+  ctx.fillStyle = '#141d30';
   poly(ctx, [
     [-8, 0],
     [-6, -17],
@@ -232,7 +223,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
     [-3, 0],
   ]);
   ctx.fill();
-  ctx.fillStyle = '#020208';
+  ctx.fillStyle = '#030b1a';
   poly(ctx, [
     [-1, -16],
     [5, -13],

@@ -1,11 +1,12 @@
+// muted mid-tones: lighter than the dark player, darker than the sky, each kind told apart by hue and edge
 export const STYLE = {
-  ground: { top: '#5a5a82', bottom: '#2c2c48', edge: '#7de2d1' },
-  stone: { top: '#5a5a82', bottom: '#2c2c48', edge: '#7de2d1' },
-  slab: { top: '#6b5b7b', bottom: '#352a45', edge: '#e8a0bf' },
-  ledge: { top: '#8a93a8', bottom: '#4a5068', edge: '#e6f6ff' },
-  pillar: { top: '#7a5a4a', bottom: '#3a2a24', edge: '#ffd166' },
-  moss: { top: '#3f6b4a', bottom: '#22392a', edge: '#6ee06e' },
-  ice: { top: '#9fd8f0', bottom: '#4a86b0', edge: '#ffffff' },
+  ground: { top: '#7b8a86', bottom: '#4b5755', edge: '#b9cbb8' },
+  stone: { top: '#7b8a86', bottom: '#4b5755', edge: '#b9cbb8' },
+  slab: { top: '#85879c', bottom: '#525467', edge: '#c9c4dc' },
+  ledge: { top: '#a3aeb8', bottom: '#66727e', edge: '#eef2f4' },
+  pillar: { top: '#958a7c', bottom: '#5c544b', edge: '#d8cbb0' },
+  moss: { top: '#6c8c6e', bottom: '#405a44', edge: '#a8c99a' },
+  ice: { top: '#a9c8d8', bottom: '#6d94ab', edge: '#f4fafc' },
 } as const;
 
 const HOLE_COLORS = ['#9b5de5', '#2ec4b6', '#f15bb5', '#fee440'];
