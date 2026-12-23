@@ -10,7 +10,7 @@ const world = (x: number) =>
     cubes: [],
     enemies: [],
     holes: [{ from: { x: 400, y: GROUND }, to: { x: 1200, y: GROUND } }],
-  } as unknown as GameState);
+  }) as unknown as GameState;
 
 describe('hole rules', () => {
   it('a body on one mouth comes out beside the other and pops upward', () => {

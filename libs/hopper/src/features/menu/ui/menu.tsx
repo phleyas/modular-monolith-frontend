@@ -5,7 +5,16 @@ import type { LevelDef } from '../../../shared/data/types';
 import { LevelEditor } from '../features/editor/ui/level-editor';
 import { deleteLevel, listLevels, saveLevel } from '../../../shared/data/levels';
 import { GameScreen } from '../features/game/game-screen';
-import { draftSlot, levelSlot, loadResult, resetGame, type Slot } from '../features/game/save';
+import {
+  draftSlot,
+  levelSlot,
+  loadResult,
+  randomSlot,
+  resetGame,
+  resumableRandom,
+  startRandom,
+  type Slot,
+} from '../features/game/save';
 import { runStored } from '../../../shared/data/storage';
 import { toDef } from '../../../shared/data/level';
 import { isBuiltin } from '../../../shared/data/builtin-levels';
@@ -19,9 +28,15 @@ const loadRows = Effect.fn('Hopper.loadRows')(function* () {
   const defs = yield* listLevels();
   return yield* Effect.forEach(defs, def => Effect.map(loadResult(levelSlot(def)), (result): Row => ({ def, result })));
 });
-const showRows = (setLevels: (rows: Row[]) => void, setError: (message: string) => void) =>
-  runStored(loadRows(), setError).then(rows => {
-    if (rows.ok) setLevels(rows.value);
+const showRows = (
+  setLevels: (rows: Row[]) => void,
+  setSavedRandom: (def: Option.Option<LevelDef>) => void,
+  setError: (message: string) => void
+) =>
+  runStored(Effect.all([loadRows(), resumableRandom]), setError).then(loaded => {
+    if (!loaded.ok) return;
+    setLevels(loaded.value[0]);
+    setSavedRandom(loaded.value[1]);
   });
 
 const levelName = ({ at, random, draft }: Extract<Screen, { t: 'play' }>, levels: Row[]) => {
@@ -38,10 +53,11 @@ type Screen =
 export function HopperMenu() {
   const [screen, setScreen] = useState<Screen>({ t: 'menu' });
   const [levels, setLevels] = useState<Row[]>([]);
+  const [savedRandom, setSavedRandom] = useState<Option.Option<LevelDef>>(Option.none());
   const [error, setError] = useState('');
-  const refresh = () => showRows(setLevels, setError);
+  const refresh = () => showRows(setLevels, setSavedRandom, setError);
   useEffect(() => {
-    if (screen.t === 'menu') void showRows(setLevels, setError);
+    if (screen.t === 'menu') void showRows(setLevels, setSavedRandom, setError);
   }, [screen]);
   const menu = () => setScreen({ t: 'menu' });
 
@@ -50,12 +66,16 @@ export function HopperMenu() {
     await runStored(resetGame(levelSlot(levels[index].def)), setError);
     play(index);
   };
-  const tryOut = async (draft: LevelDef, random = false) => {
+  const tryOut = async (draft: LevelDef) => {
     const slot = draftSlot(draft);
     await runStored(resetGame(slot), setError);
-    setScreen({ t: 'play', slot, draft, random });
+    setScreen({ t: 'play', slot, draft });
   };
-  const playRandom = () => tryOut({ ...blank(), ...toDef(generateLevel(Math.floor(Math.random() * 2 ** 32))) }, true);
+  const resumeRandom = (draft: LevelDef) => setScreen({ t: 'play', slot: randomSlot(draft), draft, random: true });
+  const playRandom = async () => {
+    const draft = { ...blank(), ...toDef(generateLevel(Math.floor(Math.random() * 2 ** 32))) };
+    if ((await runStored(startRandom(draft), setError)).ok) resumeRandom(draft);
+  };
   const keep = async (draft: LevelDef) => {
     const name = window.prompt('Level name', draft.name)?.trim();
     if (!name) return;
@@ -83,7 +103,10 @@ export function HopperMenu() {
   return (
     <>
       <div className="flex flex-col md:flex-row gap-4 pb-2">
-        <Button label="Play random level" onClick={playRandom} />
+        {Option.isSome(savedRandom) && (
+          <Button label="Resume random level" onClick={() => resumeRandom(savedRandom.value)} />
+        )}
+        <Button label={Option.isSome(savedRandom) ? 'New random level' : 'Play random level'} onClick={playRandom} />
         <Button label="Create level" onClick={() => setScreen({ t: 'edit', def: blank() })} />
       </div>
       {error && (

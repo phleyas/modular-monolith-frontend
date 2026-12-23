@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { limbsOf } from './pose';
 import type { Player } from '../../../../../../../shared/data/types';
 
-const player = (over: Partial<Player>) => ({ ground: true, vy: 0, hang: 0, ...over } as Player);
+const player = (over: Partial<Player>) => ({ ground: true, vy: 0, hang: 0, ...over }) as Player;
 
 describe('pose transitions', () => {
   it('eases the legs from the ground pose to the jump pose instead of snapping', () => {

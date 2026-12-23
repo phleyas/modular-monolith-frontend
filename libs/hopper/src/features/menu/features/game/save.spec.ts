@@ -6,7 +6,16 @@ import { KeyValueStore } from 'effect/persistence';
 import { initialState, step } from './game';
 import { customLevel, toDef } from '../../../../shared/data/level';
 import { generateLevel } from '../../../../shared/data/generate';
-import { draftSlot, levelSlot, loadGame, loadResult, saveGame } from './save';
+import {
+  draftSlot,
+  levelSlot,
+  loadGame,
+  loadResult,
+  randomSlot as randomLevelSlot,
+  resumableRandom,
+  saveGame,
+  startRandom,
+} from './save';
 
 const randomSlot = draftSlot({ id: 'draft', name: '', ...toDef(generateLevel(7)) });
 
@@ -78,5 +87,24 @@ it.effect('the level list result is none until played, then the saved status and
     expect(Option.isNone(yield* loadResult(slot))).toBe(true);
     yield* saveGame(slot, { ...initialState(0, customLevel(def)), status: 'win', score: 7 });
     expect(yield* loadResult(slot)).toEqual(Option.some({ status: 'win', score: 7 }));
+  }).pipe(Effect.provide(KeyValueStore.layerMemory))
+);
+
+it.effect('a random level is resumable while in progress, and a new one replaces it', () =>
+  Effect.gen(function* () {
+    const first = { id: 'r1', name: '', ...toDef(generateLevel(3)) };
+    const second = { id: 'r2', name: '', ...toDef(generateLevel(4)) };
+    expect(Option.isNone(yield* resumableRandom)).toBe(true);
+    yield* startRandom(first);
+    expect(Option.isNone(yield* resumableRandom)).toBe(true);
+    const state = { ...(yield* loadGame(randomLevelSlot(first))), score: 9 };
+    yield* saveGame(randomLevelSlot(first), state);
+    expect(yield* resumableRandom).toEqual(Option.some(first));
+    expect((yield* loadGame(randomLevelSlot(first))).score).toBe(9);
+    yield* startRandom(second);
+    expect(Option.isNone(yield* resumableRandom)).toBe(true);
+    expect((yield* loadGame(randomLevelSlot(second))).score).toBe(0);
+    yield* saveGame(randomLevelSlot(second), { ...state, status: 'win' });
+    expect(Option.isNone(yield* resumableRandom)).toBe(true);
   }).pipe(Effect.provide(KeyValueStore.layerMemory))
 );

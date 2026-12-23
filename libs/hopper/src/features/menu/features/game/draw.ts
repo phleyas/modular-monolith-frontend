@@ -31,6 +31,16 @@ const LOOK_EASE = 0.025;
 // hurt: pulse the player's opacity about twice a second instead of hard-blinking 7.5 times a second
 const HURT_PULSE = (2 * Math.PI) / 30;
 const ENTER_FRAMES = 75;
+// covers shadows, glows, bobbing and screen shake that reach past an object's box
+const CULL_MARGIN = 64;
+
+export const nearView =
+  (cam: number, camY: number) =>
+  ({ x, y, w = 0, h = 0 }: { x: number; y: number; w?: number; h?: number }) =>
+    x + w > cam - CULL_MARGIN &&
+    x < cam + W + CULL_MARGIN &&
+    y + h > camY - CULL_MARGIN &&
+    y < camY + H + CULL_MARGIN;
 
 const viewOf = (state: GameState) => {
   const player = state.player;
@@ -98,10 +108,11 @@ export function draw(
 
   ctx.save();
   ctx.translate(-cam, -camY);
-  drawPlatforms(ctx, state.platforms, time);
-  drawHoles(ctx, state.holes ?? [], time);
-  drawGems(ctx, state.coins, time);
-  drawSlimes(ctx, state.enemies, time);
+  const near = nearView(cam, camY);
+  drawPlatforms(ctx, state.platforms.filter(near), time);
+  drawHoles(ctx, state.holes ?? [], time, near);
+  drawGems(ctx, state.coins.filter(near), time);
+  drawSlimes(ctx, state.enemies.filter(near), time);
   drawPuzzle(ctx, state, time);
   drawPortal(ctx, time, state.key.got, state.portalX, state.portalY, view.enter);
   drawKeyGem(ctx, state.key, time);

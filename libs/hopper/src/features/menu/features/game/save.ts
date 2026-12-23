@@ -2,7 +2,7 @@ import { Effect, Option } from 'effect';
 import { KeyValueStore } from 'effect/persistence';
 import { initialState } from './game';
 import { customLevel } from '../../../../shared/data/level';
-import { GameState, type LevelDef } from '../../../../shared/data/types';
+import { GameState, LevelDef } from '../../../../shared/data/types';
 import { slotKey } from '../../../../shared/data/storage';
 
 export interface Slot {
@@ -18,7 +18,27 @@ export const levelSlot = (def: LevelDef): Slot => ({
   fresh: () => initialState(0, customLevel(def)),
 });
 
+const RANDOM = 'hopper:random';
+export const randomSlot = (def: LevelDef): Slot => ({
+  key: `${RANDOM}:save`,
+  fresh: () => initialState(0, customLevel(def)),
+});
+
 const store = Effect.map(KeyValueStore.KeyValueStore, kvStore => KeyValueStore.toSchemaStore(kvStore, GameState));
+const randomStore = Effect.map(KeyValueStore.KeyValueStore, kvStore => KeyValueStore.toSchemaStore(kvStore, LevelDef));
+
+export const startRandom = (def: LevelDef) =>
+  Effect.gen(function* () {
+    yield* (yield* randomStore).set(RANDOM, def);
+    yield* (yield* store).remove(randomSlot(def).key);
+  });
+
+export const resumableRandom = Effect.gen(function* () {
+  const def = yield* (yield* randomStore).get(RANDOM);
+  if (Option.isNone(def)) return def;
+  const result = yield* loadResult(randomSlot(def.value));
+  return Option.exists(result, saved => saved.status === 'play') ? def : Option.none();
+}).pipe(Effect.catch(() => Effect.succeed(Option.none<LevelDef>())));
 
 export const resetGame = (slot: Slot) =>
   Effect.gen(function* () {

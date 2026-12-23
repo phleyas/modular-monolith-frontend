@@ -64,4 +64,12 @@ describe('ledge grab', () => {
     step(state, { ...idle, left: true });
     expect(state.player.hang).toBe(0);
   });
+
+  it('does not grab a step too low to hang from, so it is not shoved across the level', () => {
+    const state = setup();
+    state.platforms = [...groundPieces(), { x: 1078, y: 1002, w: 100, h: 48, kind: 'ground' }];
+    Object.assign(state.player, { x: 1054, y: 1016, vx: 0, vy: 0, ground: false });
+    for (let frame = 0; frame < 30; frame++) step(state, { ...idle, jump: frame === 10 });
+    expect(state.player.x).toBeLessThan(1100);
+  });
 });

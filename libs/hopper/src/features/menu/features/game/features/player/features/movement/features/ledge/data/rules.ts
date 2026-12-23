@@ -50,12 +50,15 @@ export function mantle(state: GameState, input: Input) {
 export function grabLedge(state: GameState, dir: number) {
   const player = state.player;
   if (player.ground || player.vy <= 0) return;
-  for (const platform of [...state.platforms, state.shelf]) {
+  const solids = [...state.platforms, state.shelf];
+  for (const platform of solids) {
     const side = dir || player.facing;
     const gap = side > 0 ? platform.x - (player.x + player.w) : player.x - (platform.x + platform.w);
     const reach = player.y - platform.y - HANG_DROP;
     if (gap >= -6 && gap <= 14 && reach >= -14 && reach <= 10 + player.vy) {
       const x = side > 0 ? platform.x - player.w : platform.x + platform.w;
+      // a ledge too low to hang from (feet in the floor) would leave the player inside a solid, which shoves them far away
+      if (overlapsAny({ x, y: platform.y + HANG_DROP, w: player.w, h: player.h }, solids)) continue;
       Object.assign(player, { hang: 1, facing: side, vx: 0, vy: 0, x, y: platform.y + HANG_DROP });
       return;
     }
