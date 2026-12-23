@@ -1,5 +1,6 @@
 import { SHOULDER, swordPose } from '../data/sword';
 import { strideLength } from '../data/gait';
+import { fallPose } from '../data/fall';
 import { cycleOf, gaitBlend, handOf, hemMotion, hunchOf, impactOf, limbsOf, SCALE } from '../data/pose';
 import type { Player } from '../../../../../../../shared/data/types';
 import { lerp } from '../../../../../../../shared/data/rules';
@@ -7,7 +8,14 @@ import { poly } from '../../../../../../../shared/ui/canvas';
 import { drawLeg, drawShadow } from './limbs';
 import { drawBackArm, drawSword } from './sword';
 
-export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: number, cooldown: number) {
+const leanOf = (hunch: number, dying?: ReturnType<typeof fallPose>) =>
+  dying ? lerp(hunch, dying.hunch, dying.blend) : hunch;
+
+// lying down, the coat folds against the floor instead of sweeping through it
+const floorReach = (dying: ReturnType<typeof fallPose> | undefined, hipY: number, torsoDip: number, lean: number) =>
+  dying ? (-hipY - torsoDip) / Math.max(0.05, Math.cos(lean)) - 7 : Infinity;
+
+export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: number, cooldown: number, fall = -1) {
   const swing = cooldown > 0 ? swordPose(cooldown) : null;
   const air = !player.ground;
   const hipShift = air ? 0 : swing?.hip ?? 0;
@@ -28,7 +36,9 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   const { hemBack, hemFront, hemLift } = hemMotion(player.vy, time, dist, speed, run, walk, air);
   const base = player.y + player.h;
 
-  const { legs, armAngles, hipY } = limbsOf(player, time, dist, run, walk, swing ? hipShift : null);
+  const standing = limbsOf(player, time, dist, run, walk, swing ? hipShift : null);
+  const dying = fall >= 0 ? fallPose(standing, fall) : undefined;
+  const { legs, armAngles, hipY } = dying ?? standing;
 
   drawShadow(ctx, player.x + player.w / 2, base, air);
 
@@ -46,12 +56,13 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   for (const leg of legs) drawLeg(ctx, leg);
 
   ctx.translate(0, torsoDip);
-  ctx.rotate(hunch);
+  const lean = leanOf(hunch, dying);
+  ctx.rotate(lean);
 
   const hand = handOf(player, air);
   drawBackArm(ctx, swing, -3 - shoulderShift, armAngles(-1), hand, cooldown);
 
-  const hem = 23 - hemLift;
+  const hem = Math.min(23 - hemLift, floorReach(dying, hipY, torsoDip, lean));
   const waistY = -9;
   const skirtFront = (depth: number) => 4 + hemFront * depth;
   const rag = Array.from({ length: 13 }, (_, i) => {
@@ -193,7 +204,16 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   ctx.fill();
 
   const front = armAngles(1);
-  drawSword(ctx, swing, cooldown, hunch, { x: SHOULDER.x + shoulderShift, y: SHOULDER.y }, front, hand);
+  drawSword(
+    ctx,
+    swing,
+    cooldown,
+    hunch,
+    { x: SHOULDER.x + shoulderShift, y: SHOULDER.y },
+    front,
+    hand,
+    dying ? hunch - lean : 0
+  );
 
   ctx.save();
   ctx.translate(1.5 + shoulderShift * 0.4, -20 + headDip);

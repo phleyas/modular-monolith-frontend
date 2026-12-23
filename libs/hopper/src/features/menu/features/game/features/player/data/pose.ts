@@ -64,15 +64,15 @@ function airLeg(vy: number, side: -1 | 1, hang = false, climb?: number) {
   if (hang) vy = 0.5;
   const rising = vy < 0;
   const swingAngle = rising ? 0.9 : 0.25;
-  const footX = Math.sin(swingAngle * side * 0.7 + 0.15) * 15;
-  const footY = Math.cos(swingAngle * side * 0.7 + 0.15) * (rising ? 18 : 29);
+  const footX = Math.sin(swingAngle * side * 0.7 + (rising ? 0.15 : 0.35)) * 15;
+  const footY = Math.cos(swingAngle * side * 0.7 + (rising ? 0.15 : 0.35)) * (rising ? 26 : 31);
   return { ...solveLeg(footX, footY), side, roll: rising ? -0.4 : 0.3 };
 }
 
 const AIR_ARMS = {
   hang: { front: { upper: 2.62, lower: 2.62 }, back: { upper: 2.55, lower: 2.55 } },
   rise: { front: { upper: 2.4, lower: 2.9 }, back: { upper: 1.7, lower: 2.2 } },
-  fall: { front: { upper: 0.9, lower: 1.3 }, back: { upper: -0.6, lower: -0.9 } },
+  fall: { front: { upper: 0.4, lower: 1 }, back: { upper: -0.5, lower: -0.2 } },
 };
 
 function gripArm(side: -1 | 1, grip: { x: number; y: number }) {
@@ -125,14 +125,7 @@ export function hunchOf(player: Player, air: boolean, breathe: number, run: numb
   return player.hang ? (climbOf(player) ?? 0) * 0.5 : baseHunch(air, player.vy, breathe, run, walk);
 }
 
-export function limbsOf(
-  player: Player,
-  time: number,
-  dist: number,
-  run: number,
-  walk: number,
-  slashShift: number | null
-) {
+function rawLimbs(player: Player, time: number, dist: number, run: number, walk: number, slashShift: number | null) {
   const sides = [-1, 1] as const;
   if (!player.ground)
     return {
@@ -145,6 +138,62 @@ export function limbsOf(
     armAngles: (side: -1 | 1) => walkArm(time, dist, side, run, walk),
     hipY: -lerp(HIP_STAND, gait(dist, -1, SCALE, run).hip, walk),
   };
+}
+
+const TRANSITION_FRAMES = 9;
+type Limbs = ReturnType<typeof rawLimbs>;
+type Settled = { legs: LegPose[]; arms: [ArmAngles, ArmAngles]; hipY: number };
+type ArmAngles = { upper: number; lower: number };
+const eased = new WeakMap<object, { mode: string; age: number; from: Settled; last: Settled }>();
+
+const modeOf = (player: Player) => (player.ground ? 'ground' : player.hang ? 'hang' : player.vy < 0 ? 'rise' : 'fall');
+const mix = (a: { x: number; y: number }, b: { x: number; y: number }, t: number) => ({
+  x: lerp(a.x, b.x, t),
+  y: lerp(a.y, b.y, t),
+});
+
+export function limbsOf(
+  player: Player,
+  time: number,
+  dist: number,
+  run: number,
+  walk: number,
+  slashShift: number | null
+): Limbs {
+  const target = rawLimbs(player, time, dist, run, walk, slashShift);
+  const now: Settled = {
+    legs: target.legs,
+    arms: [target.armAngles(-1), target.armAngles(1)],
+    hipY: target.hipY,
+  };
+  const mode = modeOf(player);
+  const track = eased.get(player) ?? { mode, age: TRANSITION_FRAMES, from: now, last: now };
+  if (track.mode !== mode) Object.assign(track, { mode, age: 0, from: track.last });
+  track.age++;
+  const linear = Math.min(1, track.age / TRANSITION_FRAMES);
+  const t = linear * linear * (3 - 2 * linear);
+  const out: Settled =
+    linear >= 1
+      ? now
+      : {
+          legs: now.legs.map((leg, i) => {
+            const was = track.from.legs[i];
+            return {
+              ...leg,
+              knee: mix(was.knee, leg.knee, t),
+              foot: mix(was.foot, leg.foot, t),
+              roll: lerp(was.roll, leg.roll, t),
+            };
+          }),
+          arms: now.arms.map((arm, i) => ({
+            upper: lerp(track.from.arms[i].upper, arm.upper, t),
+            lower: lerp(track.from.arms[i].lower, arm.lower, t),
+          })) as [ArmAngles, ArmAngles],
+          hipY: lerp(track.from.hipY, now.hipY, t),
+        };
+  track.last = out;
+  eased.set(player, track);
+  return { legs: out.legs, armAngles: side => out.arms[side === -1 ? 0 : 1], hipY: out.hipY };
 }
 
 export const REST_HAND: HandPose = { open: REST_OPEN };

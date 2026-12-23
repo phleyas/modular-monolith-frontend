@@ -115,6 +115,7 @@ export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEd
           <div className="flex flex-wrap items-center gap-1 sm:gap-2">
             <Pill>{name}</Pill>
             <Pill>Score {hud.score}</Pill>
+            {hud.hz && <Pill>{hud.hz} Hz</Pill>}
             <Pill>
               <span className="text-amber-300">
                 {Math.min(hud.goal + 1, GOALS.length)}/{GOALS.length}

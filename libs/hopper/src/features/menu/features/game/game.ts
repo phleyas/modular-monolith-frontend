@@ -5,12 +5,13 @@ import { PORTAL_H, PORTAL_W, PUZZLE, SLIME_H } from '../../../../shared/data/lev
 import { generateLevel } from '../../../../shared/data/generate';
 import { movePlatforms } from './features/platforms/data/rules';
 import { platesPressed, updateCubes } from './features/puzzle/data/rules';
-import { collidePlayer, MAX_HEARTS, stepX, swingSword, updateRun } from './features/player/data/rules';
+import { collidePlayer, MAX_HEARTS, settleBody, stepX, swingSword, updateRun } from './features/player/data/rules';
 import { GROUND, LEVEL_H } from '../../../../shared/data/constants';
 import { overlaps } from '../../../../shared/data/rules';
 import type { Box, GameState, Input, Puzzle } from '../../../../shared/data/types';
 
 export function step(state: GameState, input: Input): void {
+  if (state.status === 'dead') settleBody(state);
   if (state.status !== 'play') return;
   const player = state.player;
   movePlatforms(state);

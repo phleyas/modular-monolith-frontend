@@ -4,6 +4,7 @@ import { RECOVER, updateEnemy } from './enemy';
 
 const HURT_FRAMES = 90;
 const LAUNCH = 10;
+const DEATH_KNOCKBACK = 5;
 
 function fall(enemy: Enemy, platforms: Box[]) {
   const bottom = enemy.y + enemy.h;
@@ -36,6 +37,17 @@ function moveEnemy(enemy: Enemy, state: GameState, walls: Box[]) {
   if (enemy.x < 0 || overlapsAny(enemy, walls)) enemy.dir = -enemy.dir;
 }
 
+function die(state: GameState, killer: Enemy) {
+  const player = state.player;
+  state.status = 'dead';
+  const side = killer.x + killer.w / 2 < player.x + player.w / 2 ? 1 : -1;
+  player.facing = -side;
+  player.vx = side * DEATH_KNOCKBACK;
+  player.vy = 0;
+  // the world stops updating once dead; leave slimes calm instead of frozen mid-strike, which the drawing keeps shaking
+  for (const slime of state.enemies) Object.assign(slime, { mode: 'patrol', timer: 0, vx: 0 });
+}
+
 export function updateEnemies(state: GameState) {
   const player = state.player;
   if (player.hurt > 0) player.hurt--;
@@ -55,7 +67,7 @@ export function updateEnemies(state: GameState) {
       player.vy = -6;
       player.hang = 0;
       player.climb = undefined;
-      if (player.hearts <= 0) state.status = 'dead';
+      if (player.hearts <= 0) die(state, enemy);
     }
   }
 }

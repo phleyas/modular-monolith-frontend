@@ -10,8 +10,8 @@ const stage = (run: number, walk: number, jog: number, sprint: number) =>
 
 const smooth = (amount: number) => amount * amount * (3 - 2 * amount);
 
-const stanceAt = (run: number) => stage(run, 0.6, 0.45, 0.3);
-const reachAt = (run: number) => stage(run, 11, 10, REACH);
+const stanceAt = (run: number) => stage(run, 0.55, 0.35, 0.3);
+const reachAt = (run: number) => stage(run, 12.5, 11, REACH);
 export const strideLength = (scale: number, run = 1) => ((2 * reachAt(run)) / stanceAt(run)) * scale;
 
 export function gait(distance: number, side: -1 | 1, scale: number, run = 1) {
@@ -25,7 +25,7 @@ export function gait(distance: number, side: -1 | 1, scale: number, run = 1) {
   const phaseProgress = stance ? phase / stanceShare : (phase - stanceShare) / (1 - stanceShare);
   const center = stage(run, 0, -4, 0);
   const x = center + (stance ? reach - 2 * reach * phaseProgress : -reach + 2 * reach * smooth(phaseProgress));
-  const lift = stage(run, 3, 7, 14) * (stance ? 0 : Math.sin(Math.PI * Math.pow(phaseProgress, 0.75)));
+  const lift = stage(run, 3, 10, 14) * (stance ? 0 : Math.sin(Math.PI * Math.pow(phaseProgress, 0.75)));
   const roll = stance
     ? stage(run, 0.45, 0.15, -0.15) - stage(run, 0.95, 0.65, 0.35) * smooth(phaseProgress)
     : -0.5 + 0.95 * smooth(phaseProgress);
