@@ -12,5 +12,5 @@
     "src/**/*.spec.tsx",
     "src/**/*.d.ts"
   ],
-  "files": ["src/test-setup.ts"]
+  "files": ["src/test-setup.ts", "src/test-runs.ts"]
 }

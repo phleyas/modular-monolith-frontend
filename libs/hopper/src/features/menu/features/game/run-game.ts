@@ -1,0 +1,199 @@
+import { Effect } from 'effect';
+import { step } from './game';
+import type { GameState, Input, Platform } from '../../../../shared/data/types';
+import { ATTACK, GRAB, JUMP, LEFT, MENU, RIGHT } from './features/controls/input';
+import { listenToKeys } from './features/controls/keyboard';
+import { draw } from './draw';
+import { loadGame, saveGame, type Slot } from './save';
+import { burst, dust, Particle, updateParticles } from './features/scenery/particles';
+
+const STEP_MS = 1000 / 60;
+const MAX_STEPS = 5;
+const JITTER_MS = 1;
+
+export const stepsDue = (behind: number) => {
+  const capped = Math.min(behind, MAX_STEPS * STEP_MS);
+  const steps = Math.max(0, Math.floor((capped + JITTER_MS) / STEP_MS));
+  return { steps, behind: capped - steps * STEP_MS };
+};
+
+const nextFrame = Effect.callback<number>(resume => {
+  const id = requestAnimationFrame(now => resume(Effect.succeed(now)));
+  return Effect.sync(() => cancelAnimationFrame(id));
+});
+
+const exposeForDev = (hook: () => object) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      if (import.meta.env.DEV) Object.assign(window, { hopper: hook() });
+    }),
+    () => Effect.sync(() => delete (window as { hopper?: unknown }).hopper)
+  );
+
+export type Hud = { status: GameState['status']; ended: boolean; score: number; hearts: number; goal: number };
+
+export interface Control {
+  paused: boolean;
+  onHud?: (hud: Hud) => void;
+  onNext?: () => void;
+  onPause?: (paused: boolean) => void;
+  touch?: Partial<Record<keyof Input, boolean>>;
+}
+export const pause = (control: Control, paused: boolean) => {
+  control.paused = paused;
+  control.touch = {};
+  control.onPause?.(paused);
+};
+const snapshot = (state: GameState) => ({
+  dead: state.enemies.map(enemy => enemy.dead),
+  got: state.coins.map(gem => gem.got),
+  status: state.status,
+  hearts: state.player.hearts,
+  score: state.score,
+  key: state.key.got,
+  ground: state.player.ground,
+  vy: state.player.vy,
+  hurt: state.player.hurt,
+  x: state.player.x,
+  y: state.player.y,
+});
+
+function effects(state: GameState, before: ReturnType<typeof snapshot>, particles: Particle[], frame: number) {
+  let shake = 0;
+  state.enemies.forEach((enemy, i) => {
+    if (!enemy.dead || before.dead[i]) return;
+    burst(particles, enemy.x + 12, enemy.y + 12, '#f15bb5', 18);
+    shake = 4;
+  });
+  state.coins.forEach((gem, i) => {
+    if (gem.got && !before.got[i]) burst(particles, gem.x + 8, gem.y + 8, '#7de2d1', 10);
+  });
+  if (state.status === 'win' && before.status !== 'win') {
+    burst(particles, state.portalX + 30, state.portalY - 40, '#7de2d1', 36);
+    shake = Math.max(shake, 4);
+  }
+  if (state.key.got && !before.key) {
+    burst(particles, state.key.x + 10, state.key.y + 10, '#ffd166', 28);
+    shake = Math.max(shake, 5);
+  }
+  const player = state.player;
+  if (player.hurt > before.hurt) shake = 7;
+  if (Math.abs(player.x - before.x) > 60 || Math.abs(player.y - before.y) > 60) {
+    burst(particles, before.x + player.w / 2, before.y + player.h, '#c9b6ff', 14);
+    burst(particles, player.x + player.w / 2, player.y + player.h, '#c9b6ff', 14);
+  }
+  const feet = player.x + player.w / 2;
+  if (player.ground && !before.ground && before.vy > 2) dust(particles, feet, player.y + player.h, 8);
+  if (!player.ground && before.ground) dust(particles, feet, player.y + player.h, 4);
+  if (player.ground && player.run > 0.6 && player.vx && frame % 9 === 0)
+    dust(particles, feet - player.facing * 6, player.y + player.h, 1);
+  return shake;
+}
+
+export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Control) =>
+  Effect.gen(function* () {
+    let state = yield* loadGame(slot);
+    let shown = '';
+    let time = 0;
+    let save = false;
+    let platform: Platform | undefined;
+    let shake = 0;
+    const particles: Particle[] = [];
+    const down = new Set<string>();
+    const held: Partial<Input> = {};
+    yield* listenToKeys((code, pressed) => {
+      if (pressed) down.add(code);
+      else down.delete(code);
+      if (pressed && MENU.includes(code)) return pause(control, !control.paused);
+      if (!pressed || code !== 'Enter' || state.status === 'play' || control.paused) return;
+      if (state.status === 'win' && control.onNext) return control.onNext();
+      state = slot.fresh();
+      platform = undefined;
+      save = true;
+    });
+
+    const advance = () => {
+      if (control.paused) {
+        down.clear();
+        return;
+      }
+      const before = snapshot(state);
+      const touch = control.touch ?? {};
+      step(state, {
+        left: !!touch.left || LEFT.some(keyName => down.has(keyName)),
+        right: !!touch.right || RIGHT.some(keyName => down.has(keyName)),
+        jump: !!touch.jump || JUMP.some(keyName => down.has(keyName)),
+        attack: !!touch.attack || ATTACK.some(keyName => down.has(keyName)),
+        grab: !!touch.grab || GRAB.some(keyName => down.has(keyName)),
+        ...held,
+      });
+      shake = Math.max(shake, effects(state, before, particles, time));
+      const player = state.player;
+      const standingOn = player.ground
+        ? [...state.platforms, state.shelf].find(
+            platform =>
+              player.y + player.h === platform.y &&
+              player.x < platform.x + platform.w &&
+              player.x + player.w > platform.x
+          )
+        : undefined;
+      if (standingOn && standingOn !== platform) {
+        platform = standingOn;
+        save = true;
+      }
+      updateParticles(particles);
+      const ended = draw(ctx, state, time++, particles, shake);
+      const hud: Hud = {
+        status: state.status,
+        ended,
+        score: state.score,
+        hearts: state.player.hearts,
+        goal: state.key.got ? 2 : Number(state.open),
+      };
+      const hudText = JSON.stringify(hud);
+      if (hudText !== shown) {
+        shown = hudText;
+        control.onHud?.(hud);
+      }
+      save ||=
+        state.status !== before.status ||
+        state.player.hearts !== before.hearts ||
+        state.score !== before.score ||
+        time % 30 === 0;
+      shake *= 0.85;
+      if (shake < 0.3) shake = 0;
+    };
+    let last: number | undefined;
+    let behind = 0;
+    const tick = (now: number) =>
+      Effect.sync(() => {
+        const due = stepsDue(behind + now - (last ?? now - STEP_MS));
+        last = now;
+        behind = due.behind;
+        for (let i = 0; i < due.steps; i++) advance();
+      });
+
+    yield* exposeForDev(() => ({
+      state: () => state,
+      held,
+      run: (frames: number, input: Partial<Input> = {}) => {
+        Object.assign(held, input);
+        for (let frame = 0; frame < frames && state.status === 'play'; frame++) advance();
+        for (const keyName of Object.keys(input)) delete held[keyName as keyof Input];
+        save = true;
+        return state;
+      },
+    }));
+
+    return yield* nextFrame.pipe(
+      Effect.andThen(tick),
+      Effect.andThen(
+        Effect.suspend(() => {
+          if (!save) return Effect.void;
+          save = false;
+          return saveGame(slot, state);
+        })
+      ),
+      Effect.forever
+    );
+  }).pipe(Effect.scoped);

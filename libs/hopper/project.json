@@ -9,6 +9,13 @@
       "executor": "@nx/vitest:test",
       "outputs": ["{workspaceRoot}/coverage/{projectRoot}"]
     },
+    "mutate": {
+      "command": "stryker run",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": true,
+      "inputs": ["default", "^default"],
+      "outputs": ["{workspaceRoot}/reports/mutation/hopper"]
+    },
     "lint": {
       "executor": "@nx/eslint:lint"
     }

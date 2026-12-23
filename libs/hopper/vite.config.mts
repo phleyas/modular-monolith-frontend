@@ -15,6 +15,7 @@ export default defineConfig(() => ({
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     setupFiles: ['src/test-setup.ts'],
     reporters: ['default'],
+    testTimeout: process.env.STRYKER_MUTATOR_WORKER ? 600000 : 60000,
     coverage: { reportsDirectory: '../../coverage/libs/hopper', provider: 'v8' as const },
   },
 }));
