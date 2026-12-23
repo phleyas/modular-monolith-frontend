@@ -77,6 +77,15 @@ export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEd
     [control]
   );
   useEffect(() => {
+    // the game is hidden while a phone is upright, so it must not keep running unseen
+    const upright = window.matchMedia?.('(pointer: coarse) and (orientation: portrait)');
+    if (!upright) return;
+    const check = () => upright.matches && pauseGame(control.current, true);
+    check();
+    upright.addEventListener('change', check);
+    return () => upright.removeEventListener('change', check);
+  }, [control]);
+  useEffect(() => {
     control.current.onNext = onNext;
   }, [control, onNext]);
   const canvas = useCallback(
@@ -91,10 +100,15 @@ export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEd
   const won = hud.status === 'win';
   return (
     <section className={`flex flex-col items-center gap-3 p-0 sm:p-4 ${TOUCH_FULLSCREEN}`}>
-      <p className="hidden text-center text-sm text-white/70 pointer-coarse:portrait:block">
-        Turn your phone sideways for a bigger view
-      </p>
-      <div className="flex w-full items-center justify-center">
+      <div className="hidden h-full flex-col items-center justify-center gap-6 p-8 text-center text-white pointer-coarse:portrait:flex">
+        <span aria-hidden className="inline-block rotate-90 animate-pulse text-7xl">
+          📱
+        </span>
+        <p className="text-2xl font-semibold">Turn your phone sideways</p>
+        <p className="text-white/70">Gem Hopper plays in landscape.</p>
+        <Button label="Levels list" onClick={onMenu} />
+      </div>
+      <div className="flex w-full items-center justify-center pointer-coarse:portrait:hidden">
         {!paused && !hud.ended && <TouchPad side="left" onInput={press} />}
         <div className={`relative min-w-0 ${WIDE} pointer-coarse:max-w-[calc(100dvh*16/9)]`}>
           <canvas
