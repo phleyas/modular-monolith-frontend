@@ -3,9 +3,12 @@ import { GithubApiResponse, GithubApiResponseRaw } from './github-api-response';
 
 const API_URL = 'https://api.github.com/search/repositories';
 
-export class GithubApiError extends Schema.TaggedError<GithubApiError>()('GithubApiError', {
-  cause: Schema.Defect(),
-}) {}
+export class GithubApiError extends Schema.TaggedError<GithubApiError, { readonly brand: unique symbol }>()(
+  'GithubApiError',
+  {
+    cause: Schema.Defect(),
+  }
+) {}
 
 export class GithubApi extends Context.Service<
   GithubApi,

@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
 
-const mutableNumber = Schema.mutableKey(Schema.Number);
+const mutableNumber = Schema.mutableKey(Schema.Finite);
 const mutableBoolean = Schema.mutableKey(Schema.Boolean);
 const list = <S extends Schema.Constraint>(item: S) => Schema.mutableKey(Schema.mutable(Schema.Array(item)));
 
@@ -87,7 +87,7 @@ export const GameState = Schema.Struct({
   grabbed: mutableBoolean,
   cooldown: mutableNumber,
   score: mutableNumber,
-  frame: Schema.mutableKey(Schema.optional(Schema.Number)),
+  frame: Schema.mutableKey(Schema.optional(Schema.Finite)),
   status: Schema.mutableKey(Status),
 });
 export type GameState = typeof GameState.Type;
@@ -95,8 +95,8 @@ export type GameState = typeof GameState.Type;
 export const Puzzle = Schema.Struct({
   cubes: list(Point),
   shelf: Point,
-  plateX: list(Schema.Number),
-  plateY: Schema.optional(Schema.Number),
+  plateX: list(Schema.Finite),
+  plateY: Schema.optional(Schema.Finite),
   gateX: mutableNumber,
 });
 export type Puzzle = typeof Puzzle.Type;
@@ -106,10 +106,10 @@ export const LevelDef = Schema.Struct({
   name: Schema.String,
   platforms: list(Platform),
   gems: list(Schema.Struct({ x: mutableNumber, y: mutableNumber })),
-  slimeXs: list(Schema.Union([Schema.Number, Point])),
+  slimeXs: list(Schema.Union([Schema.Finite, Point])),
   key: Schema.optional(Schema.Struct({ x: mutableNumber, y: mutableNumber })),
-  portalX: Schema.optional(Schema.Number),
-  portalY: Schema.optional(Schema.Number),
+  portalX: Schema.optional(Schema.Finite),
+  portalY: Schema.optional(Schema.Finite),
   puzzle: Schema.optional(Puzzle),
   holes: Schema.optional(Schema.mutable(Schema.Array(Hole))),
   pits: Schema.optional(Schema.mutable(Schema.Array(Pit))),

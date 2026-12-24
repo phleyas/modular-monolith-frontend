@@ -38,7 +38,7 @@ export const resumableRandom = Effect.gen(function* () {
   if (Option.isNone(def)) return def;
   const result = yield* loadResult(randomSlot(def.value));
   return Option.exists(result, saved => saved.status === 'play') ? def : Option.none();
-}).pipe(Effect.catch(() => Effect.succeed(Option.none<LevelDef>())));
+}).pipe(Effect.orElseSucceed(() => Option.none<LevelDef>()));
 
 export const resetGame = (slot: Slot) =>
   Effect.gen(function* () {
@@ -52,14 +52,14 @@ export const loadGame = (slot: Slot) =>
   }).pipe(
     Effect.withSpan('Hopper.loadGame'),
     Effect.tapError(error => Effect.logWarning(`Starting fresh: save ${slot.key} is unreadable`, error)),
-    Effect.catch(() => Effect.succeed(slot.fresh()))
+    Effect.orElseSucceed(slot.fresh)
   );
 
 export const loadResult = (slot: Slot) =>
   Effect.gen(function* () {
     const saved = yield* (yield* store).get(slot.key);
     return Option.map(saved, state => ({ status: state.status, score: state.score }));
-  }).pipe(Effect.catch(() => Effect.succeed(Option.none())));
+  }).pipe(Effect.orElseSucceed(() => Option.none()));
 
 export const saveGame = Effect.fn('Hopper.saveGame')(
   function* (slot: Slot, state: GameState) {

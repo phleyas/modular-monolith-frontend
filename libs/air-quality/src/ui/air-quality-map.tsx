@@ -68,14 +68,8 @@ const landTexture = () => {
   return new THREE.CanvasTexture(canvas);
 };
 // Same upper bounds and colours as the AQI card categories.
-const COLORS = [
-  [50, 0x22c55e],
-  [100, 0xfacc15],
-  [150, 0xf97316],
-  [200, 0xdc2626],
-  [300, 0x9333ea],
-  [Infinity, 0x7f1d1d],
-] as const;
+const WORST = [Infinity, 0x7f1d1d] as const;
+const COLORS = [[50, 0x22c55e], [100, 0xfacc15], [150, 0xf97316], [200, 0xdc2626], [300, 0x9333ea], WORST] as const;
 
 const toVector = (lat: number, lon: number, r = RADIUS) => {
   const phi = THREE.MathUtils.degToRad(90 - lat);
@@ -181,7 +175,7 @@ export function AirQualityMap() {
     for (const p of points) {
       if (p.latitude === undefined || p.longitude === undefined || p.value === undefined) continue;
       const index = subIndex('pm25', p.value) ?? 0;
-      const [max, color] = COLORS.find(([m]) => index <= m) ?? COLORS.at(-1)!;
+      const [max, color] = COLORS.find(([m]) => index <= m) ?? WORST;
       if (!materials.has(max))
         materials.set(
           max,

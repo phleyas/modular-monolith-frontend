@@ -9,7 +9,7 @@
     "lint": "npx nx run-many --target=lint --all --exclude=open-api --verbose",
     "prettier": "npx prettier . --write",
     "openapi:generator": "npx openapi-generator-cli generate && npm run prettier",
-    "prepare": "effect-language-service patch"
+    "prepare": "effect-tsgo patch --typescript --no-oxlint"
   },
   "private": true,
   "dependencies": {
@@ -30,7 +30,6 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.11",
-    "@effect/language-service": "^0.87.5",
     "@effect/vitest": "4.2.1",
     "@eslint/js": "9.8.0",
     "@nx/cypress": "22.7.12",
@@ -79,9 +78,11 @@
     "ts-node": "10.9.2",
     "tslib": "2.7.0",
     "typescript": "5.9.3",
+    "@typescript/native": "npm:typescript@7.1.2",
     "typescript-eslint": "8.56.1",
     "vite": "8.4.1",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "@effect/tsgo": "0.79.0"
   },
   "overrides": {
     "@nx/vite": {
