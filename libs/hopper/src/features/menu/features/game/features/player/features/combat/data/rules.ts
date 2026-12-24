@@ -1,4 +1,4 @@
-import { isKicking, overlaps, setKicking, SWING } from '../../../../../../../../../shared/data/rules';
+import { isKicking, overlaps, startKick, startSlash, SWING } from '../../../../../../../../../shared/data/rules';
 import type { Box, GameState, Player } from '../../../../../../../../../shared/data/types';
 
 export const MAX_HEARTS = 3;
@@ -27,7 +27,8 @@ export function swingSword(state: GameState, attack: boolean) {
   const player = state.player;
   if (attack && state.cooldown <= 0) {
     state.cooldown = SWING * 2;
-    setKicking(player, attackOf(player) === 'kick');
+    if (attackOf(player) === 'kick') startKick(player);
+    else startSlash(player);
   }
   if (state.cooldown <= SWING) return;
   const blade = isKicking(player) ? kickBox(player) : swordBox(player);

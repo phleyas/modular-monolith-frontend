@@ -1,5 +1,5 @@
 import { LEVEL_H, LEVEL_W } from '../../../../../../../shared/data/constants';
-import { overlaps, overlapsAny, pushedAside, setPushing } from '../../../../../../../shared/data/rules';
+import { overlaps, overlapsAny, pushedAside, startPushing, stopPushing } from '../../../../../../../shared/data/rules';
 import type { Box, GameState } from '../../../../../../../shared/data/types';
 
 type Cube = GameState['cubes'][number];
@@ -68,7 +68,7 @@ function toggleGrab(state: GameState, blocked: (box: Box) => boolean) {
 function pushCube(state: GameState, cube: Box, blocked: (cube: Box) => boolean) {
   const player = state.player;
   if (!player.vx || !overlaps(player, cube) || player.y + player.h <= cube.y + 4) return;
-  setPushing(player, true);
+  startPushing(player);
   const x = cube.x;
   cube.x = Math.min(Math.max(cube.x + player.vx, 0), LEVEL_W - cube.w);
   if (blocked(cube)) cube.x = x;
@@ -80,7 +80,7 @@ export function updateCubes(state: GameState, grab: boolean) {
   const blocked = (box: Box) => overlapsAny(box, fixed);
   if (grab && !state.grabbed) toggleGrab(state, blocked);
   state.grabbed = grab;
-  setPushing(player, false);
+  stopPushing(player);
   let top = player.y - 2;
   for (const cube of heldStack(state)) {
     top -= cube.h;
