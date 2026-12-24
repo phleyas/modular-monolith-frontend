@@ -49,7 +49,7 @@ function band(view: View, rings: readonly Ring[], from: Edge, to: Edge, hem = 0)
       return [x, y + (i % 2 ? -rag : rag * 0.4)];
     });
   const side = (end: 0 | 1) => shown.slice(1, -1).map(ring => project(view, onRing(ring, clip(ring)[end])));
-  return [...across(shown[0], 0), ...side(1), ...across(shown[shown.length - 1], hem).reverse(), ...side(0).reverse()];
+  return [...across(shown[0], 0), ...side(1), ...across(shown.at(-1) ?? shown[0], hem).reverse(), ...side(0).reverse()];
 }
 
 function fillBand(

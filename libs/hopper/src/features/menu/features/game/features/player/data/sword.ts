@@ -30,7 +30,8 @@ export const SLASH_LEAN = 0.2;
 
 function handAt(progress: number) {
   const next = HAND_PATH.findIndex(([at]) => at > progress);
-  if (next < 0) return { x: HAND_PATH[HAND_PATH.length - 1][1], y: HAND_PATH[HAND_PATH.length - 1][2] };
+  const [, endX, endY] = HAND_PATH.at(-1) ?? HAND_PATH[0];
+  if (next < 0) return { x: endX, y: endY };
   const [a, b] = [HAND_PATH[Math.max(0, next - 1)], HAND_PATH[next]];
   const t = smooth(a[0], b[0], progress);
   return { x: lerp(a[1], b[1], t), y: lerp(a[2], b[2], t) };

@@ -1,5 +1,5 @@
 import { LEVEL_H, LEVEL_W } from '../../../../../../../shared/data/constants';
-import { overlaps, overlapsAny, pushedAside, pushing } from '../../../../../../../shared/data/rules';
+import { overlaps, overlapsAny, pushedAside, setPushing } from '../../../../../../../shared/data/rules';
 import type { Box, GameState } from '../../../../../../../shared/data/types';
 
 type Cube = GameState['cubes'][number];
@@ -10,12 +10,12 @@ const restsOn = (top: Box, bottom: Box) =>
 // the cube within reach and every cube stacked on it, bottom first
 function stackFrom(cubes: Cube[], bottom: Cube) {
   const stack = [bottom];
-  for (let top = stack[0]; top; top = stack[stack.length - 1]) {
+  for (let top = bottom; ;) {
     const next = cubes.find(cube => !stack.includes(cube) && restsOn(cube, top));
-    if (!next) break;
+    if (!next) return stack;
     stack.push(next);
+    top = next;
   }
-  return stack;
 }
 
 // held cubes, bottom first; they keep their order because each is placed above the one before
@@ -68,7 +68,7 @@ function toggleGrab(state: GameState, blocked: (box: Box) => boolean) {
 function pushCube(state: GameState, cube: Box, blocked: (cube: Box) => boolean) {
   const player = state.player;
   if (!player.vx || !overlaps(player, cube) || player.y + player.h <= cube.y + 4) return;
-  pushing.add(player);
+  setPushing(player, true);
   const x = cube.x;
   cube.x = Math.min(Math.max(cube.x + player.vx, 0), LEVEL_W - cube.w);
   if (blocked(cube)) cube.x = x;
@@ -80,7 +80,7 @@ export function updateCubes(state: GameState, grab: boolean) {
   const blocked = (box: Box) => overlapsAny(box, fixed);
   if (grab && !state.grabbed) toggleGrab(state, blocked);
   state.grabbed = grab;
-  pushing.delete(player);
+  setPushing(player, false);
   let top = player.y - 2;
   for (const cube of heldStack(state)) {
     top -= cube.h;

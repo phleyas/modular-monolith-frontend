@@ -1,4 +1,4 @@
-import { kicking, overlaps, SWING } from '../../../../../../../../../shared/data/rules';
+import { isKicking, overlaps, setKicking, SWING } from '../../../../../../../../../shared/data/rules';
 import type { Box, GameState, Player } from '../../../../../../../../../shared/data/types';
 
 export const MAX_HEARTS = 3;
@@ -27,11 +27,10 @@ export function swingSword(state: GameState, attack: boolean) {
   const player = state.player;
   if (attack && state.cooldown <= 0) {
     state.cooldown = SWING * 2;
-    if (attackOf(player) === 'kick') kicking.add(player);
-    else kicking.delete(player);
+    setKicking(player, attackOf(player) === 'kick');
   }
   if (state.cooldown <= SWING) return;
-  const blade = kicking.has(player) ? kickBox(player) : swordBox(player);
+  const blade = isKicking(player) ? kickBox(player) : swordBox(player);
   for (const enemy of state.enemies)
     if (!enemy.dead && overlaps(blade, enemy)) {
       enemy.dead = true;
