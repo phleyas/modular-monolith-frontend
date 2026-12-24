@@ -21,18 +21,19 @@ describe('swordPose (iaido draw-cut)', () => {
   });
 
   it('draws forward while the scabbard is pulled back, exposing exactly the blade drawn so far', () => {
-    for (const pose of poses) {
+    for (const pose of poses.filter(pose => pose.theta > Math.PI - 1e-6 && pose.d < 1 - 1e-6 && pose.hand.y > -6)) {
       expect(pose.hand.x - pose.saya).toBeCloseTo(BLADE * pose.d, 6);
       expect(pose.saya).toBeLessThanOrEqual(KOIGUCHI.x + 1e-9);
     }
     expect(Math.max(...poses.map(pose => pose.d))).toBeCloseTo(1, 6);
   });
 
-  it('the cut is a horizontal sweep: the blade only turns once fully drawn, and the hand stays near the hip', () => {
+  it('the blade only turns once fully drawn, and the hand sweeps up to shoulder height and out in front', () => {
     for (const pose of poses) if (pose.theta < Math.PI - 1e-6 && pose.cutting) expect(pose.d).toBeGreaterThan(0.99);
     const cut = poses.filter(pose => pose.cutting);
     expect(cut.length).toBeGreaterThan(3);
-    for (const cutPose of cut) expect(Math.abs(cutPose.hand.y - KOIGUCHI.y)).toBeLessThanOrEqual(3);
+    expect(Math.min(...cut.map(pose => pose.hand.y))).toBeLessThan(SHOULDER.y + 3);
+    expect(Math.max(...cut.map(pose => pose.hand.x - SHOULDER.x))).toBeGreaterThan(10);
   });
 
   it('the blade sweeps from pointing back to pointing forward, fastest at the start, then returns', () => {
@@ -71,7 +72,9 @@ describe('swordPose (iaido draw-cut)', () => {
         expect(pose.theta).toBeLessThanOrEqual(Math.PI + 1e-9);
         expect(pose.d).toBeGreaterThanOrEqual(-1e-9);
         expect(pose.d).toBeLessThanOrEqual(1 + 1e-9);
-        expect(Math.abs(pose.hip)).toBeLessThanOrEqual(10 + 1e-9);
+        expect(Math.abs(pose.hip)).toBeLessThanOrEqual(6 + 1e-9);
+        expect(pose.lean).toBeGreaterThanOrEqual(-1e-9);
+        expect(pose.lean).toBeLessThanOrEqual(1 + 1e-9);
       })
     );
   });

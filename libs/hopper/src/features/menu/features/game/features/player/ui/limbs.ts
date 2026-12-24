@@ -5,7 +5,7 @@ import { lerp } from '../../../../../../../shared/data/rules';
 import { stepCloth, type Shape, type Vec } from '../data/cloth';
 import { poly, smoothPoly } from '../../../../../../../shared/ui/canvas';
 
-function drawHand(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, hand: HandPose) {
+export function drawHand(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, hand: HandPose) {
   const { open, turn = 0, flat = 0, fist = 0 } = hand;
   ctx.save();
   ctx.translate(x, y);
@@ -103,7 +103,7 @@ const SLEEVES = { front: sleeveShape('sleeve-front'), back: sleeveShape('sleeve-
 // torn strip lengths at the three mouth points
 const SLEEVE_RAGS = [1.4, 1.8, 1.2];
 
-function drawSleeve(
+export function drawSleeve(
   ctx: CanvasRenderingContext2D,
   elbowX: number,
   elbowY: number,

@@ -7,8 +7,8 @@ export const BODY = {
   hood: 4,
   waist: 9,
   chest: 13,
-  upperArm: 10.5,
-  foreArm: 8.5,
+  upperArm: 11,
+  foreArm: 9,
   hand: 6.4,
 } as const;
 

@@ -2,7 +2,7 @@ import { GROUND, LEVEL_W } from '../../../../../../../../../shared/data/constant
 import type { GameState, Input } from '../../../../../../../../../shared/data/types';
 import { collidePlayer, stepX, updateRun } from './rules';
 
-const idle: Input = { left: false, right: false, jump: false, attack: false, grab: false };
+const idle: Input = { left: false, right: false, jump: false, attack: false, grab: false, wave: false };
 const makeState = () =>
   ({
     player: { x: 400, y: GROUND - 40, w: 24, h: 40, vx: 0, vy: 0, run: 0, walk: 0, ground: true, hang: 0, facing: 1 },

@@ -23,12 +23,15 @@ describe('TouchPad', () => {
     }
   });
 
-  it('puts movement on the left, actions on the right, and says Drop while a cube is held', () => {
+  it('puts movement on the left, actions on the right, and names what grab and attack would do', () => {
     const { rerender } = render(<TouchPad side="right" onInput={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'left' })).toBeNull();
     expect(screen.getByRole('button', { name: 'grab' }).textContent).toBe('Grab');
-    rerender(<TouchPad side="right" holding onInput={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'attack' }).textContent).toBe('Slash');
+    expect(screen.getByRole('button', { name: 'wave' }).textContent).toBe('Wave');
+    rerender(<TouchPad side="right" actions={{ grab: 'drop', attack: 'kick' }} onInput={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'grab' }).textContent).toBe('Drop');
+    expect(screen.getByRole('button', { name: 'attack' }).textContent).toBe('Kick');
   });
 });
 

@@ -5,7 +5,7 @@ import { GROUND } from './shared/data/constants';
 import { HANG_DROP, overlaps } from './shared/data/rules';
 import type { Box, GameState, Input, LevelDef } from './shared/data/types';
 
-export const idle: Input = { left: false, right: false, jump: false, attack: false, grab: false };
+export const idle: Input = { left: false, right: false, jump: false, attack: false, grab: false, wave: false };
 
 export const seed = fc.integer({ min: 0, max: 2 ** 32 - 1 });
 export const input = fc.record({
@@ -14,6 +14,7 @@ export const input = fc.record({
   jump: fc.boolean(),
   attack: fc.boolean(),
   grab: fc.boolean(),
+  wave: fc.boolean(),
 });
 export const inputs = fc.array(input, { maxLength: 300 });
 

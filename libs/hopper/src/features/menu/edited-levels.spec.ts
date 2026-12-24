@@ -22,6 +22,7 @@ const input = fc.record({
   jump: fc.boolean(),
   attack: fc.boolean(),
   grab: fc.boolean(),
+  wave: fc.boolean(),
 });
 
 const editedDef = fc

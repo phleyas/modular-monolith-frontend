@@ -1,7 +1,9 @@
 import { Effect } from 'effect';
 import { step } from './game';
+import { attackOf } from './features/player/data/rules';
+import { grabAction } from './features/puzzle/data/rules';
 import type { GameState, Input, Platform } from '../../../../shared/data/types';
-import { ATTACK, GRAB, JUMP, LEFT, MENU, RIGHT } from './features/controls/input';
+import { ATTACK, GRAB, JUMP, LEFT, MENU, RIGHT, WAVE } from './features/controls/input';
 import { listenToKeys } from './features/controls/keyboard';
 import { advanceView, draw } from './draw';
 import { loadGame, saveGame, type Slot } from './save';
@@ -39,7 +41,9 @@ export type Hud = {
   score: number;
   hearts: number;
   goal: number;
-  holding?: boolean;
+  // what the touch buttons would do if pressed now
+  grab?: 'grab' | 'drop';
+  attack?: 'kick' | 'slash';
   hz?: number;
 };
 
@@ -158,6 +162,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         jump: !!touch.jump || JUMP.some(keyName => down.has(keyName)),
         attack: !!touch.attack || ATTACK.some(keyName => down.has(keyName)),
         grab: !!touch.grab || GRAB.some(keyName => down.has(keyName)),
+        wave: !!touch.wave || WAVE.some(keyName => down.has(keyName)),
         ...held,
       });
       shake = Math.max(shake, effects(state, before, particles, time));
@@ -183,7 +188,8 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         score: state.score,
         hearts: state.player.hearts,
         goal: state.key.got ? 2 : Number(state.open),
-        holding: state.cubes.some(cube => cube.held),
+        grab: grabAction(state),
+        attack: attackOf(state.player),
         hz,
       };
       const hudText = JSON.stringify(hud);

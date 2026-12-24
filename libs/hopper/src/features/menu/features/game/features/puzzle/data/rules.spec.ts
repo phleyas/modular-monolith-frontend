@@ -1,6 +1,7 @@
 import { GROUND } from '../../../../../../../shared/data/constants';
 import type { Box, GameState } from '../../../../../../../shared/data/types';
-import { platesPressed, updateCubes } from './rules';
+import { isPushing } from '../../../../../../../shared/data/rules';
+import { grabAction, platesPressed, updateCubes } from './rules';
 
 const box = (x: number, y: number, w = 28, h = 28): Box => ({ x, y, w, h });
 const stateWith = (cube: Box & { held?: boolean; vy?: number }, extra: Partial<GameState> = {}) =>
@@ -51,5 +52,109 @@ describe('puzzle rules', () => {
     expect(platesPressed(state)).toBe(true);
     state.cubes[0].held = true;
     expect(platesPressed(state)).toBe(false);
+  });
+
+  it('marks the player as pushing only while walking into a cube', () => {
+    const state = stateWith(box(120, GROUND - 28));
+    Object.assign(state.player, { vx: 2 });
+    updateCubes(state, false);
+    expect(isPushing(state.player)).toBe(true);
+    Object.assign(state.player, { vx: 0 });
+    updateCubes(state, false);
+    expect(isPushing(state.player)).toBe(false);
+  });
+
+  it('grabbing a stack of two cubes lifts both; away from other cubes, each grab drops one', () => {
+    const state = stateWith(box(110, GROUND - 28));
+    state.cubes.push({ ...box(112, GROUND - 56), vy: 0, held: false });
+    const [bottom, top] = state.cubes;
+    const press = () => {
+      updateCubes(state, true);
+      updateCubes(state, false);
+    };
+    press();
+    expect(bottom.held && top.held).toBe(true);
+    expect(top.y + top.h).toBe(bottom.y);
+    expect(bottom.y + bottom.h).toBe(state.player.y - 2);
+    press();
+    expect([bottom.held, top.held]).toEqual([true, false]);
+    expect(bottom.y + bottom.h).toBe(state.player.y - 2);
+    state.player.x = 400;
+    press();
+    expect(bottom.held).toBe(false);
+  });
+
+  it('holding one cube, grabbing next to the cube just dropped picks it back up instead of stacking onto it', () => {
+    const state = stateWith(box(110, GROUND - 28));
+    state.cubes.push({ ...box(112, GROUND - 56), vy: 0, held: false });
+    const press = () => {
+      updateCubes(state, true);
+      updateCubes(state, false);
+    };
+    press();
+    press();
+    for (let i = 0; i < 10; i++) updateCubes(state, false);
+    press();
+    expect(state.cubes.every(cube => cube.held)).toBe(true);
+  });
+
+  it('grabbing a lone cube next to another leaves the other one alone', () => {
+    const state = stateWith(box(110, GROUND - 28));
+    state.cubes.push({ ...box(200, GROUND - 28), vy: 0, held: false });
+    updateCubes(state, true);
+    expect(state.cubes.map(cube => cube.held)).toEqual([true, false]);
+  });
+
+  it('lifts at most two cubes off a taller stack, the bottom two', () => {
+    const state = stateWith(box(110, GROUND - 28));
+    state.cubes.push(
+      { ...box(110, GROUND - 56), vy: 0, held: false },
+      { ...box(110, GROUND - 84), vy: 0, held: false }
+    );
+    updateCubes(state, true);
+    expect(state.cubes.map(cube => cube.held)).toEqual([true, true, false]);
+  });
+
+  it('a cube dropped onto another rests on top of it', () => {
+    const state = stateWith(box(600, GROUND - 28));
+    state.cubes.push({ ...box(605, GROUND - 120), vy: 0, held: false });
+    for (let i = 0; i < 60; i++) updateCubes(state, false);
+    expect(state.cubes[1].y + state.cubes[1].h).toBe(state.cubes[0].y);
+  });
+
+  it('holding one cube, grabbing next to another adds it on top; with two held a grab drops the top one', () => {
+    const state = stateWith(box(110, GROUND - 28));
+    state.cubes.push({ ...box(120, GROUND - 28), vy: 0, held: false });
+    const press = () => {
+      updateCubes(state, true);
+      updateCubes(state, false);
+    };
+    press();
+    expect(state.cubes.filter(cube => cube.held)).toHaveLength(1);
+    press();
+    const held = state.cubes.filter(cube => cube.held).sort((a, b) => b.y - a.y);
+    expect(held).toHaveLength(2);
+    expect(held[1].y + held[1].h).toBe(held[0].y);
+    state.player.x = 400;
+    press();
+    expect(held.map(cube => cube.held)).toEqual([true, false]);
+  });
+
+  it('standing on a cube, grabbing lifts it from under the feet', () => {
+    const state = stateWith(box(100, GROUND - 28));
+    state.player.y = GROUND - 28 - state.player.h;
+    updateCubes(state, true);
+    expect(state.cubes[0].held).toBe(true);
+  });
+
+  it('grabAction says what a grab press would do: pick up while a free cube is in reach and there is room, else drop', () => {
+    const state = stateWith(box(110, GROUND - 28));
+    state.cubes.push({ ...box(120, GROUND - 28), vy: 0, held: false });
+    expect(grabAction(state)).toBe('grab');
+    updateCubes(state, true);
+    updateCubes(state, false);
+    expect(grabAction(state)).toBe('grab');
+    updateCubes(state, true);
+    expect(grabAction(state)).toBe('drop');
   });
 });

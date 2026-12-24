@@ -196,7 +196,9 @@ export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEd
             </Overlay>
           )}
         </div>
-        {!paused && !hud.ended && <TouchPad side="right" holding={hud.holding} onInput={press} />}
+        {!paused && !hud.ended && (
+          <TouchPad side="right" actions={{ grab: hud.grab, attack: hud.attack }} onInput={press} />
+        )}
       </div>
       <ul className="flex flex-wrap justify-center pointer-coarse:hidden gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
         {KEY_HELP.map(([keyName, what]) => (

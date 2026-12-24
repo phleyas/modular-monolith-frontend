@@ -32,14 +32,21 @@ const PAD: { key: Key; label: string; side: Side }[] = [
   { key: 'jump', label: '▲', side: 'right' },
   { key: 'grab', label: 'Grab', side: 'right' },
   { key: 'attack', label: 'Slash', side: 'right' },
+  { key: 'wave', label: 'Wave', side: 'right' },
 ];
+const LABELS: Partial<Record<string, string>> = { drop: 'Drop', kick: 'Kick' };
 
 // on-screen buttons beside the game on touch screens; each one holds its input while a finger is on it
 export function TouchPad({
   side,
-  holding = false,
+  actions = {},
   onInput,
-}: Readonly<{ side: Side; holding?: boolean; onInput: (key: Key, pressed: boolean) => void }>) {
+}: Readonly<{
+  side: Side;
+  // what grab and attack would do if pressed now; the button names it
+  actions?: { grab?: 'grab' | 'drop'; attack?: 'kick' | 'slash' };
+  onInput: (key: Key, pressed: boolean) => void;
+}>) {
   const hold = (key: Key, pressed: boolean) => (event: PointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
     if (pressed) event.currentTarget.setPointerCapture(event.pointerId);
@@ -57,7 +64,7 @@ export function TouchPad({
       onPointerUp={hold(key, false)}
       onPointerCancel={hold(key, false)}
       onContextMenu={event => event.preventDefault()}>
-      {key === 'grab' && holding ? 'Drop' : label}
+      {LABELS[actions[key as keyof typeof actions] ?? ''] ?? label}
     </button>
   );
   return (

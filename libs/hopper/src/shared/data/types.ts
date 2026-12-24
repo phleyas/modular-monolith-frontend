@@ -122,5 +122,6 @@ export const Input = Schema.Struct({
   jump: Schema.Boolean,
   attack: Schema.Boolean,
   grab: Schema.Boolean,
+  wave: Schema.Boolean,
 });
 export type Input = typeof Input.Type;

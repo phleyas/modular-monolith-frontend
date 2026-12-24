@@ -1,13 +1,16 @@
-import { SHOULDER, swordPose } from '../data/sword';
+import { SHOULDER, SLASH_LEAN, swordPose } from '../data/sword';
+import { kickPose } from '../data/kick';
 import { strideLength } from '../data/gait';
 import { fallPose } from '../data/fall';
 import { cycleOf, gaitBlend, handOf, hunchOf, impactOf, limbsOf, SCALE } from '../data/pose';
 import { CLOAK, ROBE, stepCloth, type Shape, type Vec } from '../data/cloth';
 import type { Player } from '../../../../../../../shared/data/types';
-import { lerp } from '../../../../../../../shared/data/rules';
+import { isKicking, lerp, waveOf } from '../../../../../../../shared/data/rules';
 import { poly, smoothPoly } from '../../../../../../../shared/ui/canvas';
 import { drawLeg, drawShadow } from './limbs';
 import { drawBackArm, drawScabbard, drawSword } from './sword';
+import { drawFront } from './front';
+import { frontShare, sideWidth, wavePose } from '../data/wave';
 
 const leanOf = (hunch: number, dying?: ReturnType<typeof fallPose>) =>
   dying ? lerp(hunch, dying.hunch, dying.blend) : hunch;
@@ -48,10 +51,78 @@ const strokePath = (ctx: CanvasRenderingContext2D, points: Vec[]) => {
   ctx.stroke();
 };
 
+// standing kicks and running slashes share the cooldown; a kick that leaves the ground just stops, never turns into a slash
+function attackOf(player: Player, cooldown: number) {
+  if (cooldown <= 0) return { kick: undefined, swing: null };
+  if (!isKicking(player)) return { kick: undefined, swing: swordPose(cooldown) };
+  return { kick: player.ground ? kickPose(cooldown) : undefined, swing: null };
+}
+
+// the front view's sleeves are their own cloth, so they don't drag the side view's sleeves across the turn
+const frontCloth = new WeakMap<object, object>();
+
+// off-screen layers for the crossfade: each view is drawn whole, then blended, so neither shows its own hidden parts
+const layers: HTMLCanvasElement[] = [];
+function onLayer(
+  ctx: CanvasRenderingContext2D,
+  index: number,
+  alpha: number,
+  draw: (layer: CanvasRenderingContext2D) => void
+) {
+  const { width, height } = ctx.canvas;
+  layers[index] ??= document.createElement('canvas');
+  const canvas = layers[index];
+  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+  const layer = canvas.getContext('2d');
+  if (!layer) return draw(ctx);
+  layer.setTransform(1, 0, 0, 1, 0, 0);
+  layer.clearRect(0, 0, width, height);
+  layer.setTransform(ctx.getTransform());
+  draw(layer);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha *= alpha;
+  ctx.drawImage(canvas, 0, 0);
+  ctx.restore();
+}
+
 export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: number, cooldown: number, fall = -1) {
-  const swing = cooldown > 0 ? swordPose(cooldown) : null;
+  const frames = fall < 0 ? waveOf(player) : undefined;
+  const wave = frames === undefined ? undefined : wavePose(frames);
+  const width = wave ? sideWidth(wave.yaw) : 1;
+  const front = wave ? frontShare(wave.turn) : 0;
+  const side = (target: CanvasRenderingContext2D) => drawSide(target, player, time, cooldown, fall, width);
+  if (!wave || front <= 0) return side(ctx);
+  const drawTurned = (target: CanvasRenderingContext2D) => {
+    target.save();
+    drawShadow(target, player.x + player.w / 2, player.y + player.h, false);
+    target.translate(player.x + player.w / 2, player.y + player.h);
+    target.scale(SCALE, SCALE);
+    const owner = frontCloth.get(player) ?? {};
+    frontCloth.set(player, owner);
+    const world = target.getTransform().inverse();
+    drawFront(target, time, wave, player.facing, { owner, time, facing: player.facing, world });
+    target.restore();
+  };
+  if (front >= 1) return drawTurned(ctx);
+  // the side view keeps running under the turn so its cloth stays live
+  onLayer(ctx, 0, 1 - front, side);
+  onLayer(ctx, 1, front, drawTurned);
+}
+
+// width < 1 narrows the side view while the player turns toward the camera
+function drawSide(
+  ctx: CanvasRenderingContext2D,
+  player: Player,
+  time: number,
+  cooldown: number,
+  fall: number,
+  width: number
+) {
   const air = !player.ground;
-  const hipShift = air ? 0 : (swing?.hip ?? 0);
+  const { kick, swing } = attackOf(player, cooldown);
+  // the stride already carries a running body forward; only a standing slash lunges the hips
+  const hipShift = air ? 0 : (swing?.hip ?? 0) * (1 - player.walk);
   const walk = player.ground ? player.walk : 0;
   const speed = air ? Math.min(1, Math.abs(player.vx) / 3.5) : walk;
   const breathe = Math.sin(time / 25);
@@ -64,20 +135,21 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   const hunchWave = lerp(Math.sin(time / 70) * 0.015, Math.sin(2 * phase - 0.6) * 0.06, walk);
   const headWave = lerp(Math.sin(time / 37) * 0.03, Math.sin(2 * phase - 1.5) * 0.1, walk);
   const headDip = lerp(breathe * 0.2, Math.cos(2 * phase - 1.8) * 0.9, walk);
-  const hunch = hunchOf(player, air, breathe, run, walk) + hunchWave + (swing?.lean ?? 0);
+  const hunch =
+    lerp(hunchOf(player, air, breathe, run, walk) + hunchWave, SLASH_LEAN, swing?.lean ?? 0) + (kick?.lean ?? 0);
   const headTilt = 0.05 + speed * 0.1 + (air && player.vy > 0 ? 0.05 : 0) + headWave;
   const base = player.y + player.h;
 
-  const standing = limbsOf(player, time, dist, run, walk, swing ? hipShift : null);
+  const impact = impactOf(player);
+  const standing = limbsOf(player, time, dist, run, walk, swing ? hipShift : null, { squash: impact, kick });
   const dying = fall >= 0 ? fallPose(standing, fall) : undefined;
   const { legs, armAngles, hipY } = dying ?? standing;
 
   drawShadow(ctx, player.x + player.w / 2, base, air);
 
-  const impact = impactOf(player);
   const stretch = air ? Math.min(0.08, Math.max(0, -player.vy) * 0.008) : 0;
-  const shoulderY = 1 - impact * 0.14 + stretch;
-  const scaleX = 1 + impact * 0.1 - stretch * 0.6;
+  const shoulderY = 1 - impact * 0.06 + stretch;
+  const scaleX = (1 + impact * 0.04 - stretch * 0.6) * width;
 
   const sleeve = { owner: player, time, facing: player.facing, world: ctx.getTransform().inverse() };
   ctx.save();
@@ -175,18 +247,12 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   ctx.arc(3.6, -17.5, 0.9, 0, Math.PI * 2);
   ctx.fill();
 
-  // wrapped collar of the robe, crossing over the chest
+  // the robe's V collar, as the front view draws it: side-on its near half runs from the neck down the chest's front
   ctx.strokeStyle = '#6f8aa0';
-  ctx.lineWidth = 0.9;
+  ctx.lineWidth = 0.6;
   strokePath(ctx, [
-    { x: -1, y: -19.5 },
-    { x: 4.5, y: -10 },
-  ]);
-  ctx.strokeStyle = '#9bb59c';
-  ctx.lineWidth = 0.5;
-  strokePath(ctx, [
-    { x: -0.2, y: -19.8 },
-    { x: 5.2, y: -10.4 },
+    { x: 4.6, y: -20.6 },
+    { x: 6.3, y: -13 },
   ]);
 
   ctx.fillStyle = '#1d2a40';
