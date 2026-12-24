@@ -11,10 +11,13 @@ import {
 } from '@frontend/open-api';
 import { Config, Context, Duration, Effect, Layer, Schedule, Schema } from 'effect';
 
-export class AirQualityApiError extends Schema.TaggedError<AirQualityApiError, { readonly brand: unique symbol }>()('AirQualityApiError', {
-  operation: Schema.String,
-  cause: Schema.Defect(),
-}) {}
+export class AirQualityApiError extends Schema.TaggedError<AirQualityApiError, { readonly brand: unique symbol }>()(
+  'AirQualityApiError',
+  {
+    operation: Schema.String,
+    cause: Schema.Defect(),
+  }
+) {}
 
 export class AirQualityConfig extends Context.Service<AirQualityConfig, { readonly basePath: string }>()(
   '@app/AirQualityConfig'
