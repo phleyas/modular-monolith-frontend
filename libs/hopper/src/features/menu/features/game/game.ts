@@ -1,4 +1,4 @@
-import { launch, updateEnemies } from './features/enemies/movement';
+import { launch, updateEnemies, type Target } from './features/enemies/movement';
 import { collect } from './features/gems/collect';
 import { throughHoles } from './features/holes/data/rules';
 import { PORTAL_H, PORTAL_W, PUZZLE, SLIME_H } from '../../../../shared/data/level';
@@ -18,7 +18,9 @@ import { GROUND, LEVEL_H } from '../../../../shared/data/constants';
 import { overlaps } from '../../../../shared/data/rules';
 import type { Box, GameState, Input, Puzzle } from '../../../../shared/data/types';
 
-export function step(state: GameState, input: Input): void {
+export type { Target } from './features/enemies/movement';
+
+export function step(state: GameState, input: Input, others: Target[] = []): void {
   if (state.status === 'dead') settleBody(state);
   if (state.status !== 'play') return;
   const player = state.player;
@@ -30,7 +32,7 @@ export function step(state: GameState, input: Input): void {
   if (platesPressed(state)) state.open = true;
   swingSword(state, input.attack);
   updateWave(player, input);
-  updateEnemies(state);
+  updateEnemies(state, others);
   throughHoles(state, launch);
   collect(state);
   if (player.y > LEVEL_H + 60) state.status = 'dead';

@@ -1,15 +1,29 @@
 import { Effect } from 'effect';
 import { step } from './game';
-import { attackOf } from './features/player/data/rules';
+import { attackOf, MAX_HEARTS } from './features/player/data/rules';
 import { grabAction } from './features/puzzle/data/rules';
-import type { GameState, Input, Platform } from '../../../../shared/data/types';
+import type { GameState, Input, Platform, Player } from '../../../../shared/data/types';
 import { ATTACK, GRAB, JUMP, LEFT, MENU, RIGHT, WAVE } from './features/controls/input';
 import { listenToKeys } from './features/controls/keyboard';
 import { advanceView, draw } from './draw';
 import { loadGame, saveGame, type Slot } from './save';
 import { burst, dust, Particle, updateParticles } from './features/scenery/particles';
+import {
+  applyGuest,
+  applyWorld,
+  connect,
+  merge,
+  poseOf,
+  setPose,
+  type PeerMessage,
+  type RelayMessage,
+} from './multiplayer';
 
 const STEP_MS = 1000 / 60;
+// 60 steps a second; the world goes out 20 times a second, each player every step so its animation runs smooth
+const WORLD_EVERY = 3;
+const indicesOf = <T>(items: T[], was: boolean[], now: (item: T) => boolean) =>
+  items.flatMap((item, i) => (now(item) && !was[i] ? [i] : []));
 const MAX_STEPS = 5;
 const JITTER_MS = 1;
 
@@ -135,6 +149,40 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     let hz = 60;
     let lastPositions: [Moved, number, number][] = [];
     const particles: Particle[] = [];
+    let host = true;
+    // the other player, one object kept for the whole run so its drawing caches hold
+    let other: Player | undefined;
+    let otherCooldown = 0;
+    // playing someone else's world: never saved over this level's own save, and the first one brings a newcomer in
+    let borrowed = false;
+    let moves = { got: [] as number[], killed: [] as number[], key: false };
+    // every relay notice means the other player came, went or swapped roles; their ghost returns with their next move
+    const onRelay = (message: RelayMessage) => {
+      other = undefined;
+      if (message._tag !== 'role') return;
+      host = message.host;
+    };
+    const onPeer = (message: PeerMessage) => {
+      if (message._tag === 'world') {
+        // a dead host's world stands still; the guest plays on in its own copy until the host is back
+        if (host || message.state.status === 'dead') return;
+        // back in a level it already plays (a dropped link, or the host left and came back) it keeps its own player
+        if (borrowed) applyWorld(state, message.state);
+        else {
+          // a newcomer starts where the host stands, with full hearts and no points
+          const player = { ...message.state.player, hearts: MAX_HEARTS, hurt: 0 };
+          merge(state, { ...message.state, player, score: 0, status: 'play' });
+          platform = undefined;
+        }
+        borrowed = true;
+        return;
+      }
+      other = merge(other ?? { ...message.player }, message.player);
+      otherCooldown = message.cooldown;
+      setPose(other, message);
+      if (host) applyGuest(state, message);
+    };
+    const link = yield* connect(onRelay, onPeer);
     const down = new Set<string>();
     const held: Partial<Input> = {};
     yield* listenToKeys((code, pressed) => {
@@ -146,6 +194,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       state = slot.fresh();
       platform = undefined;
       save = true;
+      borrowed = false;
     });
 
     const advance = () => {
@@ -156,16 +205,26 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       const before = snapshot(state);
       lastPositions = movers(state).map(body => [body, body.x, body.y]);
       const touch = control.touch ?? {};
-      step(state, {
-        left: !!touch.left || LEFT.some(keyName => down.has(keyName)),
-        right: !!touch.right || RIGHT.some(keyName => down.has(keyName)),
-        jump: !!touch.jump || JUMP.some(keyName => down.has(keyName)),
-        attack: !!touch.attack || ATTACK.some(keyName => down.has(keyName)),
-        grab: !!touch.grab || GRAB.some(keyName => down.has(keyName)),
-        wave: !!touch.wave || WAVE.some(keyName => down.has(keyName)),
-        ...held,
-      });
+      step(
+        state,
+        {
+          left: !!touch.left || LEFT.some(keyName => down.has(keyName)),
+          right: !!touch.right || RIGHT.some(keyName => down.has(keyName)),
+          jump: !!touch.jump || JUMP.some(keyName => down.has(keyName)),
+          attack: !!touch.attack || ATTACK.some(keyName => down.has(keyName)),
+          grab: !!touch.grab || GRAB.some(keyName => down.has(keyName)),
+          wave: !!touch.wave || WAVE.some(keyName => down.has(keyName)),
+          ...held,
+        },
+        other ? [{ player: other, cooldown: otherCooldown }] : []
+      );
       shake = Math.max(shake, effects(state, before, particles, time));
+      moves.got.push(...indicesOf(state.coins, before.got, gem => gem.got));
+      moves.killed.push(...indicesOf(state.enemies, before.dead, enemy => enemy.dead));
+      moves.key ||= state.key.got && !before.key;
+      link.send({ _tag: 'player', player: state.player, cooldown: state.cooldown, ...poseOf(state.player), ...moves });
+      moves = { got: [], killed: [], key: false };
+      if (host && time % WORLD_EVERY === 0) link.send({ _tag: 'world', state });
       const player = state.player;
       const standingOn = player.ground
         ? [...state.platforms, state.shelf].find(
@@ -214,7 +273,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       const now = moved.map(([body]) => [body.x, body.y]);
       for (const [body, x, y] of moved)
         Object.assign(body, { x: x + (body.x - x) * alpha, y: y + (body.y - y) * alpha });
-      draw(ctx, state, time, particles, shake, alpha);
+      draw(ctx, state, time, particles, shake, alpha, other && { player: other, cooldown: otherCooldown });
       moved.forEach(([body], i) => Object.assign(body, { x: now[i][0], y: now[i][1] }));
     };
     const tick = (now: number) =>
@@ -247,7 +306,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       Effect.andThen(tick),
       Effect.andThen(
         Effect.suspend(() => {
-          if (!save) return Effect.void;
+          if (!save || borrowed) return Effect.void;
           save = false;
           return saveGame(slot, state);
         })

@@ -32,6 +32,9 @@ const LOOK_EASE = 0.025;
 // hurt: pulse the player's opacity about twice a second instead of hard-blinking 7.5 times a second
 const HURT_PULSE = (2 * Math.PI) / 30;
 const ENTER_FRAMES = 75;
+const hurtAlpha = (player: Player) => (player.hurt > 0 ? 0.65 + 0.35 * Math.cos(player.hurt * HURT_PULSE) : 1);
+// the other player shows see-through, so whose hero is whose stays clear
+const OTHER_ALPHA = 0.55;
 // covers shadows, glows, bobbing and screen shake that reach past an object's box
 const CULL_MARGIN = 64;
 
@@ -89,7 +92,8 @@ export function draw(
   time: number,
   particles: Particle[],
   shake = 0,
-  alpha = 1
+  alpha = 1,
+  other?: { player: Player; cooldown: number }
 ) {
   const player = state.player;
   const view = viewOf(state);
@@ -114,6 +118,12 @@ export function draw(
   drawPuzzle(ctx, state, time);
   drawPortal(ctx, time, state.key.got, state.portalX, state.portalY, view.enter);
   drawKeyGem(ctx, state.key, time);
+  if (other && near(other.player)) {
+    ctx.save();
+    ctx.globalAlpha = OTHER_ALPHA * hurtAlpha(other.player);
+    drawPlayer(ctx, other.player, time, other.cooldown);
+    ctx.restore();
+  }
   if (view.enter > 0) drawEntering(ctx, state, time);
   else {
     drawFloorShadow(ctx, state, player);
@@ -121,7 +131,7 @@ export function draw(
       drawPlayer(ctx, player, time, state.cooldown, Math.min(view.fall - 1 + alpha, FALL_FRAMES));
     else {
       ctx.save();
-      if (player.hurt > 0) ctx.globalAlpha = 0.65 + 0.35 * Math.cos(player.hurt * HURT_PULSE);
+      ctx.globalAlpha = hurtAlpha(player);
       drawPlayer(ctx, player, time, state.cooldown);
       ctx.restore();
     }
