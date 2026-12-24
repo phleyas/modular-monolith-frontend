@@ -43,7 +43,7 @@ export const listLevels = Effect.fn('Hopper.listLevels')(function* () {
   const found = yield* Effect.forEach(keys, storageKey =>
     levels.get(storageKey).pipe(
       Effect.tapError(error => Effect.logWarning(`Skipping unreadable level ${storageKey}`, error)),
-      Effect.catch(() => Effect.succeed(Option.none()))
+      Effect.orElseSucceed(() => Option.none())
     )
   );
   return found

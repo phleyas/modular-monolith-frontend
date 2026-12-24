@@ -37,7 +37,7 @@ const sensorsFamily = Atom.family((locationId: number) =>
 );
 
 export const mapAtom = Atom.setIdleTTL(
-  runtime.atom(() => AirQualityData.use(d => d.getMap())),
+  runtime.atom(() => AirQualityData.use(d => d.getMap)),
   '5 minutes'
 );
 

@@ -11,7 +11,7 @@ import {
 } from '@frontend/open-api';
 import { Config, Context, Duration, Effect, Layer, Schedule, Schema } from 'effect';
 
-export class AirQualityApiError extends Schema.TaggedError<AirQualityApiError>()('AirQualityApiError', {
+export class AirQualityApiError extends Schema.TaggedError<AirQualityApiError, { readonly brand: unique symbol }>()('AirQualityApiError', {
   operation: Schema.String,
   cause: Schema.Defect(),
 }) {}
@@ -36,7 +36,7 @@ export class AirQualityData extends Context.Service<
   {
     readonly getLocations: (city: string, country: string) => Effect.Effect<LocationDTO[], AirQualityApiError>;
     readonly getSensors: (locationId: number) => Effect.Effect<SensorDTO[], AirQualityApiError>;
-    readonly getMap: () => Effect.Effect<MapPointDTO[], AirQualityApiError>;
+    readonly getMap: Effect.Effect<MapPointDTO[], AirQualityApiError>;
     readonly getHourlyMeasurements: (
       sensorId: number,
       hours: number,
@@ -76,10 +76,10 @@ export const AirQualityDataLive = Layer.effect(
         const r = yield* call('getSensors', () => sensorsApi.getSensors({ locationId }));
         return r.sensors ?? [];
       }),
-      getMap: Effect.fn('AirQualityData.getMap')(function* () {
-        const r = yield* call('getMap', () => mapApi.getMap());
-        return r.points ?? [];
-      }),
+      getMap: call('getMap', () => mapApi.getMap()).pipe(
+        Effect.map(r => r.points ?? []),
+        Effect.withSpan('AirQualityData.getMap')
+      ),
       getHourlyMeasurements: Effect.fn('AirQualityData.getHourlyMeasurements')(function* (
         sensorId: number,
         hours: number,

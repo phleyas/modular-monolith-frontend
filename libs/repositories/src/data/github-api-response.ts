@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
 
-export const RepositoryId = Schema.Number.pipe(Schema.brand('RepositoryId'));
+export const RepositoryId = Schema.Finite.pipe(Schema.brand('RepositoryId'));
 export type RepositoryId = typeof RepositoryId.Type;
 
 const Owner = Schema.Struct({
@@ -15,15 +15,15 @@ export const GithubRepositoryRaw = Schema.Struct({
   name: Schema.String,
   full_name: Schema.String,
   description: Schema.NullOr(Schema.String),
-  stargazers_count: Schema.Number,
-  open_issues_count: Schema.Number,
+  stargazers_count: Schema.Finite,
+  open_issues_count: Schema.Finite,
   updated_at: Schema.String,
   created_at: Schema.String,
   owner: Owner,
 });
 
 export const GithubApiResponseRaw = Schema.Struct({
-  total_count: Schema.Number,
+  total_count: Schema.Finite,
   incomplete_results: Schema.Boolean,
   items: Schema.Array(GithubRepositoryRaw),
 });

@@ -181,7 +181,7 @@ export function AirQualityMap() {
     for (const p of points) {
       if (p.latitude === undefined || p.longitude === undefined || p.value === undefined) continue;
       const index = subIndex('pm25', p.value) ?? 0;
-      const [max, color] = COLORS.find(([m]) => index <= m) ?? COLORS.at(-1)!;
+      const [max, color] = COLORS.find(([m]) => index <= m) ?? COLORS[COLORS.length - 1];
       if (!materials.has(max))
         materials.set(
           max,
