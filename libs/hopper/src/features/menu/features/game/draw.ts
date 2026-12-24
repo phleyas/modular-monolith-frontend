@@ -7,11 +7,12 @@ import { drawGems, drawKeyGem } from './features/gems/gems';
 import { drawHoles } from './features/holes/ui/draw';
 import { drawPlatforms } from './features/platforms/ui/draw';
 import { drawPlayer } from './features/player/ui/player';
+import { drawShadow } from './features/player/ui/limbs';
 import { drawPortal } from './features/goal/ui/draw';
 import { drawPuzzle } from './features/puzzle/ui/draw';
 import { FALL_FRAMES } from './features/player/data/fall';
 import { drawSlimes } from './features/enemies/slimes';
-import { lerp } from '../../../../shared/data/rules';
+import { floorBelow, lerp } from '../../../../shared/data/rules';
 
 type View = {
   cam: number;
@@ -37,10 +38,7 @@ const CULL_MARGIN = 64;
 export const nearView =
   (cam: number, camY: number) =>
   ({ x, y, w = 0, h = 0 }: { x: number; y: number; w?: number; h?: number }) =>
-    x + w > cam - CULL_MARGIN &&
-    x < cam + W + CULL_MARGIN &&
-    y + h > camY - CULL_MARGIN &&
-    y < camY + H + CULL_MARGIN;
+    x + w > cam - CULL_MARGIN && x < cam + W + CULL_MARGIN && y + h > camY - CULL_MARGIN && y < camY + H + CULL_MARGIN;
 
 const viewOf = (state: GameState) => {
   const player = state.player;
@@ -117,13 +115,16 @@ export function draw(
   drawPortal(ctx, time, state.key.got, state.portalX, state.portalY, view.enter);
   drawKeyGem(ctx, state.key, time);
   if (view.enter > 0) drawEntering(ctx, state, time);
-  else if (state.status === 'dead' && player.hearts <= 0)
-    drawPlayer(ctx, player, time, state.cooldown, Math.min(view.fall - 1 + alpha, FALL_FRAMES));
   else {
-    ctx.save();
-    if (player.hurt > 0) ctx.globalAlpha = 0.65 + 0.35 * Math.cos(player.hurt * HURT_PULSE);
-    drawPlayer(ctx, player, time, state.cooldown);
-    ctx.restore();
+    drawFloorShadow(ctx, state, player);
+    if (state.status === 'dead' && player.hearts <= 0)
+      drawPlayer(ctx, player, time, state.cooldown, Math.min(view.fall - 1 + alpha, FALL_FRAMES));
+    else {
+      ctx.save();
+      if (player.hurt > 0) ctx.globalAlpha = 0.65 + 0.35 * Math.cos(player.hurt * HURT_PULSE);
+      drawPlayer(ctx, player, time, state.cooldown);
+      ctx.restore();
+    }
   }
   drawParticles(ctx, particles);
   ctx.restore();
@@ -134,6 +135,13 @@ export function draw(
     ctx.fillStyle = `rgba(255,40,70,${((player.hurt - 75) / 15) * 0.3})`;
     ctx.fillRect(0, 0, W, H);
   }
+}
+
+// the shadow stays on the surface under the player while it jumps; none over a pit
+function drawFloorShadow(ctx: CanvasRenderingContext2D, state: GameState, player: Player) {
+  const surfaces = [...state.platforms, state.shelf, ...state.cubes.filter(cube => !cube.held)];
+  const floor = floorBelow(player, surfaces);
+  if (floor !== undefined) drawShadow(ctx, player.x + player.w / 2, floor, floor - player.y - player.h);
 }
 
 const ghosts = new WeakMap<object, Player>();
@@ -172,6 +180,7 @@ function drawEntering(ctx: CanvasRenderingContext2D, state: GameState, time: num
   ctx.beginPath();
   ctx.rect(dir > 0 ? portalCenterX - 1000 : portalCenterX, ghost.y - 200, 1000, ghost.h + 240);
   ctx.clip();
+  drawFloorShadow(ctx, state, ghost);
   drawPlayer(ctx, ghost, time, 0);
   ctx.restore();
   const inside = Math.min(1, Math.max(0, ((ghost.x + ghost.w / 2 - portalCenterX) * dir + ghost.w / 2) / ghost.w));

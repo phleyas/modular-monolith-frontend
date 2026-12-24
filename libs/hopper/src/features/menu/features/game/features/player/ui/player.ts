@@ -7,7 +7,7 @@ import { CLOAK, ROBE, stepCloth, type Shape, type Vec } from '../data/cloth';
 import type { Player } from '../../../../../../../shared/data/types';
 import { isKicking, lerp, waveOf } from '../../../../../../../shared/data/rules';
 import { poly, smoothPoly } from '../../../../../../../shared/ui/canvas';
-import { drawLeg, drawShadow } from './limbs';
+import { drawLeg } from './limbs';
 import { drawBackArm, drawScabbard, drawSword } from './sword';
 import { drawFront } from './front';
 import { frontShare, sideWidth, wavePose } from '../data/wave';
@@ -95,7 +95,6 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
   if (!wave || front <= 0) return side(ctx);
   const drawTurned = (target: CanvasRenderingContext2D) => {
     target.save();
-    drawShadow(target, player.x + player.w / 2, player.y + player.h, false);
     target.translate(player.x + player.w / 2, player.y + player.h);
     target.scale(SCALE, SCALE);
     const owner = frontCloth.get(player) ?? {};
@@ -144,8 +143,6 @@ function drawSide(
   const standing = limbsOf(player, time, dist, run, walk, swing ? hipShift : null, { squash: impact, kick });
   const dying = fall >= 0 ? fallPose(standing, fall) : undefined;
   const { legs, armAngles, hipY } = dying ?? standing;
-
-  drawShadow(ctx, player.x + player.w / 2, base, air);
 
   const stretch = air ? Math.min(0.08, Math.max(0, -player.vy) * 0.008) : 0;
   const shoulderY = 1 - impact * 0.06 + stretch;

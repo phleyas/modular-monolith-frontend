@@ -6,7 +6,7 @@ import { attackOf, swingSword } from './rules';
 const world = (gap: number, facing = 1) => {
   const player = { x: 400, y: GROUND - 40, w: 24, h: 40, facing, ground: true, vx: 0 };
   const enemy = { x: facing > 0 ? 424 + gap : 400 - gap - 24, y: GROUND - 24, w: 24, h: 24, dead: false };
-  return { state: { player, enemies: [enemy], cooldown: 0, score: 0 } as unknown as GameState, enemy };
+  return { state: { player, enemies: [enemy], cubes: [], cooldown: 0, score: 0 } as unknown as GameState, enemy };
 };
 
 describe('combat rules', () => {

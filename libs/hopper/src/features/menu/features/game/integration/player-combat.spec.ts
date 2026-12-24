@@ -29,6 +29,32 @@ describe('player combat', () => {
     );
   });
 
+  it('a kicked or slashed cube slides away from the player and comes to a stop', () => {
+    for (const [left, running] of [
+      [false, false],
+      [true, false],
+      [false, true],
+    ]) {
+      const state = initialState(0);
+      state.enemies = [];
+      state.holes = [];
+      state.platforms = groundPieces();
+      const player = state.player;
+      const dir = left ? -1 : 1;
+      Object.assign(player, { x: 1000, y: GROUND - player.h, vx: 0, vy: 0, ground: true, facing: dir, run: 1 });
+      const cube = state.cubes[0];
+      const start = left ? player.x - cube.w - 4 : player.x + player.w + 4;
+      Object.assign(cube, { x: start, y: GROUND - cube.h, vy: 0, held: false });
+      const input = { ...idle, attack: true, right: running && !left, left: running && left };
+      step(state, input);
+      for (let frame = 0; frame < 120; frame++) step(state, idle);
+      expect((cube.x - start) * dir).toBeGreaterThan(25);
+      const rest = cube.x;
+      step(state, idle);
+      expect(cube.x).toBe(rest);
+    }
+  });
+
   it('a sword swing kills any slime within reach in front, even on contact', () => {
     fc.assert(
       fc.property(seed, fc.boolean(), fc.integer({ min: 0, max: 20 }), (levelSeed, left, gap) => {

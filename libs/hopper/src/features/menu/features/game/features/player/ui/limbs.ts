@@ -184,9 +184,11 @@ export function drawLeg(ctx: CanvasRenderingContext2D, { knee, foot, side, roll 
   ctx.restore();
 }
 
-export function drawShadow(ctx: CanvasRenderingContext2D, x: number, y: number, air: boolean) {
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+// height: how far the feet are above the floor; the shadow shrinks and fades as the player rises
+export function drawShadow(ctx: CanvasRenderingContext2D, x: number, y: number, height: number) {
+  const size = Math.max(0.4, 1 - height / 200);
+  ctx.fillStyle = `rgba(0,0,0,${0.3 * size})`;
   ctx.beginPath();
-  ctx.ellipse(x, y, air ? 6 : 9, air ? 1.5 : 2, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y, 9 * size, 2 * size, 0, 0, Math.PI * 2);
   ctx.fill();
 }
