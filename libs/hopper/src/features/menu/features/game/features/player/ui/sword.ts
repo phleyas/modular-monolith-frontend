@@ -58,6 +58,25 @@ export function drawScabbard(ctx: CanvasRenderingContext2D, swing: SwordPose, ti
   ctx.restore();
 }
 
+// wrapped grip and guard, drawn over the fist so the sword reads as held; angle 0 points forward
+function drawHilt(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = '#3a4d66';
+  ctx.fillRect(-6, -1.1, 6, 2.2);
+  ctx.fillStyle = '#9bb59c';
+  for (const at of [-4.8, -3.2, -1.6]) ctx.fillRect(at, -1.1, 0.6, 2.2);
+  ctx.fillStyle = '#1a263a';
+  ctx.fillRect(-0.4, -2.4, 1.3, 4.8);
+  ctx.restore();
+}
+
+const bladeTip = (swing: NonNullable<SwordPose>) => {
+  const length = BLADE * swing.d;
+  return [swing.hand.x + Math.cos(swing.theta) * length, swing.hand.y + bladeY(swing.theta, length)];
+};
+
 function drawDrawnBlade(ctx: CanvasRenderingContext2D, swing: NonNullable<SwordPose>, cooldown: number, hunch: number) {
   const hand = swing.hand;
   ctx.save();
@@ -65,8 +84,7 @@ function drawDrawnBlade(ctx: CanvasRenderingContext2D, swing: NonNullable<SwordP
   ctx.rotate(-hunch);
   ctx.translate(-hand.x, -hand.y);
   drawSlash(ctx, cooldown);
-  const length = BLADE * swing.d;
-  const tip = [hand.x + Math.cos(swing.theta) * length, hand.y + bladeY(swing.theta, length)];
+  const tip = bladeTip(swing);
   const dx = tip[0] - hand.x;
   const dy = tip[1] - hand.y;
   const norm = Math.hypot(dx, dy) || 1;
@@ -84,14 +102,6 @@ function drawDrawnBlade(ctx: CanvasRenderingContext2D, swing: NonNullable<SwordP
   ]);
   ctx.fill();
   ctx.shadowBlur = 0;
-  ctx.save();
-  ctx.translate(hand.x, hand.y);
-  ctx.rotate(Math.atan2(dy, dx));
-  ctx.fillStyle = '#1a263a';
-  ctx.fillRect(-6, -1.2, 6, 2.4);
-  ctx.fillStyle = '#ffd166';
-  ctx.fillRect(-0.4, -3, 1.8, 6);
-  ctx.restore();
   ctx.restore();
 }
 
@@ -105,14 +115,20 @@ export function drawSword(
   sleeve: SleeveCloth
 ) {
   if (!swing) {
-    ctx.fillStyle = '#1a263a';
-    ctx.fillRect(KOIGUCHI.x, KOIGUCHI.y - 1.3, 6, 2.6);
+    drawHilt(ctx, KOIGUCHI.x, KOIGUCHI.y, Math.PI - 0.12);
     drawArm(ctx, shoulder.x, shoulder.y, rest, '#304d43', rest.hand, { ...sleeve, side: 'front' });
     return;
   }
   const arm = solveArm(shoulder.x, shoulder.y, swing.hand.x, swing.hand.y, BODY.upperArm, BODY.foreArm);
   drawDrawnBlade(ctx, swing, cooldown, hunch);
   drawArm(ctx, shoulder.x, shoulder.y, arm, '#304d43', swordHands(cooldown).front, { ...sleeve, side: 'front' });
+  const tip = bladeTip(swing);
+  ctx.save();
+  ctx.translate(swing.hand.x, swing.hand.y);
+  ctx.rotate(-hunch);
+  // the grip runs back from the guard; sheathed it lies along the scabbard
+  drawHilt(ctx, 0, 0, swing.d > 0.05 ? Math.atan2(tip[1] - swing.hand.y, tip[0] - swing.hand.x) : Math.PI - 0.12);
+  ctx.restore();
 }
 
 export function drawBackArm(

@@ -2,7 +2,7 @@ import type { GameState, Input } from '../../../../../../../../../../../shared/d
 import { GROUND } from '../../../../../../../../../../../shared/data/constants';
 import { grabLedge, holdsOn, mantle } from './rules';
 
-const idle: Input = { left: false, right: false, jump: false, attack: false, grab: false };
+const idle: Input = { left: false, right: false, jump: false, attack: false, grab: false, wave: false };
 const falling = () =>
   ({
     player: { x: 473, y: 229, w: 24, h: 40, vx: 0, vy: 3, ground: false, hang: 0, facing: 1, run: 0 },

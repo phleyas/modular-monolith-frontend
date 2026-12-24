@@ -1,10 +1,10 @@
 import { GROUND } from '../../../../../../../../../shared/data/constants';
-import { SWING } from '../../../../../../../../../shared/data/rules';
+import { isKicking, SWING } from '../../../../../../../../../shared/data/rules';
 import type { GameState } from '../../../../../../../../../shared/data/types';
-import { swingSword } from './rules';
+import { attackOf, swingSword } from './rules';
 
 const world = (gap: number, facing = 1) => {
-  const player = { x: 400, y: GROUND - 40, w: 24, h: 40, facing };
+  const player = { x: 400, y: GROUND - 40, w: 24, h: 40, facing, ground: true, vx: 0 };
   const enemy = { x: facing > 0 ? 424 + gap : 400 - gap - 24, y: GROUND - 24, w: 24, h: 24, dead: false };
   return { state: { player, enemies: [enemy], cooldown: 0, score: 0 } as unknown as GameState, enemy };
 };
@@ -44,5 +44,34 @@ describe('combat rules', () => {
     swingSword(state, true);
     swingSword(state, false);
     expect(state.score).toBe(50);
+  });
+
+  it('kicks when standing or walking, slashes when running or in the air', () => {
+    const { state } = world(10);
+    swingSword(state, true);
+    expect(isKicking(state.player)).toBe(true);
+    for (const over of [{ vx: 3.5 }, { ground: false }]) {
+      const { state: other } = world(10);
+      Object.assign(other.player, over);
+      swingSword(other, true);
+      expect(isKicking(other.player)).toBe(false);
+    }
+  });
+
+  it('the kick is shorter than the slash', () => {
+    const kick = world(30);
+    swingSword(kick.state, true);
+    expect(kick.enemy.dead).toBe(false);
+    const slash = world(30);
+    slash.state.player.vx = 3.5;
+    swingSword(slash.state, true);
+    expect(slash.enemy.dead).toBe(true);
+  });
+
+  it('attackOf names the attack a press would start', () => {
+    const { state } = world(10);
+    expect(attackOf(state.player)).toBe('kick');
+    state.player.vx = 3.5;
+    expect(attackOf(state.player)).toBe('slash');
   });
 });

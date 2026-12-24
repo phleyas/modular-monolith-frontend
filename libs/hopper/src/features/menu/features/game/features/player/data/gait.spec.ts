@@ -44,7 +44,9 @@ describe('gait', () => {
     fc.assert(
       fc.property(distance, side, (dist, legSide) => {
         const legPose = gait(dist, legSide, SCALE);
-        expect(Math.abs(legPose.x)).toBeLessThanOrEqual(REACH + 1e-9);
+        // runners push off further behind the hip than they land in front of it (HumanML3D)
+        expect(legPose.x).toBeLessThanOrEqual(REACH + 1e-9);
+        expect(legPose.x).toBeGreaterThanOrEqual(-1.5 * REACH);
         const { knee, foot } = solveLeg(legPose.x, legPose.y);
         expect(Math.hypot(knee.x, knee.y)).toBeCloseTo(LEG, 6);
         expect(Math.hypot(foot.x - knee.x, foot.y - knee.y)).toBeCloseTo(LEG, 6);
@@ -101,7 +103,7 @@ describe('walking vs running', () => {
     for (const dist of samples(0, dist => dist)) {
       expect(gait(dist, -1, SCALE, 0).stance || gait(dist, 1, SCALE, 0).stance).toBe(true);
     }
-    const mid = cyc(0) * 0.3;
+    const mid = cyc(0) * 0.275;
     const hips = samples(0, dist => gait(dist, -1, SCALE, 0).hip);
     expect(gait(mid, -1, SCALE, 0).hip).toBeCloseTo(Math.max(...hips), 1);
   });

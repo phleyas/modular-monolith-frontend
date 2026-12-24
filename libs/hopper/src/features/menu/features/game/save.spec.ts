@@ -22,7 +22,8 @@ const randomSlot = draftSlot({ id: 'draft', name: '', ...toDef(generateLevel(7))
 it.effect('restores a running game exactly, and starts fresh when nothing is saved', () =>
   Effect.gen(function* () {
     const state = initialState(1);
-    for (let i = 0; i < 30; i++) step(state, { left: false, right: true, jump: i === 5, attack: false, grab: false });
+    for (let i = 0; i < 30; i++)
+      step(state, { left: false, right: true, jump: i === 5, attack: false, grab: false, wave: false });
     state.player.climb = undefined;
     state.player.hearts = 2;
     const fresh = yield* loadGame(randomSlot);
@@ -40,6 +41,7 @@ const anyInput = fc.record({
   jump: fc.boolean(),
   attack: fc.boolean(),
   grab: fc.boolean(),
+  wave: fc.boolean(),
 });
 
 it('any played game round-trips through a save exactly', () =>

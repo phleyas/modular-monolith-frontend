@@ -16,3 +16,27 @@ describe('pose transitions', () => {
     expect(settled).not.toBeCloseTo(before, 0);
   });
 });
+
+describe('mocap poses', () => {
+  const settle = (p: Player, squash = 0) => {
+    let limbs = limbsOf(p, 0, 0, 1, 1, null, { squash });
+    for (let i = 0; i < 12; i++) limbs = limbsOf(p, 0, 0, 1, 1, null, { squash });
+    return limbs;
+  };
+
+  it('lands in a stride: the front foot reaches ahead of the hip and the back foot trails behind it', () => {
+    const [back, front] = settle(player({ ground: false, vy: 8 })).legs;
+    expect(front.foot.x).toBeGreaterThan(5);
+    expect(back.foot.x).toBeLessThan(0);
+  });
+
+  it('sinks the hip into a landing while the feet stay on the floor', () => {
+    const p = player({ walk: 0 } as Partial<Player>);
+    const stand = settle(p);
+    const squashed = settle(p, 1);
+    expect(squashed.hipY).toBeGreaterThan(stand.hipY);
+    squashed.legs.forEach((leg, i) =>
+      expect(squashed.hipY + leg.foot.y).toBeCloseTo(stand.hipY + stand.legs[i].foot.y, 6)
+    );
+  });
+});

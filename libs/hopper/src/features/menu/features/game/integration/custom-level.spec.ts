@@ -49,7 +49,7 @@ describe('customLevel finale', () => {
     );
     expect(state.plates[0].y).toBe(694);
     expect(state.portalY).toBe(700);
-    const idle = { left: false, right: false, jump: false, attack: false, grab: false };
+    const idle = { left: false, right: false, jump: false, attack: false, grab: false, wave: false };
     state.enemies = [];
     state.key.got = true;
     Object.assign(state.player, { x: 1150, y: GROUND - state.player.h, ground: true });
@@ -65,7 +65,7 @@ describe('customLevel finale', () => {
     fc.assert(
       fc.property(fc.integer({ min: -1400, max: 0 }), dx => {
         const state = initialState(0, customLevel({ ...base, ...finaleAt(dx) }));
-        const idle = { left: false, right: false, jump: false, attack: false, grab: false };
+        const idle = { left: false, right: false, jump: false, attack: false, grab: false, wave: false };
         state.enemies = [];
         expect(state.portalX - state.gate.x).toBe(PORTAL_X - PUZZLE.gate.x);
         state.cubes.forEach((cube, i) =>
@@ -82,7 +82,7 @@ describe('customLevel finale', () => {
   });
 
   it('a cube placed in the gate or inside a platform stays in the level', () => {
-    const idle = { left: false, right: false, jump: false, attack: false, grab: false };
+    const idle = { left: false, right: false, jump: false, attack: false, grab: false, wave: false };
     const pillar = { x: 480, y: 700, w: 64, h: 64, kind: 'pillar' as const };
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 3170 }), fc.integer({ min: 0, max: GROUND - 28 }), (x, y) => {
@@ -103,7 +103,7 @@ describe('customLevel finale', () => {
   });
 
   it('walking into a cube only nudges it along, wherever the portal is', () => {
-    const idle = { left: false, right: false, jump: false, attack: false, grab: false };
+    const idle = { left: false, right: false, jump: false, attack: false, grab: false, wave: false };
     fc.assert(
       fc.property(fc.integer({ min: 0, max: PORTAL_X }), fc.boolean(), (portalX, right) => {
         const state = initialState(0, customLevel({ ...base, portalX }));
@@ -120,7 +120,7 @@ describe('customLevel finale', () => {
   });
 
   it('jumping into the open portal wins only once the player lands, never in mid-air', () => {
-    const idle = { left: false, right: false, jump: false, attack: false, grab: false };
+    const idle = { left: false, right: false, jump: false, attack: false, grab: false, wave: false };
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 60 }), fc.integer({ min: 0, max: 20 }), (dx, hold) => {
         const state = initialState(0, customLevel(base));
