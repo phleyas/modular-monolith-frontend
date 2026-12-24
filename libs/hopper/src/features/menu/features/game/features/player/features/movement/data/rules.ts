@@ -1,5 +1,5 @@
 import { LEVEL_W } from '../../../../../../../../../shared/data/constants';
-import { overlaps, pushedAside } from '../../../../../../../../../shared/data/rules';
+import { isHopping, overlaps, pushedAside } from '../../../../../../../../../shared/data/rules';
 import type { Box, GameState, Input, Player } from '../../../../../../../../../shared/data/types';
 import { grabLedge, holdsOn, mantle } from '../features/ledge/data/rules';
 
@@ -25,7 +25,7 @@ export const stepX = (player: Player) => {
 export function collidePlayer(state: GameState, input: Input) {
   const player = state.player;
   if (player.climb) return;
-  const cubes: Box[] = state.cubes.filter(cube => !cube.held);
+  const cubes: Box[] = state.cubes.filter(cube => !cube.held && !isHopping(cube));
   const solids = [...state.platforms, state.shelf, ...cubes, ...(state.open ? [] : [state.gate])];
   const before = { ...player, x: player.x - player.vx };
   for (const solid of solids)

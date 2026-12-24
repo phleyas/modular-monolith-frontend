@@ -38,14 +38,39 @@ describe('pits', () => {
     expect([...counts].sort()).toEqual([0, 1, 2, 3]);
   });
 
-  it('a cube dropped into a pit comes back next to the shelf', () => {
+  it('a cube dropped into a pit hops back up onto the nearer edge', () => {
     const state = initialState(0);
     state.enemies = [];
-    state.platforms = groundPieces([{ x: 600, w: 100 }]);
+    state.holes = [];
+    state.platforms = groundPieces([{ x: 600, w: 120 }]);
     const cube = state.cubes[0];
-    Object.assign(cube, { x: 630, y: GROUND - 200, vy: 0, held: false });
-    for (let frame = 0; frame < 200; frame++) step(state, idle);
-    expect(cube.x).toBeLessThan(state.shelf.x);
-    expect(cube.y + cube.h).toBeLessThanOrEqual(GROUND);
+    for (const [x, side] of [
+      [610, 'left'],
+      [680, 'right'],
+    ] as const) {
+      Object.assign(cube, { x, y: GROUND - 200, vy: 0, held: false });
+      for (let frame = 0; frame < 300; frame++) step(state, idle);
+      expect(cube.y + cube.h).toBe(GROUND);
+      if (side === 'left') expect(cube.x + cube.w).toBeLessThanOrEqual(600);
+      else expect(cube.x).toBeGreaterThanOrEqual(720);
+    }
+  });
+
+  it('a cube hopping out of a pit never shoves the player standing at its edge', () => {
+    const state = initialState(0);
+    state.enemies = [];
+    state.holes = [];
+    state.platforms = groundPieces([{ x: 600, w: 120 }]);
+    const player = state.player;
+    Object.assign(player, { x: 574, y: GROUND - player.h, vx: 0, vy: 0, ground: true });
+    const cube = state.cubes[0];
+    Object.assign(cube, { x: 610, y: GROUND - 200, vy: 0, held: false });
+    for (let frame = 0; frame < 300; frame++) {
+      step(state, idle);
+      expect(player.x).toBe(574);
+      expect(player.y + player.h).toBe(GROUND);
+    }
+    expect(state.status).toBe('play');
+    expect(cube.y + cube.h).toBe(GROUND);
   });
 });
