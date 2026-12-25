@@ -13,6 +13,7 @@ import { drawPuzzle } from './features/puzzle/ui/draw';
 import { FALL_FRAMES } from './features/player/data/fall';
 import { drawSlimes } from './features/enemies/slimes';
 import { floorBelow, lerp } from '../../../../shared/data/rules';
+import type { World } from './features/scenery/world';
 
 type View = {
   cam: number;
@@ -26,6 +27,9 @@ type View = {
   look: number;
 };
 const views = new WeakMap<object, View>();
+const worlds = new WeakMap<CanvasRenderingContext2D, World>();
+// a 3D world rendering under this context's canvas takes over the sky, platforms, gems and cubes
+export const attachWorld = (ctx: CanvasRenderingContext2D, world: World) => worlds.set(ctx, world);
 const CAMERA_EDGE = 70;
 const LOOK_AHEAD = 60;
 const LOOK_EASE = 0.025;
@@ -89,6 +93,7 @@ export function draw(
   alpha = 1,
   other?: { player: Player; cooldown: number }
 ) {
+  const world = worlds.get(ctx);
   const player = state.player;
   const view = viewOf(state);
   const px = ctx.getTransform().a || 1;
@@ -96,22 +101,28 @@ export function draw(
   const camY = Math.round(lerp(view.lastCamY, view.camY, alpha) * px) / px;
   const shakeX = Math.round((Math.random() - 0.5) * shake * 2);
   const shakeY = Math.round((Math.random() - 0.5) * shake * 2);
-  ctx.fillStyle = '#1b1646';
-  ctx.fillRect(0, 0, W, H);
   ctx.save();
+  if (world) {
+    // the 3D world under this canvas draws the sky, platforms, gems and cubes; this layer keeps the rest
+    ctx.clearRect(0, 0, W, H);
+    world.render(state, cam - shakeX, camY - shakeY, time);
+  } else {
+    ctx.fillStyle = '#1b1646';
+    ctx.fillRect(0, 0, W, H);
+  }
   ctx.translate(shakeX, shakeY);
-  drawBackground(ctx, cam, camY, time, topOf(state));
+  if (!world) drawBackground(ctx, cam, camY, time, topOf(state));
 
   ctx.save();
   ctx.translate(-cam, -camY);
   const near = nearView(cam, camY);
-  drawPlatforms(ctx, state.platforms.filter(near), time);
+  if (!world) drawPlatforms(ctx, state.platforms.filter(near), time);
   drawHoles(ctx, state.holes ?? [], time, near);
-  drawGems(ctx, state.coins.filter(near), time);
+  if (!world) drawGems(ctx, state.coins.filter(near), time);
   drawSlimes(ctx, state.enemies.filter(near), time);
-  drawPuzzle(ctx, state, time);
+  drawPuzzle(ctx, state, time, !world);
   drawPortal(ctx, time, state.key.got, state.portalX, state.portalY, view.enter);
-  drawKeyGem(ctx, state.key, time);
+  if (!world) drawKeyGem(ctx, state.key, time);
   if (other && near(other.player)) {
     ctx.save();
     ctx.globalAlpha = OTHER_ALPHA * hurtAlpha(other.player);
