@@ -56,7 +56,11 @@ const crack = (ctx: CanvasRenderingContext2D, random: () => number) => {
   let x = random() * TILE;
   let y = random() * TILE;
   const points: [number, number][] = [[x, y]];
-  for (let i = 0; i < 5; i++) points.push([(x += (random() - 0.5) * 30), (y += 6 + random() * 14)]);
+  for (let i = 0; i < 5; i++) {
+    x += (random() - 0.5) * 30;
+    y += 6 + random() * 14;
+    points.push([x, y]);
+  }
   ctx.strokeStyle = 'rgba(0,0,0,0.45)';
   ctx.lineWidth = 1.5;
   wrapped(ctx, () => {
@@ -91,7 +95,7 @@ const noise = (random: () => number) => {
   return out;
 };
 
-const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const rgb = (hex: string) => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16));
 
 const shade = (ctx: CanvasRenderingContext2D, values: Float32Array, dark: string, light: string) => {
   const [from, to] = [rgb(dark), rgb(light)];
@@ -168,12 +172,13 @@ const PATTERNS: Record<PlatformKind, Pattern> = {
 export function paintTile(kind: PlatformKind): HTMLCanvasElement {
   const canvas = canvasOf();
   const ctx = canvas.getContext('2d');
-  if (!ctx) return canvas;
-  const style = STYLE[kind];
-  const random = seeded(kind.length * 977 + kind.charCodeAt(0));
-  shade(ctx, noise(random), style.bottom, style.top);
-  PATTERNS[kind](ctx, random, style.edge);
-  speckle(ctx, random, 250, 0.08, 0.12);
+  if (ctx) {
+    const style = STYLE[kind];
+    const random = seeded(kind.length * 977 + (kind.codePointAt(0) ?? 0));
+    shade(ctx, noise(random), style.bottom, style.top);
+    PATTERNS[kind](ctx, random, style.edge);
+    speckle(ctx, random, 250, 0.08, 0.12);
+  }
   return canvas;
 }
 
@@ -181,7 +186,11 @@ export function paintTile(kind: PlatformKind): HTMLCanvasElement {
 export function paintCube(color: string): HTMLCanvasElement {
   const canvas = canvasOf();
   const ctx = canvas.getContext('2d');
-  if (!ctx) return canvas;
+  if (ctx) crate(ctx, color);
+  return canvas;
+}
+
+const crate = (ctx: CanvasRenderingContext2D, color: string) => {
   const fill = ctx.createLinearGradient(0, 0, 0, TILE);
   fill.addColorStop(0, '#6a707a');
   fill.addColorStop(1, '#3a3e45');
@@ -204,5 +213,4 @@ export function paintCube(color: string): HTMLCanvasElement {
   ctx.beginPath();
   ctx.arc(TILE / 2, TILE / 2, 9, 0, Math.PI * 2);
   ctx.fill();
-  return canvas;
-}
+};

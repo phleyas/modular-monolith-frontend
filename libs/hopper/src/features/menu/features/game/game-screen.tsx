@@ -157,7 +157,7 @@ export function GameScreen({
       <div className="flex w-full items-center justify-center pointer-coarse:portrait:hidden">
         {!paused && !hud.ended && <TouchPad side="left" onInput={press} />}
         <div className={`relative min-w-0 ${WIDE} pointer-coarse:max-w-[calc(100dvh*16/9)]`}>
-          <canvas key={`world-${run}`} aria-hidden className="absolute inset-0 aspect-video w-full rounded-lg" />
+          <canvas key={`world-${run}`} className="absolute inset-0 aspect-video w-full rounded-lg" />
           <canvas
             key={run}
             ref={canvas}
