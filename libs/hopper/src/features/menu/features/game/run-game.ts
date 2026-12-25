@@ -110,7 +110,8 @@ const snapshot = (state: GameState) => ({
   y: state.player.y,
 });
 
-function effects(state: GameState, before: ReturnType<typeof snapshot>, particles: Particle[], frame: number) {
+// kills and pickups, from this player's step or the other player's message
+function worldEffects(state: GameState, before: ReturnType<typeof snapshot>, particles: Particle[]) {
   let shake = 0;
   state.enemies.forEach((enemy, i) => {
     if (!enemy.dead || before.dead[i]) return;
@@ -120,13 +121,18 @@ function effects(state: GameState, before: ReturnType<typeof snapshot>, particle
   state.coins.forEach((gem, i) => {
     if (gem.got && !before.got[i]) burst(particles, gem.x + 8, gem.y + 8, '#7de2d1', 10);
   });
-  if (state.status === 'win' && before.status !== 'win') {
-    burst(particles, state.portalX + 30, state.portalY - 40, '#7de2d1', 36);
-    shake = Math.max(shake, 4);
-  }
   if (state.key.got && !before.key) {
     burst(particles, state.key.x + 10, state.key.y + 10, '#ffd166', 28);
     shake = Math.max(shake, 5);
+  }
+  return shake;
+}
+
+function effects(state: GameState, before: ReturnType<typeof snapshot>, particles: Particle[], frame: number) {
+  let shake = worldEffects(state, before, particles);
+  if (state.status === 'win' && before.status !== 'win') {
+    burst(particles, state.portalX + 30, state.portalY - 40, '#7de2d1', 36);
+    shake = Math.max(shake, 4);
   }
   const player = state.player;
   if (player.hurt > before.hurt) shake = 7;
@@ -173,8 +179,11 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         // a host that died or won stands still; the guest plays on in its own copy until the host plays again
         if (host || message.state.status !== 'play') return;
         // back in a level it already plays (a dropped link, or the host left and came back) it keeps its own player
-        if (borrowed) applyWorld(state, message.state, mine);
-        else {
+        if (borrowed) {
+          const was = snapshot(state);
+          applyWorld(state, message.state, mine);
+          shake = Math.max(shake, worldEffects(state, was, particles));
+        } else {
           // a newcomer starts where the host stands, with full hearts and no points
           const player = { ...message.state.player, hearts: MAX_HEARTS, hurt: 0 };
           merge(state, { ...message.state, player, score: 0, status: 'play' });
@@ -186,7 +195,11 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       other = merge(other ?? { ...message.player }, message.player);
       otherCooldown = message.cooldown;
       setPose(other, message);
-      if (host) applyGuest(state, message);
+      if (host) {
+        const was = snapshot(state);
+        applyGuest(state, message);
+        shake = Math.max(shake, worldEffects(state, was, particles));
+      }
     };
     const link = yield* connect(onRelay, onPeer);
     const down = new Set<string>();
