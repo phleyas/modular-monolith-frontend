@@ -214,8 +214,6 @@ const wormholes: LevelDef = {
   ],
 };
 
-// A hole exits on the side you walked in from, so a mouth on a wall top drops you on either side of it.
-// The key ledge is only reachable from a cube, so the middle cube must be a step before it is a payload.
 const onWall = (x: number) => ({ x: x - 8, y: 280 });
 const KEY_LEDGE = { x: 1440, y: GROUND - 196 };
 const whichWay: LevelDef = {

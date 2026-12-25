@@ -51,7 +51,6 @@ export function fallPose(standing: ReturnType<typeof limbsOf>, frame: number) {
   const legs = standing.legs.map(leg => {
     const column = leg.side === -1 ? 3 : 5;
     const footX = lerp(leg.foot.x, keyAt(frame, column) - STAND_FOOT_X, blend);
-    // boots stay on the floor, which is -hipY below the hip
     const footY = Math.min(-hipY - BOOT, lerp(leg.foot.y, keyAt(frame, column + 1) + ANKLE, blend));
     return { ...solveLeg(footX, footY), side: leg.side, roll: lerp(leg.roll, 0, blend) };
   });

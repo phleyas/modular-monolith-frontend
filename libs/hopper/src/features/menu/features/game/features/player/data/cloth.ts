@@ -9,7 +9,6 @@ const H = 1 / SUBSTEPS;
 const STIFF = 6;
 const DAMP = 0.6;
 const DRAG = 0.02;
-// damping against the body's own motion, so the cloth settles on it instead of swinging like a pendulum
 const SETTLE = 0.3;
 const SHEAR = 0.3;
 const BEND = 0.05;
@@ -24,12 +23,9 @@ export type Shape = {
   rows: number;
   rest: (c: number, r: number) => Vec;
   pinned: (c: number, r: number) => boolean;
-  // optional shape matching: a weak pull of each free point toward its rest spot on the body, and how far it may drift
-  // from it, so small pieces like sleeves can't fold flat or collapse when the limb points up
   keep?: { pull: number; reach: number };
 };
 
-// a hanging panel in body space: top to hem, its back and front edges as functions of depth (0 top, 1 hem)
 function panel(
   key: string,
   [cols, rows]: [number, number],
@@ -45,7 +41,6 @@ function panel(
   return { key, cols, rows, rest, pinned: (c, r) => r === 0 || (c === cols - 1 && pinFront(rest(c, r).y)) };
 }
 
-// robe: closed over the torso (front edge pinned to the hips), open below it so the legs stride out
 const ROBE_HIP = 19 / 45;
 export const ROBE = panel(
   'robe',
@@ -55,7 +50,6 @@ export const ROBE = panel(
   v => (v <= ROBE_HIP ? 6.5 : lerp(6.5, 2, (v - ROBE_HIP) / (1 - ROBE_HIP))),
   y => y <= 0
 );
-// cloak: a separate outer layer hung from the shoulders over the back, its front edge free to swing
 export const CLOAK = panel(
   'cloak',
   [5, 8],
@@ -72,11 +66,13 @@ type Cloth = {
   pins: Vec[];
   free: boolean[];
   springs: Spring[];
+  // reused every substep, so the cape makes no garbage while it moves
+  structural: Spring[];
+  force: Vec[];
   time: number;
   facing: number;
 };
 
-// [dc, dr, structural, stiffness share]: weak shear and bend springs let the cloth fold instead of moving as one sheet
 const NEIGHBOURS = [
   [1, 0, true, 1],
   [0, 1, true, 1],
@@ -102,20 +98,31 @@ function create(shape: Shape, pin: (local: Vec) => Vec, time: number, facing: nu
       springs.push({ i, j, rest: Math.hypot(p[j].x - p[i].x, p[j].y - p[i].y), structural, k });
     }
   const v = p.map(() => ({ x: 0, y: 0 }));
-  return { p, v, pins: p.map(point => ({ ...point })), free, springs, time, facing };
+  return {
+    p,
+    v,
+    pins: p.map(point => ({ ...point })),
+    free,
+    springs,
+    structural: springs.filter(spring => spring.structural),
+    force: p.map(() => ({ x: 0, y: 0 })),
+    time,
+    facing,
+  };
 }
 
 function integrate(cloth: Cloth, free: boolean[], body: Vec) {
-  const { p, v } = cloth;
-  const f = v.map(vel => ({
-    x: -DRAG * vel.x - SETTLE * (vel.x - body.x),
-    y: GRAVITY - DRAG * vel.y - SETTLE * (vel.y - body.y),
-  }));
+  const { p, v, force: f } = cloth;
+  for (let k = 0; k < v.length; k++) {
+    f[k].x = -DRAG * v[k].x - SETTLE * (v[k].x - body.x);
+    f[k].y = GRAVITY - DRAG * v[k].y - SETTLE * (v[k].y - body.y);
+  }
   for (const { i, j, rest, k } of cloth.springs) {
     const dx = p[j].x - p[i].x;
     const dy = p[j].y - p[i].y;
-    const len = Math.hypot(dx, dy) || 1e-6;
-    const [nx, ny] = [dx / len, dy / len];
+    const len = Math.sqrt(dx * dx + dy * dy) || 1e-6;
+    const nx = dx / len;
+    const ny = dy / len;
     const along = k * (STIFF * (len - rest) + DAMP * ((v[j].x - v[i].x) * nx + (v[j].y - v[i].y) * ny));
     f[i].x += along * nx;
     f[i].y += along * ny;
@@ -131,20 +138,24 @@ function integrate(cloth: Cloth, free: boolean[], body: Vec) {
   }
 }
 
-// pull a spring back to its stretch limit, moving only the free ends
 function limit(p: Vec[], free: boolean[], { i, j, rest }: Spring) {
   const dx = p[j].x - p[i].x;
   const dy = p[j].y - p[i].y;
-  const len = Math.hypot(dx, dy);
+  const len = Math.sqrt(dx * dx + dy * dy);
   if (len <= rest * MAX_STRETCH) return;
   const excess = (len - rest * MAX_STRETCH) / len;
   const share = free[i] && free[j] ? 0.5 : 1;
-  if (free[i]) Object.assign(p[i], { x: p[i].x + dx * excess * share, y: p[i].y + dy * excess * share });
-  if (free[j]) Object.assign(p[j], { x: p[j].x - dx * excess * share, y: p[j].y - dy * excess * share });
+  if (free[i]) {
+    p[i].x += dx * excess * share;
+    p[i].y += dy * excess * share;
+  }
+  if (free[j]) {
+    p[j].x -= dx * excess * share;
+    p[j].y -= dy * excess * share;
+  }
 }
 
-function constrain({ p, springs }: Cloth, free: boolean[]) {
-  const structural = springs.filter(spring => spring.structural);
+function constrain({ p, structural }: Cloth, free: boolean[]) {
   for (let pass = 0; pass < PASSES; pass++) for (const spring of structural) limit(p, free, spring);
 }
 
@@ -156,11 +167,10 @@ function hold({ p, v }: Cloth, free: boolean[], { pull }: { pull: number }, home
   }
 }
 
-// keep each free point within reach of its rest spot on the body
 function tether({ p }: Cloth, free: boolean[], { reach }: { reach: number }, home: Vec[]) {
   for (let k = 0; k < p.length; k++) {
     const [dx, dy] = [p[k].x - home[k].x, p[k].y - home[k].y];
-    const len = Math.hypot(dx, dy);
+    const len = Math.sqrt(dx * dx + dy * dy);
     if (free[k] && len > reach)
       Object.assign(p[k], { x: home[k].x + (dx / len) * reach, y: home[k].y + (dy / len) * reach });
   }
@@ -178,24 +188,24 @@ function collide({ p, v }: Cloth, free: boolean[], floor: number | undefined) {
 
 const cloths = new WeakMap<object, Map<string, Cloth>>();
 
-// on a turn, mirror the cloth around the body so it keeps hanging the right way round and swings through
 function turn(cloth: Cloth, axis: number, facing: number) {
   for (const point of [...cloth.p, ...cloth.pins]) point.x = 2 * axis - point.x;
   for (const vel of cloth.v) vel.x = -vel.x;
   cloth.facing = facing;
 }
 
-// drive the pinned points along their path for this substep, giving them the matching velocity
 function movePins(cloth: Cloth, from: Vec[], to: Vec[], at: number) {
   for (let k = 0; k < to.length; k++) {
     if (cloth.free[k]) continue;
-    const next = { x: lerp(from[k].x, to[k].x, at), y: lerp(from[k].y, to[k].y, at) };
-    cloth.v[k] = { x: (next.x - cloth.p[k].x) / H, y: (next.y - cloth.p[k].y) / H };
-    cloth.p[k] = next;
+    const x = lerp(from[k].x, to[k].x, at);
+    const y = lerp(from[k].y, to[k].y, at);
+    cloth.v[k].x = (x - cloth.p[k].x) / H;
+    cloth.v[k].y = (y - cloth.p[k].y) / H;
+    cloth.p[k].x = x;
+    cloth.p[k].y = y;
   }
 }
 
-// one step per game tick, so it runs the same at any refresh rate; returns world points, row by row
 export function stepCloth(
   owner: object,
   shape: Shape,

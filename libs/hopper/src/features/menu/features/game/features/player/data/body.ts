@@ -12,4 +12,6 @@ export const BODY = {
   hand: 6.4,
 } as const;
 
+export const SOLE = { heel: -1.8, ball: 8.5, toe: 8.5, y: 1.2 } as const;
+
 export const HEIGHT = BODY.standHip + BODY.torso + BODY.neck + BODY.head + BODY.hood;

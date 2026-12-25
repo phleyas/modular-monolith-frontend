@@ -3,32 +3,40 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Input, LevelDef } from '../../../../shared/data/types';
 import { H, W, WIDE } from '../../../../shared/ui/constants';
 import { pause as pauseGame, runGame, type Control, type Hud } from './run-game';
+import { attachWorld } from './draw';
 import { MAX_HEARTS } from './features/player/data/rules';
 import { resetGame, type Slot } from './save';
 import { storage } from '../../../../shared/data/storage';
 import { swipeShowsHud, TouchPad, usePeekingHud } from './features/controls/touch-pad';
 import { KEY_HELP } from './features/controls/input';
+import { createWorld, type World } from './features/scenery/world';
 const TOUCH_FULLSCREEN =
   'pointer-coarse:fixed pointer-coarse:inset-0 pointer-coarse:z-[60] pointer-coarse:justify-center pointer-coarse:bg-black pointer-coarse:p-0';
 
-const fitCanvas = (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => {
+const fitCanvas = (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, world?: World) => {
   canvas.width = Math.max(W, Math.round(canvas.clientWidth * window.devicePixelRatio));
   canvas.height = Math.round((canvas.width * H) / W);
   const scale = canvas.width / W;
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  world?.resize(canvas.width, canvas.height);
 };
 
+// the 3D world renders into the canvas just before this one; without WebGL the 2D layer draws everything
 const startGame = (slot: Slot, control: Control) => (canvas: HTMLCanvasElement | null) => {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  fitCanvas(canvas, ctx);
-  const resize = new ResizeObserver(() => fitCanvas(canvas, ctx));
+  const under = canvas.previousElementSibling;
+  const world = under instanceof HTMLCanvasElement ? createWorld(under) : undefined;
+  if (world) attachWorld(ctx, world);
+  fitCanvas(canvas, ctx, world);
+  const resize = new ResizeObserver(() => fitCanvas(canvas, ctx, world));
   resize.observe(canvas);
   const fiber = storage.runFork(runGame(ctx, slot, control));
   return () => {
     resize.disconnect();
     fiber.interruptUnsafe();
+    world?.dispose();
   };
 };
 
@@ -40,11 +48,10 @@ export type GameScreenProps = {
   nextLabel?: string;
   onSave?: () => void;
   onEdit?: () => void;
-  // join the other player's level
   onFollow?: (def: LevelDef) => void;
 };
 
-const GOALS = ['Put a cube on both plates (E to grab)', 'Take the golden gem', 'Enter the portal'];
+const GOALS = ['Put a cube on each plate (E to grab)', 'Take the golden gem', 'Enter the portal'];
 const Pill = ({ children }: Readonly<{ children: React.ReactNode }>) => (
   <div className="rounded-lg bg-gray-900/60 px-2 py-1 text-xs font-semibold text-white backdrop-blur-sm sm:px-3 sm:py-1.5 sm:text-sm">
     {children}
@@ -64,7 +71,6 @@ const Overlay = ({ title, children }: Readonly<{ title: string; children: React.
   </div>
 );
 
-// moving on, or giving up after a loss, goes to the other player's level while they are on another one
 const nextLevel = (
   follow: LevelDef | undefined,
   onFollow: ((def: LevelDef) => void) | undefined,
@@ -88,8 +94,16 @@ export function GameScreen({
   const [run, setRun] = useState(0);
   const [paused, setPaused] = useState(false);
   const swipeStart = useRef<number | undefined>(undefined);
-  const [hud, setHud] = useState<Hud>({ status: 'play', ended: false, score: 0, hearts: MAX_HEARTS, goal: 0 });
-  const [hudShown, setHudShown] = usePeekingHud(`${run}:${hud.goal}:${hud.hearts}`);
+  const [hud, setHud] = useState<Hud>({
+    status: 'play',
+    ended: false,
+    score: 0,
+    hearts: MAX_HEARTS,
+    goal: 0,
+    done: 0,
+    total: 0,
+  });
+  const [hudShown, setHudShown] = usePeekingHud(`${run}:${hud.done}:${hud.hearts}`);
   const control = useRef<Control>({ paused: false, onHud: setHud, onPause: setPaused, touch: {} });
   const pause = (isPaused: boolean) => pauseGame(control.current, isPaused);
   const press = useCallback(
@@ -99,11 +113,9 @@ export function GameScreen({
     [control]
   );
   useEffect(() => {
-    // the game is hidden while a phone is upright, so it must not keep running unseen
     const upright = window.matchMedia?.('(pointer: coarse) and (orientation: portrait)');
     if (!upright) return;
     if (upright.matches) pauseGame(control.current, true);
-    // turning back sideways starts the level over rather than dropping the player mid-jump
     const turned = async () => {
       if (upright.matches) return pauseGame(control.current, true);
       await storage.runPromise(resetGame(slot));
@@ -145,10 +157,11 @@ export function GameScreen({
       <div className="flex w-full items-center justify-center pointer-coarse:portrait:hidden">
         {!paused && !hud.ended && <TouchPad side="left" onInput={press} />}
         <div className={`relative min-w-0 ${WIDE} pointer-coarse:max-w-[calc(100dvh*16/9)]`}>
+          <canvas key={`world-${run}`} className="absolute inset-0 aspect-video w-full rounded-lg" />
           <canvas
             key={run}
             ref={canvas}
-            className="aspect-video w-full touch-none rounded-lg"
+            className="relative aspect-video w-full touch-none rounded-lg"
             onPointerDown={event => {
               if (event.pointerType !== 'mouse') swipeStart.current = event.clientY;
             }}
@@ -168,7 +181,7 @@ export function GameScreen({
               {hud.hz && <Pill>{hud.hz} Hz</Pill>}
               <Pill>
                 <span className="text-amber-300">
-                  {Math.min(hud.goal + 1, GOALS.length)}/{GOALS.length}
+                  {hud.done}/{hud.total}
                 </span>
                 <span className="hidden sm:inline"> {GOALS[hud.goal]}</span>
               </Pill>

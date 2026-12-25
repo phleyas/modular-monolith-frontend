@@ -1,11 +1,13 @@
-import { LEVEL_W } from '../../../../../../../../../shared/data/constants';
+import { LEVEL_W, widthOf } from '../../../../../../../../../shared/data/constants';
 import { isHopping, overlaps, pushedAside } from '../../../../../../../../../shared/data/rules';
 import type { Box, GameState, Input, Player } from '../../../../../../../../../shared/data/types';
 import { grabLedge, holdsOn, mantle } from '../features/ledge/data/rules';
+import { followWall, gripWall, holdsWall } from '../features/wall/data/rules';
 
 export function updateRun(player: Player, input: Input) {
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   if (player.hang && holdsOn(player, dir)) return;
+  if (player.cling && holdsWall(player, input)) return;
   if (dir) player.run += (1 - player.run) * 0.05;
   else if (player.ground) player.run = 0;
   player.vx = dir * 3.5 * (0.3 + 0.7 * player.run);
@@ -18,8 +20,8 @@ export function updateRun(player: Player, input: Input) {
   player.vy += 0.5;
 }
 
-export const stepX = (player: Player) => {
-  player.x = Math.min(Math.max(0, player.x + player.vx), LEVEL_W - player.w);
+export const stepX = (player: Player, levelW = LEVEL_W) => {
+  player.x = Math.min(Math.max(0, player.x + player.vx), levelW - player.w);
 };
 
 export function collidePlayer(state: GameState, input: Input) {
@@ -31,20 +33,23 @@ export function collidePlayer(state: GameState, input: Input) {
   for (const solid of solids)
     if (overlaps(player, solid)) pushOut(player, solid, overlaps(before, solid) && !cubes.includes(solid));
   moveVertically(player, solids);
+  const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   if (player.hang) mantle(state, input);
-  else grabLedge(state, (input.right ? 1 : 0) - (input.left ? 1 : 0));
+  else if (player.cling) followWall(state);
+  else {
+    grabLedge(state, dir);
+    gripWall(state, dir);
+  }
 }
 
 export function settleBody(state: GameState) {
   const player = state.player;
   player.vx *= 0.85;
-  stepX(player);
+  stepX(player, widthOf(state));
   player.vy += 0.5;
   moveVertically(player, [...state.platforms, state.shelf]);
 }
 
-// already inside before this step's x move: leave by the shortest way, since pushing along x alone can fling the player across a wide solid like the floor
-// cubes keep the plain push: they are narrow, and the Sky Tower climb relies on it to land past the high cube
 function pushOut(player: Player, solid: Box, stuck: boolean) {
   const dx = (player.vx > 0 ? solid.x - player.w : solid.x + solid.w) - player.x;
   if (!stuck) {

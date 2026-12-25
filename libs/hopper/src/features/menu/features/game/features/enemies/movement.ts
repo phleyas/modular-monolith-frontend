@@ -5,7 +5,6 @@ import { RECOVER, updateEnemy } from './enemy';
 const HURT_FRAMES = 90;
 const LAUNCH = 10;
 const DEATH_KNOCKBACK = 5;
-// someone else in the level: slimes go for whoever is nearest, but only this player's hits count here
 export type Target = { player: Player; cooldown: number };
 
 function fall(enemy: Enemy, platforms: Box[]) {
@@ -55,7 +54,6 @@ function die(state: GameState, killer: Enemy) {
   player.facing = -side;
   player.vx = side * DEATH_KNOCKBACK;
   player.vy = 0;
-  // the world stops updating once dead; leave slimes calm instead of frozen mid-strike, which the drawing keeps shaking
   for (const slime of state.enemies) Object.assign(slime, { mode: 'patrol', timer: 0, vx: 0 });
 }
 
@@ -78,6 +76,7 @@ export function updateEnemies(state: GameState, others: Target[] = []) {
       player.hurt = HURT_FRAMES;
       player.vy = -6;
       player.hang = 0;
+      player.cling = 0;
       player.climb = undefined;
       if (player.hearts <= 0) die(state, enemy);
     }

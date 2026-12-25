@@ -4,7 +4,6 @@ export const LEG = BODY.leg;
 export const REACH = 12;
 export const HIP = 27;
 const lerp = (from: number, to: number, amount: number) => from + (to - from) * amount;
-// run 0 = walk, 0.25..0.75 = jog, 1 = sprint; all three fitted to HumanML3D walking and running clips
 const stage = (run: number, walk: number, jog: number, sprint: number) => {
   if (run < 0.25) return lerp(walk, jog, run * 4);
   if (run < 0.75) return jog;

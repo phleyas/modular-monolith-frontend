@@ -13,7 +13,7 @@
     "isolatedModules": true,
     "module": "esnext",
     "lib": ["dom", "dom.iterable", "es2022"],
-    "types": ["vite/client"]
+    "types": ["@total-typescript/ts-reset", "vite/client"]
   },
   "files": [],
   "include": [],

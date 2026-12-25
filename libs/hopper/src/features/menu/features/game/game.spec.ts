@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { groundPieces } from '../../../../shared/data/level';
-import { LEVEL_W, GROUND } from '../../../../shared/data/constants';
+import { GROUND, widthOf } from '../../../../shared/data/constants';
 import { idle, input, inputs, run, seed } from '../../../../test-helpers';
 import { initialState, step } from './game';
 
@@ -10,7 +10,7 @@ describe('step', () => {
       fc.property(seed, inputs, (levelSeed, inputList) =>
         run(levelSeed, inputList, (state, before) => {
           expect(state.player.x).toBeGreaterThanOrEqual(0);
-          expect(state.player.x + state.player.w).toBeLessThanOrEqual(LEVEL_W);
+          expect(state.player.x + state.player.w).toBeLessThanOrEqual(widthOf(state));
           expect(state.score).toBeGreaterThanOrEqual(before.score);
         })
       )
@@ -66,12 +66,12 @@ describe('step', () => {
         state.holes = [];
         state.key.x = -100;
         state.open = true;
-        state.platforms = groundPieces();
+        state.platforms = groundPieces([], widthOf(state));
         const player = state.player;
-        Object.assign(player, { x: LEVEL_W - 200, y: GROUND - player.h, ground: true, vx: 0, vy: 0 });
+        Object.assign(player, { x: widthOf(state) - 200, y: GROUND - player.h, ground: true, vx: 0, vy: 0 });
         for (let frame = 0; frame < 300; frame++) step(state, { ...idle, right: true });
         expect(state.status).toBe('play');
-        expect(player.x + player.w).toBe(LEVEL_W);
+        expect(player.x + player.w).toBe(widthOf(state));
         expect(player.y + player.h).toBe(GROUND);
       })
     );

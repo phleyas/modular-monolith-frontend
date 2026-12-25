@@ -1,4 +1,4 @@
-import { GROUND, LEVEL_H, LEVEL_W } from '../../../../../../../shared/data/constants';
+import { GROUND, LEVEL_H, widthOf } from '../../../../../../../shared/data/constants';
 import {
   endHop,
   hopOf,
@@ -20,7 +20,6 @@ type Cube = GameState['cubes'][number];
 const restsOn = (top: Box, bottom: Box) =>
   Math.abs(top.y + top.h - bottom.y) <= 2 && top.x < bottom.x + bottom.w && top.x + top.w > bottom.x;
 
-// the cube within reach and every cube stacked on it, bottom first
 function stackFrom(cubes: Cube[], bottom: Cube) {
   const stack = [bottom];
   for (let top = bottom; ;) {
@@ -31,24 +30,20 @@ function stackFrom(cubes: Cube[], bottom: Cube) {
   }
 }
 
-// held cubes, bottom first; they keep their order because each is placed above the one before
 const heldStack = (state: GameState) => state.cubes.filter(cube => cube.held).sort((a, b) => b.y - a.y);
 
 export const MAX_HELD = 2;
 
-// the free cube a grab would pick up now, if any
 function pickOf(state: GameState, held: Cube[]) {
   if (held.length >= MAX_HELD) return undefined;
   const player = state.player;
   const near = { x: player.x - 10, y: player.y, w: player.w + 20, h: player.h };
-  // the cube underfoot counts too: lifting it drops the player down onto whatever it stood on
   const underfoot = state.cubes.find(cube => !cube.held && restsOn(player, cube));
   const beside = state.cubes.filter(cube => !cube.held && player.y + player.h > cube.y + 2 && overlaps(near, cube));
   const reach = underfoot && !beside.length ? [underfoot] : beside;
   return reach.sort((a, b) => b.y - a.y)[0];
 }
 
-// what pressing grab would do now, for the touch button label
 export const grabAction = (state: GameState) => {
   const held = heldStack(state);
   return pickOf(state, held) || !held.length ? 'grab' : 'drop';
@@ -58,13 +53,11 @@ function toggleGrab(state: GameState, blocked: (box: Box) => boolean) {
   const player = state.player;
   const held = heldStack(state);
   const pick = pickOf(state, held);
-  // a free cube in reach (and what is stacked on it) goes on top of the held stack while there is room
   if (pick) {
     for (const cube of stackFrom(state.cubes, pick).slice(0, MAX_HELD - held.length)) cube.held = true;
     return;
   }
   if (!held.length) return;
-  // nothing to pick up: drop one cube per press, the top one first, onto whatever cube stands in front
   const cube = held[held.length - 1];
   const drop = {
     ...cube,
@@ -83,11 +76,10 @@ function pushCube(state: GameState, cube: Box, blocked: (cube: Box) => boolean) 
   if (!player.vx || !overlaps(player, cube) || player.y + player.h <= cube.y + 4) return;
   startPushing(player);
   const x = cube.x;
-  cube.x = Math.min(Math.max(cube.x + player.vx, 0), LEVEL_W - cube.w);
+  cube.x = Math.min(Math.max(cube.x + player.vx, 0), widthOf(state) - cube.w);
   if (blocked(cube)) cube.x = x;
 }
 
-// others: the other players' bodies, which cubes can't be pushed, knocked or dropped into
 export function updateCubes(state: GameState, grab: boolean, others: Box[] = []) {
   const player = state.player;
   const fixed = [...state.platforms, state.shelf, ...(state.open ? [] : [state.gate])];
@@ -107,7 +99,7 @@ export function updateCubes(state: GameState, grab: boolean, others: Box[] = [])
       continue;
     }
     if (!isHopping(cube)) pushCube(state, cube, blocked);
-    slide(cube, blocked);
+    slide(cube, blocked, widthOf(state));
     settleCube(
       cube,
       fixed,
@@ -119,12 +111,11 @@ export function updateCubes(state: GameState, grab: boolean, others: Box[] = [])
 
 const SLIDE_FRICTION = 0.85;
 
-// a cube knocked by a slash or kick slides on, slowing down, and stops dead against a wall
-function slide(cube: Cube, blocked: (box: Box) => boolean) {
+function slide(cube: Cube, blocked: (box: Box) => boolean, levelW: number) {
   const vx = slideOf(cube);
   if (!vx) return;
   const x = cube.x;
-  cube.x = Math.min(Math.max(cube.x + vx, 0), LEVEL_W - cube.w);
+  cube.x = Math.min(Math.max(cube.x + vx, 0), levelW - cube.w);
   setSlide(cube, blocked(cube) || cube.x === x ? 0 : vx * SLIDE_FRICTION);
   if (blocked(cube)) cube.x = x;
 }
@@ -132,7 +123,6 @@ function slide(cube: Cube, blocked: (box: Box) => boolean) {
 const GRAVITY = 0.5;
 const HOP_SPEED = 12;
 
-// a cube fallen into a pit hops back up onto the nearer edge; one lost anywhere else comes back by the shelf
 function hopOut(state: GameState, cube: Cube, blocked: (box: Box) => boolean) {
   if (cube.y > LEVEL_H) fallOut(state, cube);
   else driftHop(state, cube, blocked);
@@ -152,19 +142,16 @@ function fallOut(state: GameState, cube: Cube) {
 
 function driftHop(state: GameState, cube: Cube, blocked: (box: Box) => boolean) {
   const hop = hopOf(cube);
-  // drift only once clear of the floor, so the cube never scrapes the pit's walls; it lands as it comes back down
   if (hop && hop.drift === undefined && cube.y + cube.h <= GROUND)
     hop.drift = ((hop.to - cube.x) * GRAVITY) / (-2 * cube.vy);
   if (hop?.drift === undefined) return;
   const x = cube.x;
   cube.x += Math.abs(hop.to - cube.x) < Math.abs(hop.drift) ? hop.to - cube.x : hop.drift;
   if (blocked(cube)) cube.x = x;
-  // vy is 0 for one frame at the top of the hop too, so only a stop after coming down counts as landing
   if (cube.vy > 0) hop.falling = true;
   else if (hop.falling && cube.vy === 0 && !overlaps(cube, state.player)) endHop(cube);
 }
 
-// where a cube in a pit lands on the nearer side: just past the edge, clear of the gap
 function pitEdge(state: GameState, cube: Cube) {
   const mid = cube.x + cube.w / 2;
   const floor = state.platforms.filter(isFloor);
@@ -178,7 +165,6 @@ function pitEdge(state: GameState, cube: Cube) {
   return mid - (left.x + left.w) <= right.x - mid ? leftX : rightX;
 }
 
-// other cubes only catch a cube falling onto them; cubes side by side never shove each other
 function settleCube(cube: Cube, fixed: Box[], cubes: Box[]) {
   cube.vy += 0.5;
   cube.y += cube.vy;

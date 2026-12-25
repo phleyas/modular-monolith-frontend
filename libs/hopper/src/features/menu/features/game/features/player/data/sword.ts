@@ -45,12 +45,10 @@ export function swordPose(cooldown: number) {
     progress < DRAW_END ? { x: KOIGUCHI.x + DRAW_LENGTH * drawn, y: KOIGUCHI.y - 2.5 * drawn } : handAt(progress);
   return {
     hip: 6 * easeOut(0.02, 0.2, progress) * (1 - smooth(0.6, 1, progress)),
-    // how far the trunk blends toward SLASH_LEAN, whatever it was doing before (running already leans in)
     lean: easeOut(0.08, 0.28, progress) * (1 - smooth(0.6, 1, progress)),
     d: drawn,
     theta,
     hand,
-    // the back hand pulls the scabbard back along the hip as the blade comes out, then holds it there
     saya: KOIGUCHI.x - (BLADE - DRAW_LENGTH) * drawn,
     cutting: progress > 0.18 && progress < 0.46,
   };

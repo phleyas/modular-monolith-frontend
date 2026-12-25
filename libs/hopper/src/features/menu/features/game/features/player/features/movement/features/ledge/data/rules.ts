@@ -55,9 +55,12 @@ export function grabLedge(state: GameState, dir: number) {
     const side = dir || player.facing;
     const gap = side > 0 ? platform.x - (player.x + player.w) : player.x - (platform.x + platform.w);
     const reach = player.y - platform.y - HANG_DROP;
-    if (gap >= -6 && gap <= 14 && reach >= -14 && reach <= 10 + player.vy) {
+    // a top covered by more solid (a rock face going on up) is no ledge to hang from
+    const covered = solids.some(
+      other => other.y + other.h === platform.y && other.x < platform.x + platform.w && other.x + other.w > platform.x
+    );
+    if (!covered && gap >= -6 && gap <= 14 && reach >= -14 && reach <= 10 + player.vy) {
       const x = side > 0 ? platform.x - player.w : platform.x + platform.w;
-      // a ledge too low to hang from (feet in the floor) would leave the player inside a solid, which shoves them far away
       if (overlapsAny({ x, y: platform.y + HANG_DROP, w: player.w, h: player.h }, solids)) continue;
       Object.assign(player, { hang: 1, facing: side, vx: 0, vy: 0, x, y: platform.y + HANG_DROP });
       return;

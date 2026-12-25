@@ -25,6 +25,7 @@ export const KINDS: { kind: PlatformKind; blocks: [number, number]; h: number; w
   { kind: 'slab', blocks: [5, 7], h: BLOCK, weight: 1 },
   { kind: 'ledge', blocks: [1, 2], h: 8, weight: 2 },
   { kind: 'pillar', blocks: [1, 1], h: BLOCK * 2, weight: 1 },
+  { kind: 'rock', blocks: [2, 2], h: BLOCK * 8, weight: 0 },
 ];
 
 export const DEFAULT_PUZZLE: Puzzle = {
@@ -51,14 +52,16 @@ export interface Level {
   puzzle: Puzzle;
   holes?: Hole[];
   pits?: Pit[];
+  w?: number;
+  top?: number;
 }
 
 export const isFloor = (platform: Platform) => platform.kind === 'ground' && platform.y === GROUND;
-export const groundPieces = (pits: readonly Pit[] = []): Platform[] => {
+export const groundPieces = (pits: readonly Pit[] = [], levelW = LEVEL_W): Platform[] => {
   const edges = [
     0,
     ...[...pits].sort((first, second) => first.x - second.x).flatMap(pit => [pit.x, pit.x + pit.w]),
-    LEVEL_W,
+    levelW,
   ];
   return edges
     .filter((_, i) => i % 2 === 0)
@@ -72,10 +75,12 @@ export const slimePoint = (slime: number | { x: number; y: number }) =>
 
 export const customLevel = (
   level: Pick<Level, 'platforms' | 'gems'> & { slimeXs: (number | { x: number; y: number })[] } & Partial<
-      Pick<Level, 'key' | 'portalX' | 'portalY' | 'puzzle' | 'holes' | 'pits'>
+      Pick<Level, 'key' | 'portalX' | 'portalY' | 'puzzle' | 'holes' | 'pits' | 'w' | 'top'>
     >
 ): Level => ({
-  platforms: [...groundPieces(level.pits), ...level.platforms.map(platform => ({ ...platform }))],
+  ...(level.w === undefined ? {} : { w: level.w }),
+  ...(level.top === undefined ? {} : { top: level.top }),
+  platforms: [...groundPieces(level.pits, level.w), ...level.platforms.map(platform => ({ ...platform }))],
   gems: level.gems.map(gemSpot => ({ ...gemSpot })),
   slimes: level.slimeXs.map(slimePoint),
   key: { ...(level.key ?? PUZZLE.key) },

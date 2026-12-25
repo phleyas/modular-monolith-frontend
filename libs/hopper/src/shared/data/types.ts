@@ -7,7 +7,7 @@ const list = <S extends Schema.Constraint>(item: S) => Schema.mutableKey(Schema.
 export const Box = Schema.Struct({ x: mutableNumber, y: mutableNumber, w: mutableNumber, h: mutableNumber });
 export type Box = typeof Box.Type;
 
-export const PlatformKind = Schema.Literals(['ground', 'stone', 'slab', 'ledge', 'pillar', 'moss', 'ice']);
+export const PlatformKind = Schema.Literals(['ground', 'stone', 'slab', 'ledge', 'pillar', 'moss', 'ice', 'rock']);
 export type PlatformKind = typeof PlatformKind.Type;
 
 export const Platform = Schema.Struct({ ...Box.fields, kind: Schema.mutableKey(PlatformKind) });
@@ -50,6 +50,7 @@ export const Player = Schema.Struct({
   hearts: mutableNumber,
   hurt: mutableNumber,
   hang: mutableNumber,
+  cling: Schema.mutableKey(Schema.optional(Schema.Finite)),
 });
 export type Player = typeof Player.Type;
 
@@ -88,6 +89,8 @@ export const GameState = Schema.Struct({
   cooldown: mutableNumber,
   score: mutableNumber,
   frame: Schema.mutableKey(Schema.optional(Schema.Finite)),
+  w: Schema.optional(Schema.Finite),
+  top: Schema.optional(Schema.Finite),
   status: Schema.mutableKey(Status),
 });
 export type GameState = typeof GameState.Type;
@@ -113,6 +116,8 @@ export const LevelDef = Schema.Struct({
   puzzle: Schema.optional(Puzzle),
   holes: Schema.optional(Schema.mutable(Schema.Array(Hole))),
   pits: Schema.optional(Schema.mutable(Schema.Array(Pit))),
+  w: Schema.optional(Schema.Finite),
+  top: Schema.optional(Schema.Finite),
 });
 export type LevelDef = typeof LevelDef.Type;
 

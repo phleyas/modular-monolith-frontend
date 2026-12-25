@@ -10,7 +10,6 @@ const smooth = (start: number, end: number, progress: number) => {
 // then the leg snaps out at hip height (HumanML3D front kicks, 18 clips) while the trunk leans back to balance
 export const KICK = { chamber: [12, 14], extend: [29.5, -1], lean: -0.3 };
 
-// same timing as the slash; the leg is out while the hit box is live (the first half of the cooldown)
 export function kickPose(cooldown: number) {
   const progress = clamp01(1 - cooldown / (2 * SWING));
   const up = smooth(0, 0.12, progress) * (1 - smooth(0.6, 0.95, progress));

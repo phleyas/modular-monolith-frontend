@@ -81,8 +81,6 @@ export function HopperMenu() {
     if (!name) return;
     if ((await runStored(saveLevel({ ...draft, name }), window.alert)).ok) menu();
   };
-  // onto the other player's level, fresh; one in this list keeps its own save, any other plays as this player's
-  // random level, so both get the same title and buttons
   const follow = async (def: LevelDef) => {
     const at = levels.findIndex(row => row.def.id === def.id);
     if (at >= 0) return restart(at);

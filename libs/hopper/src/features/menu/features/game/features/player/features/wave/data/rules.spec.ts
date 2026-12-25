@@ -1,6 +1,7 @@
 import { WAVE_FRAMES, waveOf } from '../../../../../../../../../shared/data/rules';
 import type { Player } from '../../../../../../../../../shared/data/types';
-import { idle } from '../../../../../../../../../test-helpers';
+import fc from 'fast-check';
+import { idle, input } from '../../../../../../../../../test-helpers';
 import { updateWave } from './rules';
 
 const standing = (): Player => ({
@@ -29,5 +30,24 @@ describe('updateWave', () => {
     const flying = { ...standing(), ground: false };
     updateWave(flying, { ...idle, wave: true });
     expect(waveOf(flying)).toBeUndefined();
+  });
+
+  it('for any inputs, a wave counts up by one from 0, stays under WAVE_FRAMES, and only runs while idle on the ground', () => {
+    fc.assert(
+      fc.property(fc.array(fc.tuple(input, fc.boolean()), { maxLength: 400 }), steps => {
+        const player = standing();
+        for (const [press, ground] of steps) {
+          const before = waveOf(player);
+          player.ground = ground;
+          updateWave(player, press);
+          const after = waveOf(player);
+          if (after === undefined) continue;
+          const busy = press.left || press.right || press.jump || press.attack || press.grab;
+          expect(busy || !ground).toBe(false);
+          expect(after).toBe(before === undefined ? 0 : before + 1);
+          expect(after).toBeLessThan(WAVE_FRAMES);
+        }
+      })
+    );
   });
 });

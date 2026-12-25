@@ -36,7 +36,7 @@ function teleport(state: GameState, body: Box & { vy: number }, spot: Box, to: H
   Object.assign(body, { x: spot.x, y: spot.y, vy: -HOLE_POP_SPEED });
   launch(state, body, { x: Math.min(to.x, spot.x), y: spot.y, w: HOLE_W + body.w + 2, h: body.h });
   if (body !== state.player) return;
-  Object.assign(state.player, { ground: false, hang: 0, climb: undefined });
+  Object.assign(state.player, { ground: false, hang: 0, cling: 0, climb: undefined });
   const held = state.cubes.find(cube => cube.held);
   if (held) Object.assign(held, { x: body.x + body.w / 2 - held.w / 2, y: body.y - held.h - 2 });
 }

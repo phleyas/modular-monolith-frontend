@@ -5,12 +5,10 @@ type Key = keyof Input;
 type Side = 'left' | 'right';
 
 const SWIPE = 40;
-// swipe up hides the HUD, swipe down brings it back; short drags and taps change nothing
 export const swipeShowsHud = (fromY: number | undefined, toY: number) =>
   fromY === undefined || Math.abs(toY - fromY) < SWIPE ? undefined : toY > fromY;
 
 export const HUD_PEEK_MS = 3000;
-// on touch screens the HUD shows for a moment whenever `peek` changes, then gets out of the way
 export function usePeekingHud(peek: string) {
   const [shown, setShown] = useState(true);
   const [lastPeek, setLastPeek] = useState(peek);
@@ -36,14 +34,12 @@ const PAD: { key: Key; label: string; side: Side }[] = [
 ];
 const LABELS: Partial<Record<string, string>> = { drop: 'Drop', kick: 'Kick' };
 
-// on-screen buttons beside the game on touch screens; each one holds its input while a finger is on it
 export function TouchPad({
   side,
   actions = {},
   onInput,
 }: Readonly<{
   side: Side;
-  // what grab and attack would do if pressed now; the button names it
   actions?: { grab?: 'grab' | 'drop'; attack?: 'kick' | 'slash' };
   onInput: (key: Key, pressed: boolean) => void;
 }>) {

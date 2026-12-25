@@ -4,7 +4,6 @@ export function poly(ctx: CanvasRenderingContext2D, pts: readonly (readonly numb
   ctx.closePath();
 }
 
-// closed outline through the midpoints of pts, each corner rounded into a curve: soft cloth edges instead of spikes
 export function smoothPoly(ctx: CanvasRenderingContext2D, pts: readonly (readonly number[])[]) {
   const mid = (a: readonly number[], b: readonly number[]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const n = pts.length;

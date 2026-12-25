@@ -15,10 +15,8 @@ import { frontShare, sideWidth, wavePose } from '../data/wave';
 const leanOf = (hunch: number, dying?: ReturnType<typeof fallPose>) =>
   dying ? lerp(hunch, dying.hunch, dying.blend) : hunch;
 
-// torn strips hanging below each hem point, and how far each notch between them is ripped up
 const RAGS = { strips: [1.6, 2.8, 1, 2.2, 1.4, 0.6], notches: [0.7, 0.3, 1.1, 0.5, 0.8] };
 
-// simulated panel with a torn hem; returns its columns so the caller can add folds and trims
 function drawPanel(ctx: CanvasRenderingContext2D, shape: Shape, grid: Vec[], fill: string) {
   const { cols, rows } = shape;
   const at = (c: number, r: number) => grid[r * cols + c];
@@ -51,17 +49,14 @@ const strokePath = (ctx: CanvasRenderingContext2D, points: Vec[]) => {
   ctx.stroke();
 };
 
-// standing kicks and running slashes share the cooldown; a kick that leaves the ground just stops, never turns into a slash
 function attackOf(player: Player, cooldown: number) {
   if (cooldown <= 0) return { kick: undefined, swing: null };
   if (!isKicking(player)) return { kick: undefined, swing: swordPose(cooldown) };
   return { kick: player.ground ? kickPose(cooldown) : undefined, swing: null };
 }
 
-// the front view's sleeves are their own cloth, so they don't drag the side view's sleeves across the turn
 const frontCloth = new WeakMap<object, object>();
 
-// off-screen layers for the crossfade: each view is drawn whole, then blended, so neither shows its own hidden parts
 const layers: HTMLCanvasElement[] = [];
 function onLayer(
   ctx: CanvasRenderingContext2D,
@@ -104,12 +99,10 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, time: 
     target.restore();
   };
   if (front >= 1) return drawTurned(ctx);
-  // the side view keeps running under the turn so its cloth stays live
   onLayer(ctx, 0, 1 - front, side);
   onLayer(ctx, 1, front, drawTurned);
 }
 
-// width < 1 narrows the side view while the player turns toward the camera
 function drawSide(
   ctx: CanvasRenderingContext2D,
   player: Player,
@@ -120,7 +113,6 @@ function drawSide(
 ) {
   const air = !player.ground;
   const { kick, swing } = attackOf(player, cooldown);
-  // the stride already carries a running body forward; only a standing slash lunges the hips
   const hipShift = air ? 0 : (swing?.hip ?? 0) * (1 - player.walk);
   const walk = player.ground ? player.walk : 0;
   const speed = air ? Math.min(1, Math.abs(player.vx) / 3.5) : walk;
@@ -146,7 +138,8 @@ function drawSide(
 
   const stretch = air ? Math.min(0.08, Math.max(0, -player.vy) * 0.008) : 0;
   const shoulderY = 1 - impact * 0.06 + stretch;
-  const scaleX = (1 + impact * 0.04 - stretch * 0.6) * width;
+  const squashX = 1 + impact * 0.04 - stretch * 0.6;
+  const scaleX = squashX * width;
 
   const sleeve = { owner: player, time, facing: player.facing, world: ctx.getTransform().inverse() };
   ctx.save();
@@ -155,7 +148,7 @@ function drawSide(
   ctx.translate(hipShift, hipY);
 
   ctx.lineJoin = 'miter';
-  for (const leg of legs) drawLeg(ctx, leg);
+  for (const leg of legs) drawLeg(ctx, leg, { x: squashX, y: shoulderY });
 
   ctx.translate(0, torsoDip);
   const lean = leanOf(hunch, dying);
@@ -164,7 +157,6 @@ function drawSide(
   const hand = handOf(player, air);
   drawBackArm(ctx, swing, -3 - shoulderShift, armAngles(-1), hand, cooldown, sleeve);
 
-  // the cloak lives in world space; pinned points follow the body, the rest is simulated
   const sx = player.facing * SCALE * scaleX;
   const sy = SCALE * shoulderY;
   const [cos, sin] = [Math.cos(lean), Math.sin(lean)];
@@ -189,8 +181,6 @@ function drawSide(
     robe(ROBE.cols - 1).filter(({ y }) => y > -2)
   );
 
-  // green sash at the hips, its knotted tails hanging from the front and swinging with the robe
-  // a fast fall can drag the whole robe above the hips; the sash then sits on the top row
   const sashRow = Math.max(
     0,
     robe(0).findIndex(({ y }) => y > -1)
@@ -209,7 +199,6 @@ function drawSide(
 
   const cloakPoints = simulate(CLOAK);
   const cloak = drawPanel(ctx, CLOAK, cloakPoints, '#141d30');
-  // stitched patch over a tear, sewn onto the cloth so it moves with it
   const corner = (c: number, r: number) => cloakPoints[r * CLOAK.cols + c];
   const patch = [corner(1, 4), corner(2, 4), corner(2, 5), corner(1, 5)].map(({ x, y }, i, all) => {
     const mid = all.reduce((sum, point) => ({ x: sum.x + point.x / 4, y: sum.y + point.y / 4 }), { x: 0, y: 0 });
@@ -244,7 +233,6 @@ function drawSide(
   ctx.arc(3.6, -17.5, 0.9, 0, Math.PI * 2);
   ctx.fill();
 
-  // the robe's V collar, as the front view draws it: side-on its near half runs from the neck down the chest's front
   ctx.strokeStyle = '#6f8aa0';
   ctx.lineWidth = 0.6;
   strokePath(ctx, [
