@@ -64,6 +64,17 @@ const Overlay = ({ title, children }: Readonly<{ title: string; children: React.
   </div>
 );
 
+// moving on, or giving up after a loss, goes to the other player's level while they are on another one
+const nextLevel = (
+  follow: LevelDef | undefined,
+  onFollow: ((def: LevelDef) => void) | undefined,
+  onNext: (() => void) | undefined,
+  label: string
+) => {
+  if (follow && onFollow) return { label: 'Next level', go: () => onFollow(follow) };
+  return onNext && { label, go: onNext };
+};
+
 export function GameScreen({
   name,
   slot,
@@ -106,7 +117,7 @@ export function GameScreen({
     control.current.onNext = onNext;
     control.current.onFollow = onFollow;
   }, [control, onNext, onFollow]);
-  const follow = hud.follow && onFollow ? () => hud.follow && onFollow(hud.follow) : undefined;
+  const next = nextLevel(hud.follow, onFollow, onNext, nextLabel ?? (onSave ? 'New level' : 'Next level'));
   const canvas = useCallback(
     (canvas: HTMLCanvasElement | null) => startGame(slot, control.current)(canvas),
     [slot, control]
@@ -191,7 +202,7 @@ export function GameScreen({
             <Overlay title="Paused">
               <Button label="Resume" onClick={() => pause(false)} />
               <Button label="Restart level" onClick={reset} />
-              {follow && <Button label="Join other player" onClick={follow} />}
+              {next && <Button label={next.label} onClick={next.go} />}
               {onSave && <Button label="Save level" onClick={onSave} />}
               {onEdit && <Button label="Edit level" onClick={onEdit} />}
               <Button label="Levels list" onClick={onMenu} />
@@ -200,16 +211,12 @@ export function GameScreen({
           {!paused && hud.ended && (
             <Overlay title={won ? 'You win!' : 'Game over'}>
               <p className="mb-4 text-center text-gray-500 dark:text-gray-400">Score {hud.score}</p>
-              {won && follow && <Button label="Join other player" onClick={follow} />}
-              {won && !follow && onNext && (
-                <Button label={nextLabel ?? (onSave ? 'New level' : 'Next level')} onClick={onNext} />
-              )}
+              {(won || hud.follow) && next && <Button label={next.label} onClick={next.go} />}
               {won && onSave && <Button label="Save level" onClick={onSave} />}
               <Button label={won ? 'Play again' : 'Try again'} onClick={reset} />
-              {!won && follow && <Button label="Join other player" onClick={follow} />}
               <Button label="Levels list" onClick={onMenu} />
               <p className="text-center text-xs text-gray-500 pointer-coarse:hidden dark:text-gray-400">
-                Press <Kbd>Enter ↵</Kbd> to {won && (follow || onNext) ? 'continue' : 'restart'}
+                Press <Kbd>Enter ↵</Kbd> to {won && next ? 'continue' : 'restart'}
               </p>
             </Overlay>
           )}
