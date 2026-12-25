@@ -152,10 +152,11 @@ const id = (c: number, r: number) => c * (ROWS + 1) + r;
 function explore(open: Cave, from: Cell, blocked: (c: number) => boolean) {
   const seen = new Map<number, { cell: Cell; from?: Cell }>();
   const todo: { cell: Cell; from?: Cell }[] = [{ cell: fall(open, ...from) }];
-  for (let i = 0; i < todo.length; i++) {
-    const { cell } = todo[i];
+  // the queue grows while it is walked, which for...of follows
+  for (const step of todo) {
+    const { cell } = step;
     if (seen.has(id(...cell))) continue;
-    seen.set(id(...cell), todo[i]);
+    seen.set(id(...cell), step);
     const [c, r] = cell;
     for (const n of [c - 1, c + 1].filter(n => n >= 0 && n < open.length))
       todo.push(...moves(open, c, r, n, blocked).map(next => ({ cell: next, from: cell })));

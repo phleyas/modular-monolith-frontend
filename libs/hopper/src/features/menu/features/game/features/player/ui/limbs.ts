@@ -144,8 +144,9 @@ export function drawSleeve(
 
 // past ~0.4 rad the boot folds along the shin and hides behind the leg, so it looks shorter
 const ANKLE = { plantar: 0.4, dorsi: 0.75 };
+const UNSQUASHED = { x: 1, y: 1 };
 
-export function drawLeg(ctx: CanvasRenderingContext2D, { knee, foot, side, roll }: LegPose, squash = { x: 1, y: 1 }) {
+export function drawLeg(ctx: CanvasRenderingContext2D, { knee, foot, side, roll }: LegPose, squash = UNSQUASHED) {
   ctx.strokeStyle = side === -1 ? '#141d30' : '#253b33';
   ctx.lineCap = 'round';
   ctx.lineWidth = 7;
