@@ -69,7 +69,6 @@ describe('mass-spring cloak', () => {
     const owner = {};
     let y = 0;
     let vy = -10;
-    // arm straight up: forearm space x runs up the screen
     const pin = (local: Vec) => ({ x: local.y, y: y - local.x });
     let points: Vec[] = [];
     for (let t = 0; t <= 40; t++) {

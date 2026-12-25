@@ -3,7 +3,6 @@ import type { Box, GameState, Player } from '../../../../../../../shared/data/ty
 import { DRIFT, MOVERS } from '../../../../../../../shared/data/level';
 
 const DRIFT_SPEED = (2 * Math.PI) / 240;
-// eighths of a pixel: whole pixels made the platform stutter (moves of 1, 0, 1, 0...), and eighths stay exact in floats so riders' `===` contact checks still hold
 const SUBPIXEL = 8;
 const drift = (frame: number) => Math.round(DRIFT * SUBPIXEL * Math.sin(frame * DRIFT_SPEED)) / SUBPIXEL;
 

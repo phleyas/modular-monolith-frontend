@@ -18,7 +18,6 @@ const swordBox = (player: Player): Box => ({
   h: 14,
 });
 
-// boot at hip height, about one leg length ahead of the hip
 const kickBox = (player: Player): Box => ({
   x: player.facing > 0 ? player.x + player.w : player.x - 22,
   y: player.y + player.h - 30,
@@ -26,9 +25,7 @@ const kickBox = (player: Player): Box => ({
   h: 20,
 });
 
-// standing or walking players kick; running or airborne ones slash
 export const KICK_SPEED = 2;
-// how fast a struck cube starts sliding away
 export const KNOCK_SPEED = 6;
 export const attackOf = (player: Player) => (player.ground && Math.abs(player.vx) < KICK_SPEED ? 'kick' : 'slash');
 

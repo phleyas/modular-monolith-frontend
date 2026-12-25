@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { initialState, step } from '../game';
 import { ZONE_W } from '../../../../../shared/data/generate';
 import { groundPieces } from '../../../../../shared/data/level';
-import { GROUND, LEVEL_W } from '../../../../../shared/data/constants';
+import { GROUND, widthOf } from '../../../../../shared/data/constants';
 import type { GameState, Input } from '../../../../../shared/data/types';
 import { idle, seed, inputs } from '../../../../../test-helpers';
 
@@ -10,7 +10,7 @@ describe('cube puzzle', () => {
   const room = (levelSeed: number) => {
     const state = initialState(levelSeed);
     state.enemies = [];
-    state.platforms = groundPieces();
+    state.platforms = groundPieces([], widthOf(state));
     state.holes = [];
     state.plates[0].y = GROUND - state.plates[0].h;
     state.cubes.forEach((cube, i) => Object.assign(cube, { x: state.gate.x - 470 + i * 60, y: GROUND - cube.h }));
@@ -109,7 +109,7 @@ describe('cube puzzle', () => {
           step(state, i);
           for (const cube of state.cubes) {
             expect(cube.x).toBeGreaterThanOrEqual(state.gate.x - ZONE_W - 30);
-            expect(cube.x + cube.w).toBeLessThanOrEqual(LEVEL_W);
+            expect(cube.x + cube.w).toBeLessThanOrEqual(widthOf(state));
             expect(cube.y + cube.h).toBeLessThanOrEqual(GROUND);
           }
         }

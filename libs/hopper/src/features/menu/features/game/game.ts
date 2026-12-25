@@ -14,7 +14,7 @@ import {
   updateRun,
   updateWave,
 } from './features/player/data/rules';
-import { GROUND, LEVEL_H } from '../../../../shared/data/constants';
+import { GROUND, LEVEL_H, topOf, widthOf } from '../../../../shared/data/constants';
 import { overlaps } from '../../../../shared/data/rules';
 import type { Box, GameState, Input, Puzzle } from '../../../../shared/data/types';
 
@@ -26,7 +26,7 @@ export function step(state: GameState, input: Input, others: Target[] = []): voi
   const player = state.player;
   movePlatforms(state);
   updateRun(player, input);
-  stepX(player);
+  stepX(player, widthOf(state));
   updateCubes(
     state,
     input.grab,
@@ -92,10 +92,12 @@ export function initialState(seed = Math.floor(Math.random() * 2 ** 32), level =
     shelf: { ...PUZZLE.shelf, ...level.puzzle.shelf },
     holes: structuredClone(level.holes ?? []),
     grabbed: false,
-    gate: { ...PUZZLE.gate, x: level.puzzle.gateX },
+    gate: { ...PUZZLE.gate, x: level.puzzle.gateX, y: topOf(level), h: GROUND - topOf(level) },
     open: false,
     cooldown: 0,
     score: 0,
     status: 'play',
+    ...(level.w === undefined ? {} : { w: level.w }),
+    ...(level.top === undefined ? {} : { top: level.top }),
   };
 }

@@ -6,7 +6,6 @@ const level = () => {
   const slime = state.enemies[0];
   state.enemies = [slime];
   Object.assign(slime, { mode: 'patrol', alert: 0, timer: 999, dir: 1 });
-  // this player stands far away, out of the slime's sight
   Object.assign(state.player, { x: slime.x + 1500 });
   return { state, slime };
 };

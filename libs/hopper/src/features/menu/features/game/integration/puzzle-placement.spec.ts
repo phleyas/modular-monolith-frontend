@@ -3,6 +3,7 @@ import { isFloor } from '../../../../../shared/data/level';
 import { initialState } from '../game';
 import { PUZZLE_GAP, ZONE_W } from '../../../../../shared/data/generate';
 import { GROUND } from '../../../../../shared/data/constants';
+import { BAND } from '../../../../../shared/data/cave';
 import { overlaps } from '../../../../../shared/data/rules';
 import { seed } from '../../../../../test-helpers';
 
@@ -46,7 +47,9 @@ describe('puzzle placement', () => {
         expect(plates[1].y + plates[1].h).toBe(shelf.y);
         expect(overlaps(cubes[0], cubes[1])).toBe(false);
         for (const zoneCube of cubes) expect(overlaps(zoneCube, plates[0])).toBe(false);
-        const climbs = state.platforms.filter(platform => platform.kind !== 'ground');
+        const climbs = state.platforms.filter(
+          platform => platform.kind !== 'ground' && platform.y + platform.h > GROUND - BAND
+        );
         expect(climbs.every(platform => platform.x + platform.w < gate.x - ZONE_W || platform.x > gate.x + 100)).toBe(
           true
         );

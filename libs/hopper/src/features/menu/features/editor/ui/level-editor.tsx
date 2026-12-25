@@ -15,7 +15,7 @@ import {
   toDef,
 } from '../../../../../shared/data/level';
 import { generateLevel } from '../../../../../shared/data/generate';
-import { GROUND, LEVEL_W } from '../../../../../shared/data/constants';
+import { GROUND, topOf, widthOf } from '../../../../../shared/data/constants';
 import type { LevelDef } from '../../../../../shared/data/types';
 import { holeColor, STYLE } from '../../../../../shared/ui/colors';
 import { saveLevel } from '../../../../../shared/data/levels';
@@ -39,11 +39,12 @@ export function LevelEditor({
   const portalX = def.portalX ?? PORTAL_X;
   const portalY = def.portalY ?? GROUND;
   const key = def.key ?? PUZZLE.key;
+  const top = topOf(def);
 
   const drop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     const bounds = event.currentTarget.getBoundingClientRect();
-    const point = { x: (event.clientX - bounds.left) / SCALE, y: (event.clientY - bounds.top) / SCALE };
+    const point = { x: (event.clientX - bounds.left) / SCALE, y: (event.clientY - bounds.top) / SCALE + top };
     const target = placeFor(event.dataTransfer.getData('text/plain'));
     if (!target) return;
     setDef(level => {
@@ -74,7 +75,7 @@ export function LevelEditor({
   });
   const box = (x: number, y: number, w: number, h: number) => ({
     left: x * SCALE,
-    top: y * SCALE,
+    top: (y - top) * SCALE,
     width: w * SCALE,
     height: h * SCALE,
   });
@@ -152,8 +153,8 @@ export function LevelEditor({
             onDragOver={event => event.preventDefault()}
             onDrop={drop}
             className="relative select-none bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(to_bottom,#1b1646,#5b2f6e_70%,#e8728a)] bg-[length:32px_32px,32px_32px,100%_100%]"
-            style={{ width: LEVEL_W * SCALE, height: (GROUND + 30) * SCALE }}>
-            {groundPieces(def.pits).map(platform => (
+            style={{ width: widthOf(def) * SCALE, height: (GROUND + 30 - top) * SCALE }}>
+            {groundPieces(def.pits, def.w).map(platform => (
               <div
                 key={`f${platform.x}`}
                 className={`absolute ${PLATFORM}`}
@@ -198,7 +199,7 @@ export function LevelEditor({
               {...drag('move:gate')}
               title="Gate: drag sideways"
               className="absolute cursor-grab bg-slate-400"
-              style={box(puzzle.gateX, 0, 16, GROUND)}
+              style={box(puzzle.gateX, top, 16, GROUND - top)}
             />
             <div
               {...drag('move:key')}

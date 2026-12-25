@@ -1,4 +1,4 @@
-import { BODY } from '../data/body';
+import { BODY, SOLE } from '../data/body';
 import type { HandPose } from '../data/hands';
 import type { LegPose } from '../data/pose';
 import { lerp } from '../../../../../../../shared/data/rules';
@@ -85,22 +85,18 @@ export function drawArm(
   return { hx: handX, hy: handY, ex: eyeX, ey: elbowY };
 }
 
-// world space the cloth lives in: the canvas transform when drawPlayer started, inverted
 export type SleeveCloth = { owner: object; time: number; facing: number; world: DOMMatrix };
 
 const SLEEVE_REACH = BODY.foreArm + 2.5;
-// sleeve cloth in forearm space (x along the arm from the elbow, y across it): elbow ring and arm seam follow the arm,
-// both sides and the mouth hang free, so the wide sleeve drapes and trails like the cloak
 const sleeveShape = (key: string): Shape => ({
   key,
   cols: 4,
   rows: 3,
   rest: (c, r) => ({ x: (c / 3) * SLEEVE_REACH, y: (r - 1) * lerp(2.6, 5, c / 3) }),
-  pinned: (c, r) => c === 0 || (r === 1 && c <= 2),
-  keep: { pull: 0.4, reach: 2.5 },
+  pinned: (c, r) => c === 0 || (r === 1 && c === 1),
+  keep: { pull: 0.12, reach: 5 },
 });
 const SLEEVES = { front: sleeveShape('sleeve-front'), back: sleeveShape('sleeve-back') };
-// torn strip lengths at the three mouth points
 const SLEEVE_RAGS = [1.4, 1.8, 1.2];
 
 export function drawSleeve(
@@ -136,7 +132,6 @@ export function drawSleeve(
   ctx.fillStyle = color;
   smoothPoly(ctx, [...edge(0), ...mouth, ...edge(2).reverse()]);
   ctx.fill();
-  // worn green binding around the cuff
   ctx.strokeStyle = '#647f6c';
   ctx.lineWidth = 0.7;
   ctx.beginPath();
@@ -147,7 +142,10 @@ export function drawSleeve(
   ctx.stroke();
 }
 
-export function drawLeg(ctx: CanvasRenderingContext2D, { knee, foot, side, roll }: LegPose) {
+// past ~0.4 rad the boot folds along the shin and hides behind the leg, so it looks shorter
+const ANKLE = { plantar: 0.4, dorsi: 0.75 };
+
+export function drawLeg(ctx: CanvasRenderingContext2D, { knee, foot, side, roll }: LegPose, squash = { x: 1, y: 1 }) {
   ctx.strokeStyle = side === -1 ? '#141d30' : '#253b33';
   ctx.lineCap = 'round';
   ctx.lineWidth = 7;
@@ -160,31 +158,45 @@ export function drawLeg(ctx: CanvasRenderingContext2D, { knee, foot, side, roll 
   ctx.moveTo(knee.x, knee.y);
   ctx.lineTo(knee.x + (foot.x - knee.x) * 0.45, knee.y + (foot.y - knee.y) * 0.45);
   ctx.stroke();
+  ctx.lineCap = 'butt';
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(knee.x + (foot.x - knee.x) * 0.4, knee.y + (foot.y - knee.y) * 0.4);
   ctx.lineTo(foot.x, foot.y);
   ctx.stroke();
-  ctx.lineCap = 'butt';
+  // the shaft stays on the shin and only the foot bends, within what an ankle can, so the heel never hangs off the leg
+  const shin = Math.atan2(knee.x - foot.x, foot.y - knee.y);
+  const ankle = Math.min(ANKLE.plantar, Math.max(-ANKLE.dorsi, -roll - shin));
   ctx.save();
   ctx.translate(foot.x, foot.y);
-  ctx.rotate(-roll);
+  // boots keep their size through the body's jump stretch and landing squash
+  ctx.scale(1 / squash.x, 1 / squash.y);
+  ctx.rotate(shin);
   ctx.fillStyle = '#0d1c33';
   poly(ctx, [
-    [-2.6, -4.5],
-    [2.4, -4.5],
-    [3, -2.5],
-    [8.5, -0.8],
-    [8.5, 1.2],
-    [-3, 1.2],
+    [-2.1, -4.5],
+    [2.1, -4.5],
+    [2.1, -1],
+    [-2.1, -1],
+  ]);
+  ctx.fill();
+  ctx.rotate(ankle);
+  ctx.beginPath();
+  ctx.arc(0, -1, 2.1, 0, Math.PI * 2);
+  ctx.fill();
+  poly(ctx, [
+    [SOLE.heel, -1],
+    [2.4, -2.6],
+    [SOLE.toe, -0.8],
+    [SOLE.toe, SOLE.y],
+    [SOLE.heel, SOLE.y],
   ]);
   ctx.fill();
   ctx.fillStyle = '#7d97a8';
-  ctx.fillRect(-3, 0.2, 11.5, 1);
+  ctx.fillRect(SOLE.heel, 0.2, SOLE.toe - SOLE.heel, 1);
   ctx.restore();
 }
 
-// height: how far the feet are above the floor; the shadow shrinks and fades as the player rises
 export function drawShadow(ctx: CanvasRenderingContext2D, x: number, y: number, height: number) {
   const size = Math.max(0.4, 1 - height / 200);
   ctx.fillStyle = `rgba(0,0,0,${0.3 * size})`;

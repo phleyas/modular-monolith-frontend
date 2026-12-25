@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { initialState, step } from '../game';
-import { GROUND, LEVEL_W } from '../../../../../shared/data/constants';
+import { GROUND, widthOf } from '../../../../../shared/data/constants';
 import { overlaps } from '../../../../../shared/data/rules';
 import { idle, seed } from '../../../../../test-helpers';
 
@@ -16,7 +16,7 @@ describe('portal and key gem', () => {
         Object.assign(sealed.player, { x, y: sealed.portalY - sealed.player.h, ground: true });
         for (let frame = 0; frame < 30; frame++) step(sealed, { ...idle, right: true });
         expect(sealed.status).toBe('play');
-        expect(sealed.player.x).toBeGreaterThanOrEqual(Math.min(x + 1, LEVEL_W - sealed.player.w));
+        expect(sealed.player.x).toBeGreaterThanOrEqual(Math.min(x + 1, widthOf(sealed) - sealed.player.w));
 
         const open = initialState(levelSeed);
         open.enemies = [];

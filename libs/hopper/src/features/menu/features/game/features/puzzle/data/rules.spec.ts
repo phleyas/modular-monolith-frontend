@@ -1,7 +1,8 @@
-import { GROUND } from '../../../../../../../shared/data/constants';
+import fc from 'fast-check';
+import { GROUND, LEVEL_W } from '../../../../../../../shared/data/constants';
 import type { Box, GameState } from '../../../../../../../shared/data/types';
-import { isPushing } from '../../../../../../../shared/data/rules';
-import { grabAction, platesPressed, updateCubes } from './rules';
+import { isPushing, overlaps } from '../../../../../../../shared/data/rules';
+import { grabAction, MAX_HELD, platesPressed, updateCubes } from './rules';
 
 const box = (x: number, y: number, w = 28, h = 28): Box => ({ x, y, w, h });
 const stateWith = (cube: Box & { held?: boolean; vy?: number }, extra: Partial<GameState> = {}) =>
@@ -168,5 +169,54 @@ describe('puzzle rules', () => {
     expect(grabAction(state)).toBe('grab');
     updateCubes(state, true);
     expect(grabAction(state)).toBe('drop');
+  });
+
+  it('for any walking and grabbing, at most MAX_HELD cubes are held, stacked on the head, and free cubes stay in the level and out of solids', () => {
+    const step = fc.record({ vx: fc.constantFrom(-3, 0, 3), grab: fc.boolean() });
+    fc.assert(
+      fc.property(
+        fc.array(fc.integer({ min: 40, max: 600 }), { minLength: 1, maxLength: 4 }),
+        fc.array(step, { maxLength: 150 }),
+        (xs, steps) => {
+          const state = stateWith(box(xs[0], GROUND - 28));
+          for (const x of xs.slice(1)) state.cubes.push({ ...box(x, GROUND - 200), vy: 0, held: false });
+          for (const { vx, grab } of steps) {
+            Object.assign(state.player, { vx, x: Math.min(Math.max(state.player.x + vx, 0), 900) });
+            updateCubes(state, grab);
+            const held = state.cubes.filter(cube => cube.held).sort((a, b) => b.y - a.y);
+            expect(held.length).toBeLessThanOrEqual(MAX_HELD);
+            let top = state.player.y - 2;
+            for (const cube of held) {
+              expect(cube.y + cube.h).toBe(top);
+              top = cube.y;
+            }
+            for (const cube of state.cubes.filter(cube => !cube.held)) {
+              expect(cube.x).toBeGreaterThanOrEqual(0);
+              expect(cube.x + cube.w).toBeLessThanOrEqual(LEVEL_W);
+              expect(cube.y + cube.h).toBeLessThanOrEqual(GROUND);
+              expect(overlaps(cube, state.gate)).toBe(false);
+            }
+          }
+        }
+      )
+    );
+  });
+
+  it('grabAction is drop exactly when holding cubes and the next press would not pick one up', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 400 }), fc.integer({ min: 0, max: MAX_HELD + 1 }), (x, presses) => {
+        const state = stateWith(box(x, GROUND - 28));
+        state.cubes.push({ ...box(x + 10, GROUND - 28), vy: 0, held: false });
+        for (let i = 0; i < presses; i++) {
+          updateCubes(state, true);
+          updateCubes(state, false);
+        }
+        const held = state.cubes.filter(cube => cube.held).length;
+        const action = grabAction(state);
+        updateCubes(state, true);
+        const after = state.cubes.filter(cube => cube.held).length;
+        expect(action === 'drop').toBe(held > 0 && after <= held);
+      })
+    );
   });
 });

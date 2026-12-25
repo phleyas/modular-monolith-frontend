@@ -1,7 +1,8 @@
 import { GROUND } from '../../../../../../../../../shared/data/constants';
 import { isKicking, SWING } from '../../../../../../../../../shared/data/rules';
 import type { GameState } from '../../../../../../../../../shared/data/types';
-import { attackOf, swingSword } from './rules';
+import fc from 'fast-check';
+import { attackOf, KICK_SPEED, swingSword } from './rules';
 
 const world = (gap: number, facing = 1) => {
   const player = { x: 400, y: GROUND - 40, w: 24, h: 40, facing, ground: true, vx: 0 };
@@ -73,5 +74,34 @@ describe('combat rules', () => {
     expect(attackOf(state.player)).toBe('kick');
     state.player.vx = 3.5;
     expect(attackOf(state.player)).toBe('slash');
+  });
+
+  it('kicks exactly when on the ground and slower than KICK_SPEED, either way', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -10, max: 10, noNaN: true }), fc.boolean(), (vx, ground) => {
+        const { state } = world(10);
+        Object.assign(state.player, { vx, ground });
+        expect(attackOf(state.player)).toBe(ground && Math.abs(vx) < KICK_SPEED ? 'kick' : 'slash');
+      })
+    );
+  });
+
+  it('for any presses, the cooldown never passes SWING * 2, a slime dies at most once, and score is 50 per kill', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 120 }),
+        fc.constantFrom(1, -1),
+        fc.array(fc.boolean(), { maxLength: 100 }),
+        (gap, facing, presses) => {
+          const { state, enemy } = world(gap, facing);
+          for (const press of presses) {
+            swingSword(state, press);
+            expect(state.cooldown).toBeLessThanOrEqual(SWING * 2);
+          }
+          expect(state.score).toBe(enemy.dead ? 50 : 0);
+          if (!presses.includes(true)) expect(enemy.dead).toBe(false);
+        }
+      )
+    );
   });
 });

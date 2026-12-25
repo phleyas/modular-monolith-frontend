@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import { step } from './game';
 import { attackOf } from './features/player/data/rules';
 import { grabAction } from './features/puzzle/data/rules';
-import { isPushing, slideOf } from '../../../../shared/data/rules';
+import { isPushing, overlaps, slideOf } from '../../../../shared/data/rules';
 import type { GameState, Input, LevelDef, Platform, Player } from '../../../../shared/data/types';
 import { ATTACK, GRAB, JUMP, LEFT, MENU, RIGHT, WAVE } from './features/controls/input';
 import { listenToKeys } from './features/controls/keyboard';
@@ -23,13 +23,9 @@ import {
 } from './multiplayer';
 
 const STEP_MS = 1000 / 60;
-// 60 steps a second; the world goes out 20 times a second, each player every step so its animation runs smooth
 const WORLD_EVERY = 3;
-// heard from the other player this recently before opening a level: they were already playing together
-const TOGETHER_MS = 5000;
-// when this tab last heard from the other player, kept across levels
-let heard = 0;
-// the level goes out once a second, so the other player learns where to follow
+// the level the other player was last heard on, kept across levels
+let peerLevel: string | undefined;
 const LEVEL_EVERY = 60;
 const indicesOf = <T>(items: T[], was: boolean[], now: (item: T) => boolean) =>
   items.flatMap((item, i) => (now(item) && !was[i] ? [i] : []));
@@ -37,7 +33,6 @@ const MAX_STEPS = 5;
 const JITTER_MS = 1;
 
 export const stepsDue = (behind: number, frameMs: number) => {
-  // a frame within a millisecond of whole steps counts as exactly that: screens run a hair off 60 Hz, and the drift otherwise piles up into a skipped then doubled step
   const whole = Math.round(frameMs / STEP_MS) * STEP_MS;
   const snapped = Math.abs(frameMs - whole) < JITTER_MS ? whole : frameMs;
   const capped = Math.min(behind + snapped, MAX_STEPS * STEP_MS);
@@ -64,21 +59,34 @@ export type Hud = {
   score: number;
   hearts: number;
   goal: number;
-  // what the touch buttons would do if pressed now
+  done: number;
+  total: number;
   grab?: 'grab' | 'drop';
   attack?: 'kick' | 'slash';
   hz?: number;
-  // the other player's level, while it differs from this one, so this player can follow onto it
   follow?: LevelDef;
 };
 
+// each plate, the gem and the portal is a goal; the plates and the gem can be done in any order, so: how many are
+// done, out of how many, and the nearest one still to do
+export const goalOf = (state: Pick<GameState, 'open' | 'key' | 'plates' | 'cubes' | 'player' | 'status'>) => {
+  const { player } = state;
+  const away = (box: { x: number; y: number }) => Math.hypot(box.x - player.x, box.y - player.y);
+  const pressed = (plate: GameState['plates'][number]) =>
+    state.open || state.cubes.some(cube => !cube.held && overlaps(cube, plate));
+  const left = [
+    ...state.plates.filter(plate => !pressed(plate)).map(plate => ({ goal: 0, away: away(plate) })),
+    ...(state.key.got ? [] : [{ goal: 1, away: away(state.key) }]),
+  ].sort((a, b) => a.away - b.away);
+  const total = state.plates.length + 2;
+  return { goal: left[0]?.goal ?? 2, done: total - 1 - left.length + Number(state.status === 'win'), total };
+};
+
 const RATE_SAMPLES = 30;
-// the browser never says the refresh rate; the median gap between frames does, unbothered by the odd slow frame
 export const refreshRate = (gapsMs: number[]) => {
   const sorted = [...gapsMs].sort((a, b) => a - b);
   return Math.round(1000 / sorted[Math.floor(sorted.length / 2)]);
 };
-// above 60 Hz some refreshes fall between game steps; draw those in between instead of repeating the last step
 const INTERPOLATE_ABOVE_HZ = 65;
 const TELEPORT = 60;
 
@@ -95,7 +103,6 @@ export interface Control {
   paused: boolean;
   onHud?: (hud: Hud) => void;
   onNext?: () => void;
-  // join the other player's level, when it is a different one
   onFollow?: (def: LevelDef) => void;
   onPause?: (paused: boolean) => void;
   touch?: Partial<Record<keyof Input, boolean>>;
@@ -121,7 +128,6 @@ const snapshot = (state: GameState) => ({
   y: state.player.y,
 });
 
-// kills and pickups, from this player's step or the other player's message
 function worldEffects(state: GameState, before: ReturnType<typeof snapshot>, particles: Particle[]) {
   let shake = 0;
   state.enemies.forEach((enemy, i) => {
@@ -171,44 +177,38 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     let lastPositions: [Moved, number, number][] = [];
     const particles: Particle[] = [];
     const level = slot.def.id;
-    // shortcut: two players who join within a message's latency may both lead for a moment; fine for a game
     let since = Date.now();
     let relayHost = true;
-    // when the other player came to this level, by this clock
     let peerSince: number | undefined;
     const leading = () => leads(since, peerSince, relayHost);
-    // the other player's level while it differs from this one
     let peerDef: LevelDef | undefined;
     const opened = Date.now();
-    let together = opened - heard < TOGETHER_MS;
-    // the other player, one object kept for the whole run so its drawing caches hold
+    // the other player's level when this one opened: if they stay on it (say, retrying), this player doesn't go back
+    const left = peerLevel;
+    let followed = false;
     let other: Player | undefined;
     let otherCooldown = 0;
-    // playing someone else's world: never saved over this level's own save, and the first one brings a newcomer in
     let borrowed = false;
     let moves = { got: [] as number[], killed: [] as number[], key: false };
-    // cubes this player just moved, kept where it put them until the leader's world agrees
     const mine = new Map<number, number>();
-    // every relay notice means the other player came, went or swapped roles; their ghost returns with their next move
     const onRelay = (message: RelayMessage) => {
       other = undefined;
       peerSince = undefined;
       if (message._tag === 'role') relayHost = message.host;
-      else if (!message.here) peerDef = undefined;
+      else if (!message.here) peerDef = peerLevel = undefined;
+    };
+    const onLevel = (message: Extract<PeerMessage, { _tag: 'level' }>) => {
+      peerDef = message.def.id === level ? undefined : message.def;
+      // both moved on, or just met: whoever opened their level last goes to the other's
+      const moved = peerDef && peerDef.id !== left;
+      if (moved && !followed && control.onFollow && !leads(opened, Date.now() - message.opened, relayHost)) {
+        followed = true;
+        control.onFollow(message.def);
+      }
     };
     const onPeer = (message: PeerMessage) => {
-      heard = Date.now();
-      if (message._tag === 'level') {
-        peerDef = message.def.id === level ? undefined : message.def;
-        // players who just met (a newcomer, or back after a while away) meet on the level opened first; players
-        // already together only cross over on a win or by choice, so one who died stays and tries again
-        if (peerDef && !together && control.onFollow && !leads(opened, Date.now() - message.opened, relayHost)) {
-          together = true;
-          control.onFollow(peerDef);
-        }
-        return;
-      }
-      // on another level the other player is not here: no ghost, and its world and moves are not this level's
+      peerLevel = message._tag === 'level' ? message.def.id : message.level;
+      if (message._tag === 'level') return onLevel(message);
       if (message.level !== level) {
         other = undefined;
         peerSince = undefined;
@@ -216,15 +216,12 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       }
       peerDef = undefined;
       if (message._tag === 'world') {
-        // a leader that died or won stands still; the other plays on in its own copy until it plays again
         if (leading() || message.state.status !== 'play') return;
-        // back in a level it already plays (a dropped link, or the leader left and came back) it keeps its own player
         if (borrowed) {
           const was = snapshot(state);
           applyWorld(state, message.state, mine);
           shake = Math.max(shake, worldEffects(state, was, particles));
         } else {
-          // a newcomer starts at the level's start, with full hearts and no points, not where the leader stands
           const cubes = message.state.cubes.map(cube => ({ ...cube, held: false }));
           merge(state, { ...message.state, player: slot.fresh().player, cubes, cooldown: 0, score: 0, status: 'play' });
           platform = undefined;
@@ -250,14 +247,12 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       else down.delete(code);
       if (pressed && MENU.includes(code)) return pause(control, !control.paused);
       if (!pressed || code !== 'Enter' || state.status === 'play' || control.paused) return;
-      // a winner moves on to the other player's level when there is one
       if (state.status === 'win' && peerDef && control.onFollow) return control.onFollow(peerDef);
       if (state.status === 'win' && control.onNext) return control.onNext();
       state = slot.fresh();
       platform = undefined;
       save = true;
       borrowed = false;
-      // a retry joins the level anew, so it never wipes the world of someone still playing it
       since = Date.now();
     });
 
@@ -286,7 +281,6 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       moves.got.push(...indicesOf(state.coins, before.got, gem => gem.got));
       moves.killed.push(...indicesOf(state.enemies, before.dead, enemy => enemy.dead));
       moves.key ||= state.key.got && !before.key;
-      // cubes this player moved: carried, put down, pushed, or knocked sliding by its own sword
       const cubes = state.cubes.flatMap((cube, i) =>
         cube.held || before.held[i] || (cube.x !== before.cubeX[i] && (isPushing(state.player) || slideOf(cube) !== 0))
           ? [{ i, cube }]
@@ -327,7 +321,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         ended,
         score: state.score,
         hearts: state.player.hearts,
-        goal: state.key.got ? 2 : Number(state.open),
+        ...goalOf(state),
         grab: grabAction(state),
         attack: attackOf(state.player),
         hz,

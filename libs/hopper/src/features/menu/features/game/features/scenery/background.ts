@@ -20,16 +20,17 @@ const PUFFS = [
   [8, 0, 18],
 ];
 
-export function drawBackground(ctx: CanvasRenderingContext2D, cam: number, camY: number, time: number) {
-  const sky = ctx.createLinearGradient(0, -camY, 0, LEVEL_H - camY);
+export function drawBackground(ctx: CanvasRenderingContext2D, cam: number, camY: number, time: number, top = 0) {
+  const sky = ctx.createLinearGradient(0, top - camY, 0, LEVEL_H - camY);
   sky.addColorStop(0, '#1c2640');
   sky.addColorStop(0.7, '#6f86a6');
   sky.addColorStop(1, '#dcc2b4');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, H);
 
-  const height = Math.min(1, camY / (LEVEL_H - H));
-  const climbed = LEVEL_H - H - camY;
+  const height = Math.min(1, (camY - top) / (LEVEL_H - top - H));
+  // parallax spans the default height, so taller levels don't scroll the moon and hills off screen
+  const climbed = (LEVEL_H - H) * (1 - height);
   for (const star of STARS) {
     ctx.fillStyle = `rgba(255,255,255,${(0.2 + 0.7 * (1 - height)) * (0.5 + 0.5 * Math.sin(time / 30 + star.x))})`;
     ctx.fillRect(star.x, star.y + climbed * 0.05, star.r * 2, star.r * 2);
@@ -43,7 +44,6 @@ export function drawBackground(ctx: CanvasRenderingContext2D, cam: number, camY:
   ctx.shadowBlur = 0;
 
   const hillY = GROUND - (LEVEL_H - H) + climbed * 0.7;
-  // a pale far ridge behind dark near hills, so the layers separate against the sky
   ctx.fillStyle = '#a5b5bf';
   for (let i = -1; i < 8; i++) {
     const hillX = i * 300 - ((cam * 0.15) % 300);

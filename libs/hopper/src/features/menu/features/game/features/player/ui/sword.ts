@@ -58,7 +58,6 @@ export function drawScabbard(ctx: CanvasRenderingContext2D, swing: SwordPose, ti
   ctx.restore();
 }
 
-// wrapped grip and guard, drawn over the fist so the sword reads as held; angle 0 points forward
 function drawHilt(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number) {
   ctx.save();
   ctx.translate(x, y);
@@ -126,7 +125,6 @@ export function drawSword(
   ctx.save();
   ctx.translate(swing.hand.x, swing.hand.y);
   ctx.rotate(-hunch);
-  // the grip runs back from the guard; sheathed it lies along the scabbard
   drawHilt(ctx, 0, 0, swing.d > 0.05 ? Math.atan2(tip[1] - swing.hand.y, tip[0] - swing.hand.x) : Math.PI - 0.12);
   ctx.restore();
 }

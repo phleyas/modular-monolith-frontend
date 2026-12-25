@@ -4,7 +4,6 @@ const TEAL = { glow: '#7de2d1', faces: ['#e6fffb', '#a6f0e4', '#7de2d1', '#4fb8a
 const GOLD = { glow: '#ffd166', faces: ['#fff6d6', '#ffe08a', '#ffd166', '#e0a63a'], edge: '#a8741c' };
 const GIRDLE = -0.3;
 const OUTLINE = [-0.55, -1, 0.55, -1, 1, GIRDLE, 0, 1, -1, GIRDLE];
-// table, crown and pavilion facets, as [shade index, points] in a unit box
 const FACETS: [number, number[]][] = [
   [0, [-0.55, -1, 0.55, -1, 0.3, GIRDLE, -0.3, GIRDLE]],
   [1, [-0.55, -1, -0.3, GIRDLE, -1, GIRDLE]],
@@ -29,7 +28,6 @@ function drawCutGem(
 ) {
   ctx.save();
   ctx.translate(x, y);
-  // spinning squashes the width and mirrors the facets, so the lit side swaps as it turns
   ctx.scale((spin < 0 ? -1 : 1) * (0.3 + 0.7 * Math.abs(spin)) * size, size);
   ctx.fillStyle = look.glow;
   ctx.shadowColor = look.glow;

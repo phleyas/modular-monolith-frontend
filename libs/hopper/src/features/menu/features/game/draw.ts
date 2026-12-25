@@ -1,4 +1,4 @@
-import { LEVEL_H, LEVEL_W } from '../../../../shared/data/constants';
+import { LEVEL_H, topOf, widthOf } from '../../../../shared/data/constants';
 import type { GameState, Player } from '../../../../shared/data/types';
 import { H, W } from '../../../../shared/ui/constants';
 import { drawBackground, drawVignette } from './features/scenery/background';
@@ -29,13 +29,10 @@ const views = new WeakMap<object, View>();
 const CAMERA_EDGE = 70;
 const LOOK_AHEAD = 60;
 const LOOK_EASE = 0.025;
-// hurt: pulse the player's opacity about twice a second instead of hard-blinking 7.5 times a second
 const HURT_PULSE = (2 * Math.PI) / 30;
 const ENTER_FRAMES = 75;
 const hurtAlpha = (player: Player) => (player.hurt > 0 ? 0.65 + 0.35 * Math.cos(player.hurt * HURT_PULSE) : 1);
-// the other player shows see-through, so whose hero is whose stays clear
 const OTHER_ALPHA = 0.55;
-// covers shadows, glows, bobbing and screen shake that reach past an object's box
 const CULL_MARGIN = 64;
 
 export const nearView =
@@ -45,8 +42,8 @@ export const nearView =
 
 const viewOf = (state: GameState) => {
   const player = state.player;
-  const camX = Math.max(0, Math.min(player.x - 280 + player.facing * LOOK_AHEAD, LEVEL_W - W));
-  const camY = Math.max(0, Math.min(player.y + player.h / 2 - H * 0.6, LEVEL_H - H));
+  const camX = Math.max(0, Math.min(player.x - 280 + player.facing * LOOK_AHEAD, widthOf(state) - W));
+  const camY = Math.max(topOf(state), Math.min(player.y + player.h / 2 - H * 0.6, LEVEL_H - H));
   const view = views.get(state) ?? {
     cam: camX,
     camY,
@@ -62,14 +59,12 @@ const viewOf = (state: GameState) => {
   return view;
 };
 
-// once per game step, so camera easing and the death and win animations run at the same speed on any screen
 export function advanceView(state: GameState) {
   const player = state.player;
   const view = viewOf(state);
-  const centred = Math.max(0, Math.min(player.y + player.h / 2 - H * 0.6, LEVEL_H - H));
-  // the look-ahead swings slowly on a turn, so the whole screen glides rather than lurching
+  const centred = Math.max(topOf(state), Math.min(player.y + player.h / 2 - H * 0.6, LEVEL_H - H));
   view.look += (player.facing * LOOK_AHEAD - view.look) * LOOK_EASE;
-  const target = Math.max(0, Math.min(player.x - 280 + view.look, LEVEL_W - W));
+  const target = Math.max(0, Math.min(player.x - 280 + view.look, widthOf(state) - W));
   const onScreenY = player.y - view.camY;
   if (player.ground || player.hang || onScreenY < CAMERA_EDGE || onScreenY + player.h > H - CAMERA_EDGE)
     view.goalY = centred;
@@ -85,7 +80,6 @@ export function advanceView(state: GameState) {
   return view.end > 0;
 }
 
-// alpha: how far between the last two game steps this screen refresh falls, 1 = the latest step
 export function draw(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -106,7 +100,7 @@ export function draw(
   ctx.fillRect(0, 0, W, H);
   ctx.save();
   ctx.translate(shakeX, shakeY);
-  drawBackground(ctx, cam, camY, time);
+  drawBackground(ctx, cam, camY, time, topOf(state));
 
   ctx.save();
   ctx.translate(-cam, -camY);
@@ -147,7 +141,6 @@ export function draw(
   }
 }
 
-// the shadow stays on the surface under the player while it jumps; none over a pit
 function drawFloorShadow(ctx: CanvasRenderingContext2D, state: GameState, player: Player) {
   const surfaces = [...state.platforms, state.shelf, ...state.cubes.filter(cube => !cube.held)];
   const floor = floorBelow(player, surfaces);

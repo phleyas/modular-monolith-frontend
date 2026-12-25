@@ -1,7 +1,6 @@
 import { drawPlayer } from './player';
 import type { Player } from '../../../../../../../shared/data/types';
 
-// jsdom has no canvas: a stub context that tracks only the transform drawPlayer reads back
 class Matrix {
   constructor(
     readonly a = 1,

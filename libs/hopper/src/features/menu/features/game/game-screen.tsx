@@ -40,11 +40,10 @@ export type GameScreenProps = {
   nextLabel?: string;
   onSave?: () => void;
   onEdit?: () => void;
-  // join the other player's level
   onFollow?: (def: LevelDef) => void;
 };
 
-const GOALS = ['Put a cube on both plates (E to grab)', 'Take the golden gem', 'Enter the portal'];
+const GOALS = ['Put a cube on each plate (E to grab)', 'Take the golden gem', 'Enter the portal'];
 const Pill = ({ children }: Readonly<{ children: React.ReactNode }>) => (
   <div className="rounded-lg bg-gray-900/60 px-2 py-1 text-xs font-semibold text-white backdrop-blur-sm sm:px-3 sm:py-1.5 sm:text-sm">
     {children}
@@ -64,7 +63,6 @@ const Overlay = ({ title, children }: Readonly<{ title: string; children: React.
   </div>
 );
 
-// moving on, or giving up after a loss, goes to the other player's level while they are on another one
 const nextLevel = (
   follow: LevelDef | undefined,
   onFollow: ((def: LevelDef) => void) | undefined,
@@ -88,8 +86,16 @@ export function GameScreen({
   const [run, setRun] = useState(0);
   const [paused, setPaused] = useState(false);
   const swipeStart = useRef<number | undefined>(undefined);
-  const [hud, setHud] = useState<Hud>({ status: 'play', ended: false, score: 0, hearts: MAX_HEARTS, goal: 0 });
-  const [hudShown, setHudShown] = usePeekingHud(`${run}:${hud.goal}:${hud.hearts}`);
+  const [hud, setHud] = useState<Hud>({
+    status: 'play',
+    ended: false,
+    score: 0,
+    hearts: MAX_HEARTS,
+    goal: 0,
+    done: 0,
+    total: 0,
+  });
+  const [hudShown, setHudShown] = usePeekingHud(`${run}:${hud.done}:${hud.hearts}`);
   const control = useRef<Control>({ paused: false, onHud: setHud, onPause: setPaused, touch: {} });
   const pause = (isPaused: boolean) => pauseGame(control.current, isPaused);
   const press = useCallback(
@@ -99,11 +105,9 @@ export function GameScreen({
     [control]
   );
   useEffect(() => {
-    // the game is hidden while a phone is upright, so it must not keep running unseen
     const upright = window.matchMedia?.('(pointer: coarse) and (orientation: portrait)');
     if (!upright) return;
     if (upright.matches) pauseGame(control.current, true);
-    // turning back sideways starts the level over rather than dropping the player mid-jump
     const turned = async () => {
       if (upright.matches) return pauseGame(control.current, true);
       await storage.runPromise(resetGame(slot));
@@ -168,7 +172,7 @@ export function GameScreen({
               {hud.hz && <Pill>{hud.hz} Hz</Pill>}
               <Pill>
                 <span className="text-amber-300">
-                  {Math.min(hud.goal + 1, GOALS.length)}/{GOALS.length}
+                  {hud.done}/{hud.total}
                 </span>
                 <span className="hidden sm:inline"> {GOALS[hud.goal]}</span>
               </Pill>

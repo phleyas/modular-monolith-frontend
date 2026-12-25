@@ -7,7 +7,6 @@ const subs = dir =>
 const tree = dir => [dir, ...subs(dir).flatMap(tree)];
 const all = [`${SRC}/features/menu`, `${SRC}/shared`].flatMap(tree);
 
-// a feature may import its own sub-features, never its siblings; data never imports ui
 const zones = all.flatMap(dir => [
   ...subs(dir).flatMap(child =>
     subs(child).flatMap(grandchild =>
