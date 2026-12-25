@@ -3,32 +3,40 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Input, LevelDef } from '../../../../shared/data/types';
 import { H, W, WIDE } from '../../../../shared/ui/constants';
 import { pause as pauseGame, runGame, type Control, type Hud } from './run-game';
+import { attachWorld } from './draw';
 import { MAX_HEARTS } from './features/player/data/rules';
 import { resetGame, type Slot } from './save';
 import { storage } from '../../../../shared/data/storage';
 import { swipeShowsHud, TouchPad, usePeekingHud } from './features/controls/touch-pad';
 import { KEY_HELP } from './features/controls/input';
+import { createWorld, type World } from './features/scenery/world';
 const TOUCH_FULLSCREEN =
   'pointer-coarse:fixed pointer-coarse:inset-0 pointer-coarse:z-[60] pointer-coarse:justify-center pointer-coarse:bg-black pointer-coarse:p-0';
 
-const fitCanvas = (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => {
+const fitCanvas = (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, world?: World) => {
   canvas.width = Math.max(W, Math.round(canvas.clientWidth * window.devicePixelRatio));
   canvas.height = Math.round((canvas.width * H) / W);
   const scale = canvas.width / W;
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  world?.resize(canvas.width, canvas.height);
 };
 
+// the 3D world renders into the canvas just before this one; without WebGL the 2D layer draws everything
 const startGame = (slot: Slot, control: Control) => (canvas: HTMLCanvasElement | null) => {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  fitCanvas(canvas, ctx);
-  const resize = new ResizeObserver(() => fitCanvas(canvas, ctx));
+  const under = canvas.previousElementSibling;
+  const world = under instanceof HTMLCanvasElement ? createWorld(under) : undefined;
+  if (world) attachWorld(ctx, world);
+  fitCanvas(canvas, ctx, world);
+  const resize = new ResizeObserver(() => fitCanvas(canvas, ctx, world));
   resize.observe(canvas);
   const fiber = storage.runFork(runGame(ctx, slot, control));
   return () => {
     resize.disconnect();
     fiber.interruptUnsafe();
+    world?.dispose();
   };
 };
 
@@ -149,10 +157,11 @@ export function GameScreen({
       <div className="flex w-full items-center justify-center pointer-coarse:portrait:hidden">
         {!paused && !hud.ended && <TouchPad side="left" onInput={press} />}
         <div className={`relative min-w-0 ${WIDE} pointer-coarse:max-w-[calc(100dvh*16/9)]`}>
+          <canvas key={`world-${run}`} aria-hidden className="absolute inset-0 aspect-video w-full rounded-lg" />
           <canvas
             key={run}
             ref={canvas}
-            className="aspect-video w-full touch-none rounded-lg"
+            className="relative aspect-video w-full touch-none rounded-lg"
             onPointerDown={event => {
               if (event.pointerType !== 'mouse') swipeStart.current = event.clientY;
             }}

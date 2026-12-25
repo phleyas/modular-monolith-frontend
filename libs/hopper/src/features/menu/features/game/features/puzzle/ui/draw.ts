@@ -21,10 +21,11 @@ function drawCube(ctx: CanvasRenderingContext2D, box: Box, color: string, time: 
   ctx.shadowBlur = 0;
 }
 
-export function drawPuzzle(ctx: CanvasRenderingContext2D, state: GameState, time: number) {
+// `solids`: the shelf and cubes too, unless the 3D world draws them
+export function drawPuzzle(ctx: CanvasRenderingContext2D, state: GameState, time: number, solids = true) {
   const { plates, gate, cubes, open } = state;
   const color = open ? '#7de2d1' : '#ff9d3d';
-  drawPlatform(ctx, state.shelf, time);
+  if (solids) drawPlatform(ctx, state.shelf, time);
   const pressed = plates.map(plate => cubes.some(cube => !cube.held && overlaps(cube, plate)));
   plates.forEach((plate, i) => {
     ctx.fillStyle = '#23262b';
@@ -77,5 +78,5 @@ export function drawPuzzle(ctx: CanvasRenderingContext2D, state: GameState, time
     ctx.fillStyle = 'rgba(255,230,180,0.8)';
     for (let y = gate.y + ((time * 2) % 24); y < GROUND - 8; y += 24) ctx.fillRect(gate.x + 3, y, gate.w - 6, 2);
   }
-  for (const puzzleCube of cubes) drawCube(ctx, puzzleCube, color, time);
+  if (solids) for (const puzzleCube of cubes) drawCube(ctx, puzzleCube, color, time);
 }
