@@ -1,7 +1,7 @@
 import { Schema } from 'effect';
 import { initialState } from './game';
 import { isKicking, isPushing, waveOf } from '../../../../shared/data/rules';
-import { applyGuest, applyWorld, dropped, merge, PeerMessage, poseOf, setPose } from './multiplayer';
+import { applyGuest, applyWorld, claim, merge, PeerMessage, poseOf, setPose } from './multiplayer';
 
 const world = () => {
   const state = initialState(3);
@@ -85,7 +85,7 @@ describe('applyWorld', () => {
     const state = initialState(3);
     state.cubes[0].x = 300;
     const mine = new Map<number, number>();
-    dropped(mine, 0);
+    claim(mine, 0);
     const stale = world();
     stale.cubes[0].x = 120;
     applyWorld(state, stale, mine);
@@ -102,7 +102,7 @@ describe('applyWorld', () => {
     const state = initialState(3);
     state.cubes[0].x = 300;
     const mine = new Map<number, number>();
-    dropped(mine, 0);
+    claim(mine, 0);
     const stale = world();
     stale.cubes[0].x = 120;
     for (let i = 0; i < 25; i++) applyWorld(state, stale, mine);
@@ -120,7 +120,7 @@ describe('applyGuest', () => {
     cubes: [],
   };
 
-  it('moves the cubes the guest carries or dropped, but not one the host holds', () => {
+  it('moves the cubes the guest carries or claim, but not one the host holds', () => {
     const state = initialState(3);
     state.cubes[1].held = true;
     const carried = { ...state.cubes[0], x: 500, held: true };

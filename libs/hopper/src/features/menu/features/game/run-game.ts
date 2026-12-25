@@ -2,6 +2,7 @@ import { Effect } from 'effect';
 import { step } from './game';
 import { attackOf, MAX_HEARTS } from './features/player/data/rules';
 import { grabAction } from './features/puzzle/data/rules';
+import { isPushing, slideOf } from '../../../../shared/data/rules';
 import type { GameState, Input, Platform, Player } from '../../../../shared/data/types';
 import { ATTACK, GRAB, JUMP, LEFT, MENU, RIGHT, WAVE } from './features/controls/input';
 import { listenToKeys } from './features/controls/keyboard';
@@ -11,8 +12,8 @@ import { burst, dust, Particle, updateParticles } from './features/scenery/parti
 import {
   applyGuest,
   applyWorld,
+  claim,
   connect,
-  dropped,
   merge,
   poseOf,
   setPose,
@@ -101,6 +102,7 @@ const snapshot = (state: GameState) => ({
   score: state.score,
   key: state.key.got,
   held: state.cubes.map(cube => cube.held),
+  cubeX: state.cubes.map(cube => cube.x),
   ground: state.player.ground,
   vy: state.player.vy,
   hurt: state.player.hurt,
@@ -158,7 +160,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     // playing someone else's world: never saved over this level's own save, and the first one brings a newcomer in
     let borrowed = false;
     let moves = { got: [] as number[], killed: [] as number[], key: false };
-    // cubes this guest just put down, kept where it put them until the host's world agrees
+    // cubes this guest just moved, kept where it put them until the host's world agrees
     const mine = new Map<number, number>();
     // every relay notice means the other player came, went or swapped roles; their ghost returns with their next move
     const onRelay = (message: RelayMessage) => {
@@ -226,8 +228,15 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       moves.got.push(...indicesOf(state.coins, before.got, gem => gem.got));
       moves.killed.push(...indicesOf(state.enemies, before.dead, enemy => enemy.dead));
       moves.key ||= state.key.got && !before.key;
-      const cubes = state.cubes.flatMap((cube, i) => (cube.held || before.held[i] ? [{ i, cube }] : []));
-      state.cubes.forEach((cube, i) => before.held[i] && !cube.held && dropped(mine, i));
+      // cubes this player moved: carried, put down, pushed, or knocked sliding by its own sword
+      const cubes = state.cubes.flatMap((cube, i) =>
+        cube.held ||
+        before.held[i] ||
+        (cube.x !== before.cubeX[i] && (isPushing(state.player) || slideOf(cube) !== 0))
+          ? [{ i, cube }]
+          : []
+      );
+      for (const { i } of cubes) claim(mine, i);
       link.send({
         _tag: 'player',
         player: state.player,

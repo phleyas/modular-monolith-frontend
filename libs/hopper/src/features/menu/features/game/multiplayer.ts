@@ -31,7 +31,7 @@ export const PeerMessage = Schema.Union([
     got: Indices,
     killed: Indices,
     key: Schema.Boolean,
-    // the cubes this player carries or just put down, by index
+    // the cubes this player carries or just moved, by index
     cubes: Schema.Array(Schema.Struct({ i: Schema.Int, cube: Cube })),
   }),
   Schema.TaggedStruct('world', { state: GameState }),
@@ -96,10 +96,10 @@ export function setPose(player: Player, { kick, wave, push }: { kick: boolean; w
 const HEARD_PX = 2;
 // shortcut: after this many host worlds (~1 s) the host's copy wins even if it never matched, e.g. a cube that fell differently
 const HEARD_WITHIN = 20;
-export const dropped = (mine: Map<number, number>, i: number) => mine.set(i, HEARD_WITHIN);
+export const claim = (mine: Map<number, number>, i: number) => mine.set(i, HEARD_WITHIN);
 
 // the guest takes the host's world but keeps its own player (and so its hearts), sword, points and win or loss
-// `mine` counts down, per cube the guest just put down, how long it keeps its own copy until the host's world agrees
+// `mine` counts down, per cube the guest just moved, how long it keeps its own copy until the host's world agrees
 export function applyWorld(state: GameState, world: GameState, mine = new Map<number, number>()) {
   const { player, cooldown, grabbed, score, status } = state;
   // what the guest took stays taken until the host hears of it, so it can't be taken twice
@@ -129,7 +129,7 @@ export function applyGuest(state: GameState, moves: Moves) {
   for (const i of moves.got) if (state.coins[i]) state.coins[i].got = true;
   if (moves.key) state.key.got = true;
   for (const i of moves.killed) if (state.enemies[i]) state.enemies[i].dead = true;
-  // the guest moves the cubes it carries; one the host holds stays the host's
+  // the guest moves the cubes it carries, pushes or knocks; one the host holds stays the host's
   for (const { i, cube } of moves.cubes)
     if (state.cubes[i] && !state.cubes[i].held) Object.assign(state.cubes[i], cube, { held: false });
 }
