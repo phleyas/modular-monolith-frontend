@@ -201,7 +201,9 @@ export function GameScreen({
             <Overlay title={won ? 'You win!' : 'Game over'}>
               <p className="mb-4 text-center text-gray-500 dark:text-gray-400">Score {hud.score}</p>
               {won && follow && <Button label="Join other player" onClick={follow} />}
-              {won && onNext && <Button label={nextLabel ?? (onSave ? 'New level' : 'Next level')} onClick={onNext} />}
+              {won && !follow && onNext && (
+                <Button label={nextLabel ?? (onSave ? 'New level' : 'Next level')} onClick={onNext} />
+              )}
               {won && onSave && <Button label="Save level" onClick={onSave} />}
               <Button label={won ? 'Play again' : 'Try again'} onClick={reset} />
               {!won && follow && <Button label="Join other player" onClick={follow} />}

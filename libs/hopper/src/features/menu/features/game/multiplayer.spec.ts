@@ -170,7 +170,11 @@ it('round-trips world and level messages through JSON', () => {
   const decode = Schema.decodeSync(Schema.fromJsonString(PeerMessage));
   const message = { _tag: 'world' as const, level: 'a', state: world() };
   expect(decode(JSON.stringify(message))).toEqual(message);
-  const level = { _tag: 'level' as const, def: { id: 'a', name: 'A', platforms: [], gems: [], slimeXs: [] } };
+  const level = {
+    _tag: 'level' as const,
+    opened: 5,
+    def: { id: 'a', name: 'A', platforms: [], gems: [], slimeXs: [] },
+  };
   expect(decode(JSON.stringify(level))).toEqual(level);
 });
 

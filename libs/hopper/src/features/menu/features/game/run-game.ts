@@ -25,6 +25,10 @@ import {
 const STEP_MS = 1000 / 60;
 // 60 steps a second; the world goes out 20 times a second, each player every step so its animation runs smooth
 const WORLD_EVERY = 3;
+// heard from the other player this recently before opening a level: they were already playing together
+const TOGETHER_MS = 5000;
+// when this tab last heard from the other player, kept across levels
+let heard = 0;
 // the level goes out once a second, so the other player learns where to follow
 const LEVEL_EVERY = 60;
 const indicesOf = <T>(items: T[], was: boolean[], now: (item: T) => boolean) =>
@@ -175,6 +179,8 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     const leading = () => leads(since, peerSince, relayHost);
     // the other player's level while it differs from this one
     let peerDef: LevelDef | undefined;
+    const opened = Date.now();
+    let together = opened - heard < TOGETHER_MS;
     // the other player, one object kept for the whole run so its drawing caches hold
     let other: Player | undefined;
     let otherCooldown = 0;
@@ -191,8 +197,15 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       else if (!message.here) peerDef = undefined;
     };
     const onPeer = (message: PeerMessage) => {
+      heard = Date.now();
       if (message._tag === 'level') {
         peerDef = message.def.id === level ? undefined : message.def;
+        // players who just met (a newcomer, or back after a while away) meet on the level opened first; players
+        // already together only cross over on a win or by choice, so one who died stays and tries again
+        if (peerDef && !together && control.onFollow && !leads(opened, Date.now() - message.opened, relayHost)) {
+          together = true;
+          control.onFollow(peerDef);
+        }
         return;
       }
       // on another level the other player is not here: no ghost, and its world and moves are not this level's
@@ -292,7 +305,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       });
       moves = { got: [], killed: [], key: false };
       if (leading() && time % WORLD_EVERY === 0) link.send({ _tag: 'world', level, state });
-      if (time % LEVEL_EVERY === 0) link.send({ _tag: 'level', def: slot.def });
+      if (time % LEVEL_EVERY === 0) link.send({ _tag: 'level', def: slot.def, opened: Date.now() - opened });
       const player = state.player;
       const standingOn = player.ground
         ? [...state.platforms, state.shelf].find(

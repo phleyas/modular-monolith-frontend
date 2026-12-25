@@ -39,8 +39,8 @@ export const PeerMessage = Schema.Union([
     cubes: Schema.Array(Schema.Struct({ i: Schema.Int, cube: Cube })),
   }),
   Schema.TaggedStruct('world', { level: Schema.String, state: GameState }),
-  // the whole level, so the other player can follow onto it
-  Schema.TaggedStruct('level', { def: LevelDef }),
+  // the whole level, so the other player can follow onto it; `opened` is how long ago the sender opened it, in ms
+  Schema.TaggedStruct('level', { def: LevelDef, opened: Schema.Finite }),
 ]);
 export type PeerMessage = typeof PeerMessage.Type;
 type Moves = Extract<PeerMessage, { _tag: 'player' }>;
