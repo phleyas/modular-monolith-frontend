@@ -27,7 +27,11 @@ export function step(state: GameState, input: Input, others: Target[] = []): voi
   movePlatforms(state);
   updateRun(player, input);
   stepX(player);
-  updateCubes(state, input.grab);
+  updateCubes(
+    state,
+    input.grab,
+    others.map(other => other.player)
+  );
   collidePlayer(state, input);
   if (platesPressed(state)) state.open = true;
   swingSword(state, input.attack);
