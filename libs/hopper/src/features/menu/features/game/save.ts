@@ -7,20 +7,24 @@ import { slotKey } from '../../../../shared/data/storage';
 
 export interface Slot {
   readonly key: string;
+  readonly def: LevelDef;
   readonly fresh: () => GameState;
 }
 export const draftSlot = (def: LevelDef): Slot => ({
   key: 'hopper:save',
+  def,
   fresh: () => initialState(0, customLevel(def)),
 });
 export const levelSlot = (def: LevelDef): Slot => ({
   key: slotKey(def.id),
+  def,
   fresh: () => initialState(0, customLevel(def)),
 });
 
 const RANDOM = 'hopper:random';
 export const randomSlot = (def: LevelDef): Slot => ({
   key: `${RANDOM}:save`,
+  def,
   fresh: () => initialState(0, customLevel(def)),
 });
 

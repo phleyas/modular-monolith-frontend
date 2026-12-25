@@ -41,7 +41,7 @@ const showRows = (
 
 const levelName = ({ at, random, draft }: Extract<Screen, { t: 'play' }>, levels: Row[]) => {
   if (at !== undefined) return levels[at].def.name;
-  if (random) return 'Random level';
+  if (random) return draft?.name || 'Random level';
   return draft?.name || 'Untitled level';
 };
 
@@ -81,6 +81,13 @@ export function HopperMenu() {
     if (!name) return;
     if ((await runStored(saveLevel({ ...draft, name }), window.alert)).ok) menu();
   };
+  // onto the other player's level, fresh; one in this list keeps its own save, any other plays as this player's
+  // random level, so both get the same title and buttons
+  const follow = async (def: LevelDef) => {
+    const at = levels.findIndex(row => row.def.id === def.id);
+    if (at >= 0) return restart(at);
+    if ((await runStored(startRandom(def), setError)).ok) resumeRandom(def);
+  };
 
   if (screen.t === 'play') {
     const { draft, random, at } = screen;
@@ -96,6 +103,7 @@ export function HopperMenu() {
         nextLabel={lastLevel ? 'Random level' : undefined}
         onSave={draft && (() => keep(draft))}
         onEdit={draft && (() => setScreen({ t: 'edit', def: draft }))}
+        onFollow={follow}
       />
     );
   }

@@ -3,7 +3,7 @@ import { step } from './game';
 import { attackOf } from './features/player/data/rules';
 import { grabAction } from './features/puzzle/data/rules';
 import { isPushing, slideOf } from '../../../../shared/data/rules';
-import type { GameState, Input, Platform, Player } from '../../../../shared/data/types';
+import type { GameState, Input, LevelDef, Platform, Player } from '../../../../shared/data/types';
 import { ATTACK, GRAB, JUMP, LEFT, MENU, RIGHT, WAVE } from './features/controls/input';
 import { listenToKeys } from './features/controls/keyboard';
 import { advanceView, draw } from './draw';
@@ -14,6 +14,7 @@ import {
   applyWorld,
   claim,
   connect,
+  leads,
   merge,
   poseOf,
   setPose,
@@ -24,6 +25,12 @@ import {
 const STEP_MS = 1000 / 60;
 // 60 steps a second; the world goes out 20 times a second, each player every step so its animation runs smooth
 const WORLD_EVERY = 3;
+// heard from the other player this recently before opening a level: they were already playing together
+const TOGETHER_MS = 5000;
+// when this tab last heard from the other player, kept across levels
+let heard = 0;
+// the level goes out once a second, so the other player learns where to follow
+const LEVEL_EVERY = 60;
 const indicesOf = <T>(items: T[], was: boolean[], now: (item: T) => boolean) =>
   items.flatMap((item, i) => (now(item) && !was[i] ? [i] : []));
 const MAX_STEPS = 5;
@@ -61,6 +68,8 @@ export type Hud = {
   grab?: 'grab' | 'drop';
   attack?: 'kick' | 'slash';
   hz?: number;
+  // the other player's level, while it differs from this one, so this player can follow onto it
+  follow?: LevelDef;
 };
 
 const RATE_SAMPLES = 30;
@@ -86,6 +95,8 @@ export interface Control {
   paused: boolean;
   onHud?: (hud: Hud) => void;
   onNext?: () => void;
+  // join the other player's level, when it is a different one
+  onFollow?: (def: LevelDef) => void;
   onPause?: (paused: boolean) => void;
   touch?: Partial<Record<keyof Input, boolean>>;
 }
@@ -159,32 +170,61 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     let hz = 60;
     let lastPositions: [Moved, number, number][] = [];
     const particles: Particle[] = [];
-    let host = true;
+    const level = slot.def.id;
+    // shortcut: two players who join within a message's latency may both lead for a moment; fine for a game
+    let since = Date.now();
+    let relayHost = true;
+    // when the other player came to this level, by this clock
+    let peerSince: number | undefined;
+    const leading = () => leads(since, peerSince, relayHost);
+    // the other player's level while it differs from this one
+    let peerDef: LevelDef | undefined;
+    const opened = Date.now();
+    let together = opened - heard < TOGETHER_MS;
     // the other player, one object kept for the whole run so its drawing caches hold
     let other: Player | undefined;
     let otherCooldown = 0;
     // playing someone else's world: never saved over this level's own save, and the first one brings a newcomer in
     let borrowed = false;
     let moves = { got: [] as number[], killed: [] as number[], key: false };
-    // cubes this guest just moved, kept where it put them until the host's world agrees
+    // cubes this player just moved, kept where it put them until the leader's world agrees
     const mine = new Map<number, number>();
     // every relay notice means the other player came, went or swapped roles; their ghost returns with their next move
     const onRelay = (message: RelayMessage) => {
       other = undefined;
-      if (message._tag !== 'role') return;
-      host = message.host;
+      peerSince = undefined;
+      if (message._tag === 'role') relayHost = message.host;
+      else if (!message.here) peerDef = undefined;
     };
     const onPeer = (message: PeerMessage) => {
+      heard = Date.now();
+      if (message._tag === 'level') {
+        peerDef = message.def.id === level ? undefined : message.def;
+        // players who just met (a newcomer, or back after a while away) meet on the level opened first; players
+        // already together only cross over on a win or by choice, so one who died stays and tries again
+        if (peerDef && !together && control.onFollow && !leads(opened, Date.now() - message.opened, relayHost)) {
+          together = true;
+          control.onFollow(peerDef);
+        }
+        return;
+      }
+      // on another level the other player is not here: no ghost, and its world and moves are not this level's
+      if (message.level !== level) {
+        other = undefined;
+        peerSince = undefined;
+        return;
+      }
+      peerDef = undefined;
       if (message._tag === 'world') {
-        // a host that died or won stands still; the guest plays on in its own copy until the host plays again
-        if (host || message.state.status !== 'play') return;
-        // back in a level it already plays (a dropped link, or the host left and came back) it keeps its own player
+        // a leader that died or won stands still; the other plays on in its own copy until it plays again
+        if (leading() || message.state.status !== 'play') return;
+        // back in a level it already plays (a dropped link, or the leader left and came back) it keeps its own player
         if (borrowed) {
           const was = snapshot(state);
           applyWorld(state, message.state, mine);
           shake = Math.max(shake, worldEffects(state, was, particles));
         } else {
-          // a newcomer starts at the level's start, with full hearts and no points, not where the host stands
+          // a newcomer starts at the level's start, with full hearts and no points, not where the leader stands
           const cubes = message.state.cubes.map(cube => ({ ...cube, held: false }));
           merge(state, { ...message.state, player: slot.fresh().player, cubes, cooldown: 0, score: 0, status: 'play' });
           platform = undefined;
@@ -194,8 +234,9 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       }
       other = merge(other ?? { ...message.player }, message.player);
       otherCooldown = message.cooldown;
+      peerSince = Date.now() - message.played;
       setPose(other, message);
-      if (host) {
+      if (leading()) {
         const was = snapshot(state);
         applyGuest(state, message);
         shake = Math.max(shake, worldEffects(state, was, particles));
@@ -209,11 +250,15 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       else down.delete(code);
       if (pressed && MENU.includes(code)) return pause(control, !control.paused);
       if (!pressed || code !== 'Enter' || state.status === 'play' || control.paused) return;
+      // a winner moves on to the other player's level when there is one
+      if (state.status === 'win' && peerDef && control.onFollow) return control.onFollow(peerDef);
       if (state.status === 'win' && control.onNext) return control.onNext();
       state = slot.fresh();
       platform = undefined;
       save = true;
       borrowed = false;
+      // a retry joins the level anew, so it never wipes the world of someone still playing it
+      since = Date.now();
     });
 
     const advance = () => {
@@ -250,6 +295,8 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       for (const { i } of cubes) claim(mine, i);
       link.send({
         _tag: 'player',
+        level,
+        played: Date.now() - since,
         player: state.player,
         cooldown: state.cooldown,
         ...poseOf(state.player),
@@ -257,7 +304,8 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         cubes,
       });
       moves = { got: [], killed: [], key: false };
-      if (host && time % WORLD_EVERY === 0) link.send({ _tag: 'world', state });
+      if (leading() && time % WORLD_EVERY === 0) link.send({ _tag: 'world', level, state });
+      if (time % LEVEL_EVERY === 0) link.send({ _tag: 'level', def: slot.def, opened: Date.now() - opened });
       const player = state.player;
       const standingOn = player.ground
         ? [...state.platforms, state.shelf].find(
@@ -283,6 +331,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         grab: grabAction(state),
         attack: attackOf(state.player),
         hz,
+        follow: peerDef,
       };
       const hudText = JSON.stringify(hud);
       if (hudText !== shown) {

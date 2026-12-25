@@ -10,7 +10,7 @@ import {
   stopPushing,
   waveOf,
 } from '../../../../shared/data/rules';
-import { Cube, GameState, Player } from '../../../../shared/data/types';
+import { Cube, GameState, LevelDef, Player } from '../../../../shared/data/types';
 
 const API =
   import.meta.env.VITE_API_BASE_URL ??
@@ -19,9 +19,13 @@ const CLIENT = 'hopper:client';
 const RETRY_MS = 3000;
 
 const Indices = Schema.Array(Schema.Int);
-// between players, as text; each sends its own player every step, the host also sends the world
+// between players, as text; each sends its own player every step and its level once a second, the leader also
+// sends the world; `level` is the sender's level id, so players on different levels leave each other alone
 export const PeerMessage = Schema.Union([
   Schema.TaggedStruct('player', {
+    level: Schema.String,
+    // how long the sender has played this level, in ms; an age rather than a time, so clocks need not agree
+    played: Schema.Finite,
     player: Player,
     cooldown: Schema.Finite,
     // the pose state the game keeps outside the player, so the other player's kicks, waves and pushes show
@@ -34,7 +38,9 @@ export const PeerMessage = Schema.Union([
     // the cubes this player carries or just moved, by index
     cubes: Schema.Array(Schema.Struct({ i: Schema.Int, cube: Cube })),
   }),
-  Schema.TaggedStruct('world', { state: GameState }),
+  Schema.TaggedStruct('world', { level: Schema.String, state: GameState }),
+  // the whole level, so the other player can follow onto it; `opened` is how long ago the sender opened it, in ms
+  Schema.TaggedStruct('level', { def: LevelDef, opened: Schema.Finite }),
 ]);
 export type PeerMessage = typeof PeerMessage.Type;
 type Moves = Extract<PeerMessage, { _tag: 'player' }>;
@@ -133,6 +139,10 @@ export function applyGuest(state: GameState, moves: Moves) {
   for (const { i, cube } of moves.cubes)
     if (state.cubes[i] && !state.cubes[i].held) Object.assign(state.cubes[i], cube, { held: false });
 }
+
+// whoever came to the level first leads it and shares its world; the relay's role only breaks a tie
+export const leads = (mySince: number, theirSince: number | undefined, relayHost: boolean) =>
+  theirSince === undefined || mySince < theirSince || (mySince === theirSince && relayHost);
 
 export const connect = (onRelay: (message: RelayMessage) => void, onPeer: (message: PeerMessage) => void) =>
   Effect.acquireRelease(
