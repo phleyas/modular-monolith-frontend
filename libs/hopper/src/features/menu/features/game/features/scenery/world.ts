@@ -21,7 +21,9 @@ const DEPTH: Partial<Record<PlatformKind, number>> = { rock: 120, ground: 120, s
 const WALL_Z = -(DEPTH.rock ?? 0);
 const CAP = 4;
 const BEVEL = 6;
-const BACKDROP_SCALE = 2;
+const BACKDROP_SCALE = 1;
+// the flat toon look holds up when upscaled, and fill rate is what slows weaker GPUs on big screens
+const MAX_RENDER_W = 1600;
 const SHADOW_SPAN = { w: 1100, h: 800 };
 const SUN = new THREE.Vector3(-260, 520, 900);
 // teal haze in the hollows
@@ -99,7 +101,7 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
   scene.add(sky);
   const moon = new THREE.DirectionalLight('#ffe2b0', 2);
   moon.castShadow = true;
-  moon.shadow.mapSize.set(2048, 2048);
+  moon.shadow.mapSize.set(1024, 1024);
   moon.shadow.bias = -0.0006;
   Object.assign(moon.shadow.camera, {
     left: -SHADOW_SPAN.w / 2,
@@ -372,8 +374,9 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
   return {
     render,
     resize: (width, height) => {
-      renderer.setSize(width, height, false);
-      composer.setSize(width, height);
+      const scale = Math.min(1, MAX_RENDER_W / width);
+      renderer.setSize(Math.round(width * scale), Math.round(height * scale), false);
+      composer.setSize(Math.round(width * scale), Math.round(height * scale));
     },
     dispose: () => {
       scene.traverse(part => (part as THREE.Mesh).geometry?.dispose());
