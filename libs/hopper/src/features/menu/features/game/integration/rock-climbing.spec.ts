@@ -1,5 +1,6 @@
 import { start, idle } from '../../../../../test-helpers';
 import { initialState, step } from '../game';
+import { caveLevel } from '../../../../../shared/data/generate';
 import { GROUND } from '../../../../../shared/data/constants';
 import type { Platform } from '../../../../../shared/data/types';
 
@@ -55,9 +56,9 @@ describe('rock climbing', () => {
     expect(state.player.cling ?? 0).toBe(0);
   });
 
-  it('random levels are wider and taller than the built-in size, and are caves of rock', () => {
+  it('cave levels are wider and taller than the built-in size, and are caves of rock', () => {
     for (let seed = 0; seed < 30; seed++) {
-      const state = initialState(seed);
+      const state = initialState(seed, caveLevel(seed));
       expect(state.w).toBeGreaterThan(4800);
       expect(state.top).toBeLessThan(0);
       expect(state.platforms.filter(platform => platform.kind === 'rock').length).toBeGreaterThan(40);

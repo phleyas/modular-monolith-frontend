@@ -1,4 +1,4 @@
-import { GROUND } from './constants';
+import { GROUND, LEVEL_W as OPEN_W } from './constants';
 import type { Hole, Pit, Platform, Puzzle } from './types';
 import {
   BLOCK,
@@ -11,6 +11,7 @@ import {
   PUZZLE,
   SHELF_Y,
   SLIME_H,
+  PORTAL_H,
   PORTAL_W,
   MOVERS,
 } from './level';
@@ -29,6 +30,12 @@ import {
   ROWS,
 } from './cave';
 
+const MIN_TOP = 80;
+const MAX_RISE = 80;
+const MAX_DROP = 100;
+const MAX_GAP = 110;
+const CLIMB_PEAK = 400;
+const WANDER = 90;
 const COLS = 75;
 export const RANDOM_SIZE = { w: COLS * CELL.w, top: CAVE_TOP };
 const LEVEL_W = RANDOM_SIZE.w;
@@ -52,6 +59,7 @@ const PLATE_H = PUZZLE.plates[0].h;
 const SHELF_STAND = 30;
 const RUN_UP = 80;
 const SHIFT = { min: -1400, max: LEVEL_W - 3600 };
+const OPEN_SHIFT = { min: -1400, max: OPEN_W - 3600 };
 export const PUZZLE_GAP = 90;
 const MIN_GAP = PUZZLE_GAP;
 const HEADROOM = 60;
@@ -141,6 +149,55 @@ function floorFeatures(
 function patrol(random: () => number, from: number, to: number, slimes: Level['slimes'], fits: (x: number) => boolean) {
   for (let slimeX = from + random() * 300; slimeX < to; slimeX += 450 + random() * 450)
     if (fits(Math.round(slimeX))) slimes.push({ x: Math.round(slimeX), y: GROUND - SLIME_H });
+}
+
+function climb(random: () => number, from: number, to: number, platforms: Platform[], gems: Level['gems']) {
+  let x = from;
+  let prevTop = GROUND;
+  const peak = CLIMB_PEAK * (0.8 + random() * 0.6);
+  const humps = 1 + Math.floor(random() * 3);
+  while (x < to) {
+    const walkway = random() < 0.15 && x + 20 * BLOCK < to;
+    const kindInfo = walkway ? KINDS[3] : pickKind(random());
+    const blocks = walkway ? [10, 20] : kindInfo.blocks;
+    const w = (blocks[0] + Math.floor(random() * (blocks[1] - blocks[0] + 1))) * BLOCK;
+    const wave = Math.abs(Math.sin((Math.PI * humps * (x - from)) / (to - from)));
+    const wanted = GROUND - 90 - peak * wave + (random() - 0.5) * 2 * WANDER;
+    const step = Math.min(MAX_DROP, Math.max(-MAX_RISE, wanted - prevTop));
+    const top = Math.round(Math.min(GROUND - 90, Math.max(MIN_TOP, prevTop + step)));
+    platforms.push({ x: Math.round(x), y: top, w, h: kindInfo.h, kind: kindInfo.kind });
+    if (random() < 0.5) gems.push({ x: Math.round(x + w / 2 - 8), y: top - 30 });
+    x += w + 50 + random() * (MAX_GAP - 50);
+    prevTop = top;
+  }
+}
+
+function spotIn(
+  random: () => number,
+  solid: Platform[],
+  floor: Platform[],
+  [from, to]: readonly [number, number],
+  [w, h]: readonly [number, number],
+  avoid: Spot[]
+) {
+  const fits = (x: number, y: number) =>
+    ![...solid, ...avoid].some(obstacle =>
+      hit({ x: x - 24, y: y - h - HEADROOM, w: w + 48, h: h + HEADROOM }, obstacle)
+    );
+  const raised = solid
+    .filter(
+      platform => !MOVERS[platform.kind] && platform.w >= w && platform.x >= from && platform.x + platform.w <= to
+    )
+    .map(platform => ({ x: Math.round(platform.x + random() * (platform.w - w)), y: platform.y }))
+    .filter(spot => fits(spot.x, spot.y));
+  const ground = grid(from, to - w)
+    .filter(x => floor.some(platform => platform.x <= x && x + w <= platform.x + platform.w))
+    .map(x => ({ x, y: GROUND }))
+    .filter(spot => fits(spot.x, spot.y));
+  const list = random() < 0.5 && raised.length ? raised : ground;
+  const anySpot = [...raised, ...ground];
+  if (!anySpot.length && solid.length) return spotIn(random, [], floor, [from, to], [w, h], avoid);
+  return list.length ? list[Math.floor(random() * list.length)] : anySpot[0];
 }
 
 function fetchSpots(random: () => number, solid: Platform[], before: number) {
@@ -274,7 +331,11 @@ function floorGems(random: () => number, c: number, r: number) {
   return Array.from({ length: count }, (_, k) => ({ x: Math.round(x + k * GEM_GAP), y }));
 }
 
-export function generateLevel(seed: number): Level {
+// half the random levels are caves to climb through, half the open-air layout without climbing
+export const isCave = (seed: number) => seededRandom(~seed)() < 0.5;
+export const generateLevel = (seed: number): Level => (isCave(seed) ? caveLevel(seed) : openLevel(seed));
+
+export function caveLevel(seed: number): Level {
   const random = seededRandom(seed);
   const dx = Math.round((SHIFT.min + random() * (SHIFT.max - SHIFT.min)) / 8) * 8;
   const { puzzle, pedestal } = randomPuzzle(random);
@@ -386,6 +447,99 @@ export function generateLevel(seed: number): Level {
   slimes.push(...caveSlimes(random, open, paths, goals, portalGuarded));
   return {
     ...RANDOM_SIZE,
+    platforms: [...floor, ...solid],
+    gems: clear,
+    slimes,
+    ...finale,
+    puzzle: { ...finale.puzzle, cubes },
+    key,
+    portalX: portal.x,
+    portalY: portal.y,
+    holes,
+    pits,
+  };
+}
+
+// the open-air layout: humps of floating platforms over the ground, at the built-in size
+export function openLevel(seed: number): Level {
+  const random = seededRandom(seed);
+  const dx = Math.round((OPEN_SHIFT.min + random() * (OPEN_SHIFT.max - OPEN_SHIFT.min)) / 8) * 8;
+  const { puzzle, pedestal } = randomPuzzle(random);
+  const finale = finaleAt(dx, puzzle);
+  const zone = ZONE.from + dx;
+  const gate = finale.puzzle.gateX;
+  const solid: Platform[] = [];
+  const gems: Level['gems'] = [];
+  climb(random, 200 + random() * 100, zone - 240, solid, gems);
+  climb(random, gate + 140, OPEN_W - 380, solid, gems);
+  const starts = solid.filter(
+    (platform, i, platforms) => i === 0 || platform.x - platforms[i - 1].x - platforms[i - 1].w > 200
+  );
+  const front = [150, zone - 20] as const;
+  const behind = [gate + 40, OPEN_W - 10] as const;
+  const { pits, blocks } = floorFeatures(
+    random,
+    [
+      [SPAWN_CLEAR, zone - 40],
+      [gate + 60, OPEN_W],
+    ],
+    [
+      ...starts.map(platform => ({ x: platform.x - 140, w: 160 })),
+      ...solid
+        .filter(platform => platform.y + platform.h > GROUND - 230)
+        .map(platform => ({ x: platform.x - 40, w: platform.w + 80 })),
+    ]
+  );
+  if (pedestal) solid.push({ ...pedestal, x: pedestal.x + dx });
+  solid.push(...blocks);
+  const floor = groundPieces(pits);
+  const standsOnFloor = (x: number, w: number) =>
+    floor.some(platform => platform.x <= x && x + w <= platform.x + platform.w) &&
+    !blocks.some(platform => acrossX({ x, w }, platform));
+  const pick = pickOf(random);
+  const spare = fetchSpots(random, solid, zone - 40);
+  const cubes = finale.puzzle.cubes.map(defaultSpot => {
+    const away = random() < 0.4 ? pick(spare) : undefined;
+    if (away) spare.splice(spare.indexOf(away), 1);
+    return away ?? defaultSpot;
+  });
+  const boxes = cubes.map(spot => ({ ...spot, w: CUBE, h: CUBE }));
+  const slimes: Level['slimes'] = [];
+  const slimeFits = (x: number) => standsOnFloor(x - 20, 64);
+  patrol(random, 450, zone - 60, slimes, slimeFits);
+  patrol(random, gate + 200, OPEN_W - 180, slimes, slimeFits);
+  for (const solidPlatform of solid)
+    if (solidPlatform.w >= 256 && solidPlatform.kind !== 'ground')
+      slimes.push({ x: Math.round(solidPlatform.x + solidPlatform.w / 2), y: solidPlatform.y - SLIME_H });
+  const keyBehind = random() < 0.5;
+  const [portalArea, keyArea] = keyBehind ? [random() < 0.5 ? front : behind, behind] : [behind, front];
+  const portal = spotIn(random, solid, floor, portalArea, [PORTAL_W, PORTAL_H], boxes);
+  const door = { x: portal.x, y: portal.y - PORTAL_H, w: PORTAL_W, h: PORTAL_H };
+  const spot = spotIn(random, solid, floor, keyArea, [20, 40], [door, ...boxes]);
+  const key = { x: spot.x, y: spot.y - 40 };
+  const near = (gem: { x: number; y: number }, box: Spot) => hit({ x: gem.x - 12, y: gem.y - 12, w: 40, h: 40 }, box);
+  const clear = gems.filter(gem => !near(gem, { ...key, w: 20, h: 20 }) && !boxes.some(box => near(gem, box)));
+  const keepOut = [
+    ...starts.map(platform => ({ x: platform.x - 140, w: 160 })),
+    ...solid
+      .filter(platform => platform.y + platform.h > GROUND - 50)
+      .map(platform => ({ x: platform.x - 60, w: platform.w + 120 })),
+    ...pits.map(pit => ({ x: pit.x - 60, w: pit.w + 120 })),
+    ...boxes.map(box => ({ x: box.x - 40, w: CUBE + 80 })),
+    { x: key.x - 60, w: 140 },
+    { x: portal.x - 60, w: PORTAL_W + 120 },
+  ];
+  const holes = randomHoles(
+    random,
+    [
+      [500, zone - 80],
+      [gate + 80, OPEN_W - 90],
+    ],
+    keepOut,
+    floor,
+    solid
+  );
+  return {
     platforms: [...floor, ...solid],
     gems: clear,
     slimes,
