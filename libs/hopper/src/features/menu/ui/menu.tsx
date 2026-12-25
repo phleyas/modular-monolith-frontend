@@ -81,6 +81,14 @@ export function HopperMenu() {
     if (!name) return;
     if ((await runStored(saveLevel({ ...draft, name }), window.alert)).ok) menu();
   };
+  // onto the other player's level, fresh; one in this list keeps its own save, any other plays like a random one
+  const follow = async (def: LevelDef) => {
+    const at = levels.findIndex(row => row.def.id === def.id);
+    if (at >= 0) return restart(at);
+    const slot = draftSlot(def);
+    await runStored(resetGame(slot), setError);
+    setScreen({ t: 'play', slot, draft: def });
+  };
 
   if (screen.t === 'play') {
     const { draft, random, at } = screen;
@@ -96,6 +104,7 @@ export function HopperMenu() {
         nextLabel={lastLevel ? 'Random level' : undefined}
         onSave={draft && (() => keep(draft))}
         onEdit={draft && (() => setScreen({ t: 'edit', def: draft }))}
+        onFollow={follow}
       />
     );
   }

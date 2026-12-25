@@ -1,7 +1,16 @@
 import { Schema } from 'effect';
 import { initialState } from './game';
 import { isKicking, isPushing, waveOf } from '../../../../shared/data/rules';
-import { applyGuest, applyWorld, claim, merge, PeerMessage, poseOf, setPose } from './multiplayer';
+import { applyGuest, applyWorld, claim, leads, merge, PeerMessage, poseOf, setPose } from './multiplayer';
+
+describe('leads', () => {
+  it('the player who came to the level first leads; a retry or a newcomer follows', () => {
+    expect(leads(100, undefined, false)).toBe(true);
+    expect(leads(100, 200, false)).toBe(true);
+    expect(leads(300, 200, true)).toBe(false);
+    expect([leads(100, 100, true), leads(100, 100, false)]).toEqual([true, false]);
+  });
+});
 
 const world = () => {
   const state = initialState(3);
@@ -113,6 +122,8 @@ describe('applyWorld', () => {
 describe('applyGuest', () => {
   const moves = {
     _tag: 'player' as const,
+    level: 'a',
+    played: 0,
     player: initialState(3).player,
     cooldown: 0,
     kick: false,
@@ -120,7 +131,7 @@ describe('applyGuest', () => {
     cubes: [],
   };
 
-  it('moves the cubes the guest carries or claim, but not one the host holds', () => {
+  it('moves the cubes the guest carries or moved, but not one the host holds', () => {
     const state = initialState(3);
     state.cubes[1].held = true;
     const carried = { ...state.cubes[0], x: 500, held: true };
@@ -155,10 +166,12 @@ describe('applyGuest', () => {
   });
 });
 
-it('round-trips a world message through JSON', () => {
-  const message = { _tag: 'world' as const, state: world() };
-  const decoded = Schema.decodeSync(Schema.fromJsonString(PeerMessage))(JSON.stringify(message));
-  expect(decoded).toEqual(message);
+it('round-trips world and level messages through JSON', () => {
+  const decode = Schema.decodeSync(Schema.fromJsonString(PeerMessage));
+  const message = { _tag: 'world' as const, level: 'a', state: world() };
+  expect(decode(JSON.stringify(message))).toEqual(message);
+  const level = { _tag: 'level' as const, def: { id: 'a', name: 'A', platforms: [], gems: [], slimeXs: [] } };
+  expect(decode(JSON.stringify(level))).toEqual(level);
 });
 
 it('carries the kick, wave and push the game keeps outside the player', () => {

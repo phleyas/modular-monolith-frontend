@@ -1,6 +1,6 @@
 import { Button, Card } from '@frontend/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Input } from '../../../../shared/data/types';
+import type { Input, LevelDef } from '../../../../shared/data/types';
 import { H, W, WIDE } from '../../../../shared/ui/constants';
 import { pause as pauseGame, runGame, type Control, type Hud } from './run-game';
 import { MAX_HEARTS } from './features/player/data/rules';
@@ -40,6 +40,8 @@ export type GameScreenProps = {
   nextLabel?: string;
   onSave?: () => void;
   onEdit?: () => void;
+  // join the other player's level
+  onFollow?: (def: LevelDef) => void;
 };
 
 const GOALS = ['Put a cube on both plates (E to grab)', 'Take the golden gem', 'Enter the portal'];
@@ -62,7 +64,16 @@ const Overlay = ({ title, children }: Readonly<{ title: string; children: React.
   </div>
 );
 
-export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEdit }: Readonly<GameScreenProps>) {
+export function GameScreen({
+  name,
+  slot,
+  onMenu,
+  onNext,
+  nextLabel,
+  onSave,
+  onEdit,
+  onFollow,
+}: Readonly<GameScreenProps>) {
   const [run, setRun] = useState(0);
   const [paused, setPaused] = useState(false);
   const swipeStart = useRef<number | undefined>(undefined);
@@ -93,7 +104,9 @@ export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEd
   }, [control, slot]);
   useEffect(() => {
     control.current.onNext = onNext;
-  }, [control, onNext]);
+    control.current.onFollow = onFollow;
+  }, [control, onNext, onFollow]);
+  const follow = hud.follow && onFollow ? () => hud.follow && onFollow(hud.follow) : undefined;
   const canvas = useCallback(
     (canvas: HTMLCanvasElement | null) => startGame(slot, control.current)(canvas),
     [slot, control]
@@ -178,6 +191,7 @@ export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEd
             <Overlay title="Paused">
               <Button label="Resume" onClick={() => pause(false)} />
               <Button label="Restart level" onClick={reset} />
+              {follow && <Button label="Join other player" onClick={follow} />}
               {onSave && <Button label="Save level" onClick={onSave} />}
               {onEdit && <Button label="Edit level" onClick={onEdit} />}
               <Button label="Levels list" onClick={onMenu} />
@@ -186,12 +200,14 @@ export function GameScreen({ name, slot, onMenu, onNext, nextLabel, onSave, onEd
           {!paused && hud.ended && (
             <Overlay title={won ? 'You win!' : 'Game over'}>
               <p className="mb-4 text-center text-gray-500 dark:text-gray-400">Score {hud.score}</p>
+              {won && follow && <Button label="Join other player" onClick={follow} />}
               {won && onNext && <Button label={nextLabel ?? (onSave ? 'New level' : 'Next level')} onClick={onNext} />}
               {won && onSave && <Button label="Save level" onClick={onSave} />}
               <Button label={won ? 'Play again' : 'Try again'} onClick={reset} />
+              {!won && follow && <Button label="Join other player" onClick={follow} />}
               <Button label="Levels list" onClick={onMenu} />
               <p className="text-center text-xs text-gray-500 pointer-coarse:hidden dark:text-gray-400">
-                Press <Kbd>Enter ↵</Kbd> to {won && onNext ? 'continue' : 'restart'}
+                Press <Kbd>Enter ↵</Kbd> to {won && (follow || onNext) ? 'continue' : 'restart'}
               </p>
             </Overlay>
           )}
