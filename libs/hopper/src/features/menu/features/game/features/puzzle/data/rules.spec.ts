@@ -64,6 +64,18 @@ describe('puzzle rules', () => {
     expect(isPushing(state.player)).toBe(false);
   });
 
+  it('a cube is never pushed or dropped into the other player', () => {
+    const state = stateWith(box(122, GROUND - 28));
+    const other = box(150, GROUND - 40, 24, 40);
+    Object.assign(state.player, { vx: 2 });
+    updateCubes(state, false, [other]);
+    expect(state.cubes[0].x).toBe(122);
+    Object.assign(state.player, { vx: 0 });
+    state.cubes[0].held = true;
+    updateCubes(state, true, [{ ...other, x: 126 }]);
+    expect(state.cubes[0].held).toBe(true);
+  });
+
   it('grabbing a stack of two cubes lifts both; away from other cubes, each grab drops one', () => {
     const state = stateWith(box(110, GROUND - 28));
     state.cubes.push({ ...box(112, GROUND - 56), vy: 0, held: false });

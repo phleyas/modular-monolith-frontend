@@ -1,7 +1,7 @@
 import { Schema } from 'effect';
 import { initialState } from './game';
 import { isKicking, isPushing, waveOf } from '../../../../shared/data/rules';
-import { applyGuest, applyWorld, merge, PeerMessage, poseOf, setPose } from './multiplayer';
+import { applyGuest, applyWorld, claim, merge, PeerMessage, poseOf, setPose } from './multiplayer';
 
 const world = () => {
   const state = initialState(3);
@@ -60,18 +60,84 @@ describe('applyWorld', () => {
     expect(state.enemies[1].dead).toBe(true);
   });
 
-  it('wins along with the host, but never dies of the host dying', () => {
+  it('neither wins nor dies along with the host', () => {
     const won = initialState(3);
     applyWorld(won, { ...world(), status: 'win' });
-    expect(won.status).toBe('win');
+    expect(won.status).toBe('play');
     const alive = initialState(3);
     applyWorld(alive, { ...world(), status: 'dead' });
     expect(alive.status).toBe('play');
   });
+
+  it('keeps the cubes the guest carries and never puts the host-held ones on its head', () => {
+    const state = initialState(3);
+    state.cubes[0].held = true;
+    state.cubes[0].x = 77;
+    const host = world();
+    host.cubes[1].held = true;
+    host.cubes[1].x = 900;
+    applyWorld(state, host);
+    expect(state.cubes[0]).toMatchObject({ held: true, x: 77 });
+    expect(state.cubes[1]).toMatchObject({ held: false, x: 900 });
+  });
+
+  it('keeps a cube where the guest put it down until the host world shows it there', () => {
+    const state = initialState(3);
+    state.cubes[0].x = 300;
+    const mine = new Map<number, number>();
+    claim(mine, 0);
+    const stale = world();
+    stale.cubes[0].x = 120;
+    applyWorld(state, stale, mine);
+    expect(state.cubes[0].x).toBe(300);
+    const heard = world();
+    heard.cubes[0].x = 301;
+    applyWorld(state, heard, mine);
+    expect(mine.has(0)).toBe(false);
+    applyWorld(state, stale, mine);
+    expect(state.cubes[0].x).toBe(120);
+  });
+
+  it('gives up on its own copy after a while', () => {
+    const state = initialState(3);
+    state.cubes[0].x = 300;
+    const mine = new Map<number, number>();
+    claim(mine, 0);
+    const stale = world();
+    stale.cubes[0].x = 120;
+    for (let i = 0; i < 25; i++) applyWorld(state, stale, mine);
+    expect(state.cubes[0].x).toBe(120);
+  });
 });
 
 describe('applyGuest', () => {
-  const moves = { _tag: 'player' as const, player: initialState(3).player, cooldown: 0, kick: false, push: false };
+  const moves = {
+    _tag: 'player' as const,
+    player: initialState(3).player,
+    cooldown: 0,
+    kick: false,
+    push: false,
+    cubes: [],
+  };
+
+  it('moves the cubes the guest carries or claim, but not one the host holds', () => {
+    const state = initialState(3);
+    state.cubes[1].held = true;
+    const carried = { ...state.cubes[0], x: 500, held: true };
+    applyGuest(state, {
+      ...moves,
+      got: [],
+      killed: [],
+      key: false,
+      cubes: [
+        { i: 0, cube: carried },
+        { i: 1, cube: { ...state.cubes[1], x: 1 } },
+        { i: 9, cube: carried },
+      ],
+    });
+    expect(state.cubes[0]).toMatchObject({ x: 500, held: false });
+    expect(state.cubes[1]).toMatchObject({ held: true, x: initialState(3).cubes[1].x });
+  });
 
   it('takes what the guest took out of the host world, without giving the host its points', () => {
     const state = initialState(3);

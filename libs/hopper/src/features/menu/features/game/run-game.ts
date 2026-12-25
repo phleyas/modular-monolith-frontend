@@ -1,7 +1,8 @@
 import { Effect } from 'effect';
 import { step } from './game';
-import { attackOf, MAX_HEARTS } from './features/player/data/rules';
+import { attackOf } from './features/player/data/rules';
 import { grabAction } from './features/puzzle/data/rules';
+import { isPushing, slideOf } from '../../../../shared/data/rules';
 import type { GameState, Input, Platform, Player } from '../../../../shared/data/types';
 import { ATTACK, GRAB, JUMP, LEFT, MENU, RIGHT, WAVE } from './features/controls/input';
 import { listenToKeys } from './features/controls/keyboard';
@@ -11,6 +12,7 @@ import { burst, dust, Particle, updateParticles } from './features/scenery/parti
 import {
   applyGuest,
   applyWorld,
+  claim,
   connect,
   merge,
   poseOf,
@@ -99,6 +101,8 @@ const snapshot = (state: GameState) => ({
   hearts: state.player.hearts,
   score: state.score,
   key: state.key.got,
+  held: state.cubes.map(cube => cube.held),
+  cubeX: state.cubes.map(cube => cube.x),
   ground: state.player.ground,
   vy: state.player.vy,
   hurt: state.player.hurt,
@@ -106,7 +110,8 @@ const snapshot = (state: GameState) => ({
   y: state.player.y,
 });
 
-function effects(state: GameState, before: ReturnType<typeof snapshot>, particles: Particle[], frame: number) {
+// kills and pickups, from this player's step or the other player's message
+function worldEffects(state: GameState, before: ReturnType<typeof snapshot>, particles: Particle[]) {
   let shake = 0;
   state.enemies.forEach((enemy, i) => {
     if (!enemy.dead || before.dead[i]) return;
@@ -116,13 +121,18 @@ function effects(state: GameState, before: ReturnType<typeof snapshot>, particle
   state.coins.forEach((gem, i) => {
     if (gem.got && !before.got[i]) burst(particles, gem.x + 8, gem.y + 8, '#7de2d1', 10);
   });
-  if (state.status === 'win' && before.status !== 'win') {
-    burst(particles, state.portalX + 30, state.portalY - 40, '#7de2d1', 36);
-    shake = Math.max(shake, 4);
-  }
   if (state.key.got && !before.key) {
     burst(particles, state.key.x + 10, state.key.y + 10, '#ffd166', 28);
     shake = Math.max(shake, 5);
+  }
+  return shake;
+}
+
+function effects(state: GameState, before: ReturnType<typeof snapshot>, particles: Particle[], frame: number) {
+  let shake = worldEffects(state, before, particles);
+  if (state.status === 'win' && before.status !== 'win') {
+    burst(particles, state.portalX + 30, state.portalY - 40, '#7de2d1', 36);
+    shake = Math.max(shake, 4);
   }
   const player = state.player;
   if (player.hurt > before.hurt) shake = 7;
@@ -156,6 +166,8 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     // playing someone else's world: never saved over this level's own save, and the first one brings a newcomer in
     let borrowed = false;
     let moves = { got: [] as number[], killed: [] as number[], key: false };
+    // cubes this guest just moved, kept where it put them until the host's world agrees
+    const mine = new Map<number, number>();
     // every relay notice means the other player came, went or swapped roles; their ghost returns with their next move
     const onRelay = (message: RelayMessage) => {
       other = undefined;
@@ -164,14 +176,17 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     };
     const onPeer = (message: PeerMessage) => {
       if (message._tag === 'world') {
-        // a dead host's world stands still; the guest plays on in its own copy until the host is back
-        if (host || message.state.status === 'dead') return;
+        // a host that died or won stands still; the guest plays on in its own copy until the host plays again
+        if (host || message.state.status !== 'play') return;
         // back in a level it already plays (a dropped link, or the host left and came back) it keeps its own player
-        if (borrowed) applyWorld(state, message.state);
-        else {
-          // a newcomer starts where the host stands, with full hearts and no points
-          const player = { ...message.state.player, hearts: MAX_HEARTS, hurt: 0 };
-          merge(state, { ...message.state, player, score: 0, status: 'play' });
+        if (borrowed) {
+          const was = snapshot(state);
+          applyWorld(state, message.state, mine);
+          shake = Math.max(shake, worldEffects(state, was, particles));
+        } else {
+          // a newcomer starts at the level's start, with full hearts and no points, not where the host stands
+          const cubes = message.state.cubes.map(cube => ({ ...cube, held: false }));
+          merge(state, { ...message.state, player: slot.fresh().player, cubes, cooldown: 0, score: 0, status: 'play' });
           platform = undefined;
         }
         borrowed = true;
@@ -180,7 +195,11 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       other = merge(other ?? { ...message.player }, message.player);
       otherCooldown = message.cooldown;
       setPose(other, message);
-      if (host) applyGuest(state, message);
+      if (host) {
+        const was = snapshot(state);
+        applyGuest(state, message);
+        shake = Math.max(shake, worldEffects(state, was, particles));
+      }
     };
     const link = yield* connect(onRelay, onPeer);
     const down = new Set<string>();
@@ -222,7 +241,21 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       moves.got.push(...indicesOf(state.coins, before.got, gem => gem.got));
       moves.killed.push(...indicesOf(state.enemies, before.dead, enemy => enemy.dead));
       moves.key ||= state.key.got && !before.key;
-      link.send({ _tag: 'player', player: state.player, cooldown: state.cooldown, ...poseOf(state.player), ...moves });
+      // cubes this player moved: carried, put down, pushed, or knocked sliding by its own sword
+      const cubes = state.cubes.flatMap((cube, i) =>
+        cube.held || before.held[i] || (cube.x !== before.cubeX[i] && (isPushing(state.player) || slideOf(cube) !== 0))
+          ? [{ i, cube }]
+          : []
+      );
+      for (const { i } of cubes) claim(mine, i);
+      link.send({
+        _tag: 'player',
+        player: state.player,
+        cooldown: state.cooldown,
+        ...poseOf(state.player),
+        ...moves,
+        cubes,
+      });
       moves = { got: [], killed: [], key: false };
       if (host && time % WORLD_EVERY === 0) link.send({ _tag: 'world', state });
       const player = state.player;

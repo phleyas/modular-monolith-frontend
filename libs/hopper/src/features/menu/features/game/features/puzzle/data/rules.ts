@@ -87,10 +87,11 @@ function pushCube(state: GameState, cube: Box, blocked: (cube: Box) => boolean) 
   if (blocked(cube)) cube.x = x;
 }
 
-export function updateCubes(state: GameState, grab: boolean) {
+// others: the other players' bodies, which cubes can't be pushed, knocked or dropped into
+export function updateCubes(state: GameState, grab: boolean, others: Box[] = []) {
   const player = state.player;
   const fixed = [...state.platforms, state.shelf, ...(state.open ? [] : [state.gate])];
-  const blocked = (box: Box) => overlapsAny(box, fixed);
+  const blocked = (box: Box) => overlapsAny(box, fixed) || overlapsAny(box, others);
   if (grab && !state.grabbed) toggleGrab(state, blocked);
   state.grabbed = grab;
   stopPushing(player);
