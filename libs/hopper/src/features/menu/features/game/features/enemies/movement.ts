@@ -29,8 +29,10 @@ const standsOn = (body: Box, platforms: Box[]) =>
 
 const centre = (box: Box) => box.x + box.w / 2;
 const nearest = (enemy: Enemy, targets: Target[]) =>
-  targets.reduce((best, target) =>
-    Math.abs(centre(target.player) - centre(enemy)) < Math.abs(centre(best.player) - centre(enemy)) ? target : best
+  targets.reduce(
+    (best, target) =>
+      Math.abs(centre(target.player) - centre(enemy)) < Math.abs(centre(best.player) - centre(enemy)) ? target : best,
+    targets[0]
   );
 
 function moveEnemy(enemy: Enemy, state: GameState, walls: Box[], targets: Target[]) {

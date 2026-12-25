@@ -10,7 +10,7 @@ import {
   stopPushing,
   waveOf,
 } from '../../../../shared/data/rules';
-import { GameState, Player } from '../../../../shared/data/types';
+import { Cube, GameState, Player } from '../../../../shared/data/types';
 
 const API =
   import.meta.env.VITE_API_BASE_URL ??
@@ -31,6 +31,8 @@ export const PeerMessage = Schema.Union([
     got: Indices,
     killed: Indices,
     key: Schema.Boolean,
+    // the cubes this player carries or just put down, by index
+    cubes: Schema.Array(Schema.Struct({ i: Schema.Int, cube: Cube })),
   }),
   Schema.TaggedStruct('world', { state: GameState }),
 ]);
@@ -91,15 +93,35 @@ export function setPose(player: Player, { kick, wave, push }: { kick: boolean; w
   else stopPushing(player);
 }
 
+const HEARD_PX = 2;
+// shortcut: after this many host worlds (~1 s) the host's copy wins even if it never matched, e.g. a cube that fell differently
+const HEARD_WITHIN = 20;
+export const dropped = (mine: Map<number, number>, i: number) => mine.set(i, HEARD_WITHIN);
+
 // the guest takes the host's world but keeps its own player (and so its hearts), sword, points and win or loss
-export function applyWorld(state: GameState, world: GameState) {
-  const { player, cooldown, grabbed, score } = state;
-  const status = state.status === 'play' && world.status === 'win' ? 'win' : state.status;
+// `mine` counts down, per cube the guest just put down, how long it keeps its own copy until the host's world agrees
+export function applyWorld(state: GameState, world: GameState, mine = new Map<number, number>()) {
+  const { player, cooldown, grabbed, score, status } = state;
   // what the guest took stays taken until the host hears of it, so it can't be taken twice
   const coins = world.coins.map((gem, i) => ({ ...gem, got: gem.got || !!state.coins[i]?.got }));
   const enemies = world.enemies.map((enemy, i) => (state.enemies[i]?.dead ? state.enemies[i] : enemy));
   const key = { ...world.key, got: world.key.got || state.key.got };
-  merge(state, { ...world, player, cooldown, grabbed, score, status, coins, enemies, key });
+  // held means held by this player: the guest keeps what it carries, and what the host carries is not on its head
+  const cubes = world.cubes.map((cube, i) => {
+    const own = state.cubes[i];
+    if (own?.held) return own;
+    if (own && mine.has(i)) {
+      const left = (mine.get(i) ?? 0) - 1;
+      const heard = Math.abs(cube.x - own.x) <= HEARD_PX && Math.abs(cube.y - own.y) <= HEARD_PX;
+      if (!heard && left > 0) {
+        mine.set(i, left);
+        return own;
+      }
+      mine.delete(i);
+    }
+    return { ...cube, held: false };
+  });
+  merge(state, { ...world, player, cooldown, grabbed, score, status, coins, enemies, key, cubes });
 }
 
 // what the guest took is gone from the host's world too; the points stay the guest's
@@ -107,6 +129,9 @@ export function applyGuest(state: GameState, moves: Moves) {
   for (const i of moves.got) if (state.coins[i]) state.coins[i].got = true;
   if (moves.key) state.key.got = true;
   for (const i of moves.killed) if (state.enemies[i]) state.enemies[i].dead = true;
+  // the guest moves the cubes it carries; one the host holds stays the host's
+  for (const { i, cube } of moves.cubes)
+    if (state.cubes[i] && !state.cubes[i].held) Object.assign(state.cubes[i], cube, { held: false });
 }
 
 export const connect = (onRelay: (message: RelayMessage) => void, onPeer: (message: PeerMessage) => void) =>

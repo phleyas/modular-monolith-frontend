@@ -12,6 +12,7 @@ import {
   applyGuest,
   applyWorld,
   connect,
+  dropped,
   merge,
   poseOf,
   setPose,
@@ -99,6 +100,7 @@ const snapshot = (state: GameState) => ({
   hearts: state.player.hearts,
   score: state.score,
   key: state.key.got,
+  held: state.cubes.map(cube => cube.held),
   ground: state.player.ground,
   vy: state.player.vy,
   hurt: state.player.hurt,
@@ -156,6 +158,8 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     // playing someone else's world: never saved over this level's own save, and the first one brings a newcomer in
     let borrowed = false;
     let moves = { got: [] as number[], killed: [] as number[], key: false };
+    // cubes this guest just put down, kept where it put them until the host's world agrees
+    const mine = new Map<number, number>();
     // every relay notice means the other player came, went or swapped roles; their ghost returns with their next move
     const onRelay = (message: RelayMessage) => {
       other = undefined;
@@ -164,10 +168,10 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     };
     const onPeer = (message: PeerMessage) => {
       if (message._tag === 'world') {
-        // a dead host's world stands still; the guest plays on in its own copy until the host is back
-        if (host || message.state.status === 'dead') return;
+        // a host that died or won stands still; the guest plays on in its own copy until the host plays again
+        if (host || message.state.status !== 'play') return;
         // back in a level it already plays (a dropped link, or the host left and came back) it keeps its own player
-        if (borrowed) applyWorld(state, message.state);
+        if (borrowed) applyWorld(state, message.state, mine);
         else {
           // a newcomer starts where the host stands, with full hearts and no points
           const player = { ...message.state.player, hearts: MAX_HEARTS, hurt: 0 };
@@ -222,7 +226,16 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       moves.got.push(...indicesOf(state.coins, before.got, gem => gem.got));
       moves.killed.push(...indicesOf(state.enemies, before.dead, enemy => enemy.dead));
       moves.key ||= state.key.got && !before.key;
-      link.send({ _tag: 'player', player: state.player, cooldown: state.cooldown, ...poseOf(state.player), ...moves });
+      const cubes = state.cubes.flatMap((cube, i) => (cube.held || before.held[i] ? [{ i, cube }] : []));
+      state.cubes.forEach((cube, i) => before.held[i] && !cube.held && dropped(mine, i));
+      link.send({
+        _tag: 'player',
+        player: state.player,
+        cooldown: state.cooldown,
+        ...poseOf(state.player),
+        ...moves,
+        cubes,
+      });
       moves = { got: [], killed: [], key: false };
       if (host && time % WORLD_EVERY === 0) link.send({ _tag: 'world', state });
       const player = state.player;
