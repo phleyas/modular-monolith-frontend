@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { step } from './game';
-import { attackOf, MAX_HEARTS } from './features/player/data/rules';
+import { attackOf } from './features/player/data/rules';
 import { grabAction } from './features/puzzle/data/rules';
 import { isPushing, slideOf } from '../../../../shared/data/rules';
 import type { GameState, Input, Platform, Player } from '../../../../shared/data/types';
@@ -184,9 +184,9 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
           applyWorld(state, message.state, mine);
           shake = Math.max(shake, worldEffects(state, was, particles));
         } else {
-          // a newcomer starts where the host stands, with full hearts and no points
-          const player = { ...message.state.player, hearts: MAX_HEARTS, hurt: 0 };
-          merge(state, { ...message.state, player, score: 0, status: 'play' });
+          // a newcomer starts at the level's start, with full hearts and no points, not where the host stands
+          const cubes = message.state.cubes.map(cube => ({ ...cube, held: false }));
+          merge(state, { ...message.state, player: slot.fresh().player, cubes, cooldown: 0, score: 0, status: 'play' });
           platform = undefined;
         }
         borrowed = true;
@@ -243,9 +243,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       moves.key ||= state.key.got && !before.key;
       // cubes this player moved: carried, put down, pushed, or knocked sliding by its own sword
       const cubes = state.cubes.flatMap((cube, i) =>
-        cube.held ||
-        before.held[i] ||
-        (cube.x !== before.cubeX[i] && (isPushing(state.player) || slideOf(cube) !== 0))
+        cube.held || before.held[i] || (cube.x !== before.cubeX[i] && (isPushing(state.player) || slideOf(cube) !== 0))
           ? [{ i, cube }]
           : []
       );
