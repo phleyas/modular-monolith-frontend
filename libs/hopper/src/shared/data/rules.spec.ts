@@ -74,7 +74,7 @@ describe('setSlide', () => {
   it('keeps a speed of at least 0.1 and drops anything slower to 0', () => {
     fc.assert(
       fc.property(fc.double({ min: -20, max: 20, noNaN: true }), vx => {
-        const cube = {};
+        const cube = { x: 0, y: 0, w: 1, h: 1, vy: 0, held: false };
         setSlide(cube, vx);
         expect(slideOf(cube)).toBe(Math.abs(vx) < 0.1 ? 0 : vx);
       })

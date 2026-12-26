@@ -1,15 +1,4 @@
 import { Effect, Option, Schema } from 'effect';
-import {
-  endWave,
-  isKicking,
-  isPushing,
-  setWave,
-  startKick,
-  startPushing,
-  startSlash,
-  stopPushing,
-  waveOf,
-} from '../../../../shared/data/rules';
 import { Cube, GameState, LevelDef, Player } from '../../../../shared/data/types';
 
 const API =
@@ -25,9 +14,6 @@ export const PeerMessage = Schema.Union([
     played: Schema.Finite,
     player: Player,
     cooldown: Schema.Finite,
-    kick: Schema.Boolean,
-    wave: Schema.optional(Schema.Finite),
-    push: Schema.Boolean,
     got: Indices,
     killed: Indices,
     key: Schema.Boolean,
@@ -73,21 +59,6 @@ export function merge<T extends object>(target: T, source: T): T {
     else into[key] = value;
   }
   return target;
-}
-
-export const poseOf = (player: Player) => ({
-  kick: isKicking(player),
-  wave: waveOf(player),
-  push: isPushing(player),
-});
-
-export function setPose(player: Player, { kick, wave, push }: { kick: boolean; wave?: number; push: boolean }) {
-  if (kick) startKick(player);
-  else startSlash(player);
-  if (wave === undefined) endWave(player);
-  else setWave(player, wave);
-  if (push) startPushing(player);
-  else stopPushing(player);
 }
 
 const HEARD_PX = 2;

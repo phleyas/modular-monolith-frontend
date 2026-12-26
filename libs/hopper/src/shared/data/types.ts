@@ -51,13 +51,29 @@ export const Player = Schema.Struct({
   hurt: mutableNumber,
   hang: mutableNumber,
   cling: Schema.mutableKey(Schema.optional(Schema.Finite)),
+  push: Schema.mutableKey(Schema.optional(Schema.Boolean)),
+  kick: Schema.mutableKey(Schema.optional(Schema.Boolean)),
+  wave: Schema.mutableKey(Schema.optional(Schema.Finite)),
 });
 export type Player = typeof Player.Type;
 
 export const Coin = Schema.Struct({ ...Box.fields, got: mutableBoolean });
 export type Coin = typeof Coin.Type;
 
-export const Cube = Schema.Struct({ ...Box.fields, vy: mutableNumber, held: mutableBoolean });
+export const Hop = Schema.Struct({
+  to: mutableNumber,
+  drift: Schema.mutableKey(Schema.optional(Schema.Finite)),
+  falling: Schema.mutableKey(Schema.optional(Schema.Boolean)),
+});
+export type Hop = typeof Hop.Type;
+
+export const Cube = Schema.Struct({
+  ...Box.fields,
+  vy: mutableNumber,
+  held: mutableBoolean,
+  slide: Schema.mutableKey(Schema.optional(Schema.Finite)),
+  hop: Schema.mutableKey(Schema.optional(Hop)),
+});
 export type Cube = typeof Cube.Type;
 
 const Point = Schema.Struct({ x: mutableNumber, y: mutableNumber });

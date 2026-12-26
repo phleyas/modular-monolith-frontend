@@ -1,7 +1,6 @@
 import { Schema } from 'effect';
 import { initialState } from './game';
-import { isKicking, isPushing, waveOf } from '../../../../shared/data/rules';
-import { applyGuest, applyWorld, claim, leads, merge, PeerMessage, poseOf, setPose } from './multiplayer';
+import { applyGuest, applyWorld, claim, leads, merge, PeerMessage } from './multiplayer';
 
 describe('leads', () => {
   it('the player who came to the level first leads; a retry or a newcomer follows', () => {
@@ -126,8 +125,6 @@ describe('applyGuest', () => {
     played: 0,
     player: initialState(3).player,
     cooldown: 0,
-    kick: false,
-    push: false,
     cubes: [],
   };
 
@@ -176,12 +173,4 @@ it('round-trips world and level messages through JSON', () => {
     def: { id: 'a', name: 'A', platforms: [], gems: [], slimeXs: [] },
   };
   expect(decode(JSON.stringify(level))).toEqual(level);
-});
-
-it('carries the kick, wave and push the game keeps outside the player', () => {
-  const player = initialState(3).player;
-  setPose(player, { kick: true, wave: 12, push: true });
-  expect(poseOf(player)).toEqual({ kick: true, wave: 12, push: true });
-  setPose(player, { kick: false, push: false });
-  expect([isKicking(player), waveOf(player), isPushing(player)]).toEqual([false, undefined, false]);
 });
