@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { initialState, step } from './features/menu/features/game/game';
+import { initialState, tick } from './features/menu/features/game/game';
 import { customLevel, HOLE_W } from './shared/data/level';
 import { GROUND } from './shared/data/constants';
 import { HANG_DROP, overlaps } from './shared/data/rules';
@@ -23,7 +23,7 @@ export const jumpLands = (state: GameState, fromY: number, x: number, hold: numb
   Object.assign(player, { x, y: fromY - player.h, vx: 0, vy: 0, ground: true, run: 1, hang: 0, climb: undefined });
   state.status = 'play';
   for (let frame = 0; frame < 120; frame++) {
-    step(state, { ...idle, right: dir > 0 && frame < hold, left: dir < 0 && frame < hold, jump: frame === 0 });
+    tick(state, { ...idle, right: dir > 0 && frame < hold, left: dir < 0 && frame < hold, jump: frame === 0 });
     if (player.hang && player.y === to.y + HANG_DROP) return true;
     if (player.ground && player.y + player.h === to.y) return player.x + player.w > to.x && player.x < to.x + to.w;
   }
@@ -33,7 +33,7 @@ export const jumpLands = (state: GameState, fromY: number, x: number, hold: numb
 const settle = (state: GameState, dir: number) => {
   if (!state.player.hang) return;
   for (let frame = 0; frame < 40 && !state.player.ground; frame++)
-    step(state, { ...idle, jump: frame % 2 === 0, right: dir > 0, left: dir < 0 });
+    tick(state, { ...idle, jump: frame % 2 === 0, right: dir > 0, left: dir < 0 });
 };
 
 export const reach = (state: GameState, from: Box, to: Box) => {
@@ -111,7 +111,7 @@ export const dropAt = (state: GameState, support: Box, x: number) => {
     hang: 0,
     climb: undefined,
   });
-  for (let frame = 0; frame < 30; frame++) step(state, { ...idle, grab: frame === 1 });
+  for (let frame = 0; frame < 30; frame++) tick(state, { ...idle, grab: frame === 1 });
 };
 export const plateOf = (state: GameState, i: number) =>
   state.cubes.some(cube => !cube.held && overlaps(cube, state.plates[i]));
@@ -120,7 +120,7 @@ export const run = (levelSeed: number, inputList: Input[], check: (state: GameSt
   const state = initialState(levelSeed);
   for (const i of inputList) {
     const before = structuredClone(state);
-    step(state, i);
+    tick(state, i);
     check(state, before);
   }
 };

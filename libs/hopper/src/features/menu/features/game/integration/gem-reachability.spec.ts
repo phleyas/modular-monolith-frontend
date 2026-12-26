@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import type { GameState } from '../../../../../shared/data/types';
 import { idle, seed } from '../../../../../test-helpers';
 import { runs } from '../../../../../test-runs';
@@ -18,7 +18,7 @@ const collects = (base: GameState, i: number) => {
     Object.assign(player, { x: gem.x + gem.w / 2 - player.w / 2, y: gem.y - 10, vx: 0, vy: 0, facing: dir || 1 });
     if (climbing) Object.assign(player, { x: dir > 0 ? gem.x + gem.w + 4 - player.w : gem.x - 4, y: gem.y + 60 });
     for (let frame = 0; frame < 120 && !state.coins[i].got; frame++)
-      step(
+      tick(
         state,
         climbing
           ? { ...idle, right: dir > 0, left: dir < 0, jump: frame > 2 }

@@ -1,6 +1,7 @@
 import fc from 'fast-check';
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import { GROUND, widthOf } from '../../../../../shared/data/constants';
+import { groundPieces } from '../../../../../shared/data/level';
 import { overlaps } from '../../../../../shared/data/rules';
 import { idle, seed } from '../../../../../test-helpers';
 
@@ -12,9 +13,13 @@ describe('portal and key gem', () => {
         const x = sealed.portalX + dx;
         sealed.enemies = [];
         sealed.holes = [];
+        sealed.platforms = [
+          ...groundPieces([], widthOf(sealed)),
+          ...sealed.platforms.filter(platform => platform.kind !== 'ground'),
+        ];
         sealed.key.x = -100;
         Object.assign(sealed.player, { x, y: sealed.portalY - sealed.player.h, ground: true });
-        for (let frame = 0; frame < 30; frame++) step(sealed, { ...idle, right: true });
+        for (let frame = 0; frame < 30; frame++) tick(sealed, { ...idle, right: true });
         expect(sealed.status).toBe('play');
         expect(sealed.player.x).toBeGreaterThanOrEqual(Math.min(x + 1, widthOf(sealed) - sealed.player.w));
 
@@ -22,7 +27,7 @@ describe('portal and key gem', () => {
         open.enemies = [];
         open.key.got = true;
         Object.assign(open.player, { x, y: open.portalY - open.player.h, ground: true });
-        step(open, idle);
+        tick(open, idle);
         expect(open.status).toBe('win');
       })
     );
@@ -64,7 +69,7 @@ describe('portal and key gem', () => {
         expect(tops).toContain(gem.y + 40);
         state.enemies = [];
         Object.assign(state.player, { x: gem.x, y: gem.y });
-        step(state, idle);
+        tick(state, idle);
         expect(gem.got).toBe(true);
         expect(state.score).toBeGreaterThanOrEqual(100);
       })

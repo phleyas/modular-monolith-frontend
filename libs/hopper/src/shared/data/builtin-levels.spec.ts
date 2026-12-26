@@ -1,4 +1,4 @@
-import { initialState, step } from '../../features/menu/features/game/game';
+import { initialState, tick } from '../../features/menu/features/game/game';
 import { BUILTIN_LEVELS } from './builtin-levels';
 import { customLevel, PORTAL_H, PORTAL_W } from './level';
 import { GROUND } from './constants';
@@ -62,7 +62,7 @@ describe.each(BUILTIN_LEVELS)('built-in level $name', def => {
 
   it('slimes start on a platform or the ground, and nothing overlaps the puzzle', () => {
     const state = initialState(0, customLevel(def));
-    for (let frame = 0; frame < 30; frame++) step(state, idle);
+    for (let frame = 0; frame < 30; frame++) tick(state, idle);
     const tops = state.platforms.map(platform => platform.y);
     for (const enemy of state.enemies) expect(tops).toContain(enemy.y + enemy.h);
     const portal = { x: state.portalX, y: state.portalY - PORTAL_H, w: PORTAL_W, h: PORTAL_H };
@@ -97,12 +97,12 @@ describe.each(BUILTIN_LEVELS)('built-in level $name', def => {
     state.enemies = [];
     state.cubes.forEach((cube, i) => Object.assign(cube, { x: state.plates[i].x + 4, y: state.plates[i].y - cube.h }));
     Object.assign(state.player, { x: state.key.x, y: state.key.y, vy: 0 });
-    step(state, idle);
+    tick(state, idle);
     expect(state.key.got).toBe(true);
     Object.assign(state.player, { x: state.gate.x - 60, y: GROUND - state.player.h, vy: 0, ground: true });
-    for (let frame = 0; frame < 30; frame++) step(state, idle);
+    for (let frame = 0; frame < 30; frame++) tick(state, idle);
     expect(state.open).toBe(true);
-    for (let tick = 0; tick < 300 && state.status === 'play'; tick++) step(state, { ...idle, right: true });
+    for (let frame = 0; frame < 300 && state.status === 'play'; frame++) tick(state, { ...idle, right: true });
     expect(state.status).toBe('win');
   });
 });

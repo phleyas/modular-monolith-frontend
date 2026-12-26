@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import { groundPieces, isFloor } from '../../../../../shared/data/level';
 import { GROUND } from '../../../../../shared/data/constants';
 import { idle, seed } from '../../../../../test-helpers';
@@ -24,13 +24,13 @@ describe('pits', () => {
           Object.assign(player, { x: edge - 160, y: GROUND - player.h, vx: 0, vy: 0, ground: true, run: 0, hang: 0 });
           state.cubes[0].held = carrying;
           for (let frame = 0; frame < 200 && player.x < floor[i].x + 20; frame++)
-            step(state, { ...idle, right: true, jump: player.ground && player.x + player.w > edge - 8 });
+            tick(state, { ...idle, right: true, jump: player.ground && player.x + player.w > edge - 8 });
           expect(state.status).toBe('play');
           expect(player.x).toBeGreaterThanOrEqual(floor[i].x);
 
           Object.assign(player, { x: edge - 160, y: GROUND - player.h, vx: 0, vy: 0, ground: true, run: 0, hang: 0 });
           state.cubes[0].held = false;
-          for (let tick = 0; tick < 300 && state.status === 'play'; tick++) step(state, { ...idle, right: true });
+          for (let frame = 0; frame < 300 && state.status === 'play'; frame++) tick(state, { ...idle, right: true });
           expect(state.status).toBe('dead');
         }
       })
@@ -49,7 +49,7 @@ describe('pits', () => {
       [680, 'right'],
     ] as const) {
       Object.assign(cube, { x, y: GROUND - 200, vy: 0, held: false });
-      for (let frame = 0; frame < 300; frame++) step(state, idle);
+      for (let frame = 0; frame < 300; frame++) tick(state, idle);
       expect(cube.y + cube.h).toBe(GROUND);
       if (side === 'left') expect(cube.x + cube.w).toBeLessThanOrEqual(600);
       else expect(cube.x).toBeGreaterThanOrEqual(720);
@@ -66,7 +66,7 @@ describe('pits', () => {
     const cube = state.cubes[0];
     Object.assign(cube, { x: 610, y: GROUND - 200, vy: 0, held: false });
     for (let frame = 0; frame < 300; frame++) {
-      step(state, idle);
+      tick(state, idle);
       expect(player.x).toBe(574);
       expect(player.y + player.h).toBe(GROUND);
     }

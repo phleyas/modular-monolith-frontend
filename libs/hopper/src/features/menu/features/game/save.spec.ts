@@ -2,8 +2,8 @@ import { expect, it } from '@effect/vitest';
 import { runs } from '../../../../test-runs';
 import { Effect, Option } from 'effect';
 import fc from 'fast-check';
-import { KeyValueStore } from 'effect/persistence';
-import { initialState, step } from './game';
+import { HopperSave } from './hopper-save';
+import { initialState, tick } from './game';
 import { customLevel, toDef } from '../../../../shared/data/level';
 import { generateLevel } from '../../../../shared/data/generate';
 import {
@@ -23,7 +23,7 @@ it.effect('restores a running game exactly, and starts fresh when nothing is sav
   Effect.gen(function* () {
     const state = initialState(1);
     for (let i = 0; i < 30; i++)
-      step(state, { left: false, right: true, jump: i === 5, attack: false, grab: false, wave: false });
+      tick(state, { left: false, right: true, jump: i === 5, attack: false, grab: false, wave: false });
     state.player.climb = undefined;
     state.player.hearts = 2;
     const fresh = yield* loadGame(randomSlot);
@@ -32,7 +32,7 @@ it.effect('restores a running game exactly, and starts fresh when nothing is sav
     const loaded = yield* loadGame(randomSlot);
     expect(loaded).toEqual(state);
     expect(loaded.player.hearts).toBe(2);
-  }).pipe(Effect.provide(KeyValueStore.layerMemory))
+  }).pipe(Effect.provide(HopperSave.testLayer))
 );
 
 const anyInput = fc.record({
@@ -49,10 +49,10 @@ it('any played game round-trips through a save exactly', () =>
     fc.asyncProperty(fc.integer({ min: 0, max: 2 ** 32 - 1 }), fc.array(anyInput, { maxLength: 200 }), (seed, inputs) =>
       Effect.gen(function* () {
         const state = initialState(seed);
-        for (const input of inputs) step(state, input);
+        for (const input of inputs) tick(state, input);
         yield* saveGame(randomSlot, state);
         expect(yield* loadGame(randomSlot)).toEqual(state);
-      }).pipe(Effect.provide(KeyValueStore.layerMemory), Effect.runPromise)
+      }).pipe(Effect.provide(HopperSave.testLayer), Effect.runPromise)
     ),
     { numRuns: runs(30) }
   ));
@@ -62,7 +62,7 @@ it.effect('restores a dead game as dead', () =>
     const state = { ...initialState(1), status: 'dead' as const };
     yield* saveGame(randomSlot, state);
     expect(yield* loadGame(randomSlot)).toEqual(state);
-  }).pipe(Effect.provide(KeyValueStore.layerMemory))
+  }).pipe(Effect.provide(HopperSave.testLayer))
 );
 
 it.effect('a hand-made level starts from its own platforms and has its own save slot', () =>
@@ -79,7 +79,7 @@ it.effect('a hand-made level starts from its own platforms and has its own save 
     yield* saveGame(slot, { ...fresh, score: 5 });
     expect((yield* loadGame(slot)).score).toBe(5);
     expect((yield* loadGame(randomSlot)).score).toBe(0);
-  }).pipe(Effect.provide(KeyValueStore.layerMemory))
+  }).pipe(Effect.provide(HopperSave.testLayer))
 );
 
 it.effect('the level list result is none until played, then the saved status and points', () =>
@@ -89,7 +89,7 @@ it.effect('the level list result is none until played, then the saved status and
     expect(Option.isNone(yield* loadResult(slot))).toBe(true);
     yield* saveGame(slot, { ...initialState(0, customLevel(def)), status: 'win', score: 7 });
     expect(yield* loadResult(slot)).toEqual(Option.some({ status: 'win', score: 7 }));
-  }).pipe(Effect.provide(KeyValueStore.layerMemory))
+  }).pipe(Effect.provide(HopperSave.testLayer))
 );
 
 it.effect('a random level is resumable while in progress, and a new one replaces it', () =>
@@ -108,5 +108,5 @@ it.effect('a random level is resumable while in progress, and a new one replaces
     expect((yield* loadGame(randomLevelSlot(second))).score).toBe(0);
     yield* saveGame(randomLevelSlot(second), { ...state, status: 'win' });
     expect(Option.isNone(yield* resumableRandom)).toBe(true);
-  }).pipe(Effect.provide(KeyValueStore.layerMemory))
+  }).pipe(Effect.provide(HopperSave.testLayer))
 );
