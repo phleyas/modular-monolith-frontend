@@ -4,11 +4,11 @@
   "license": "MIT",
   "scripts": {
     "start:shell": "nx serve shell",
-    "build:shell": "bunx nx build shell --prod",
-    "test": "bunx nx run-many --target=test --all",
-    "lint": "bunx nx run-many --target=lint --all --exclude=open-api --verbose",
-    "prettier": "bunx prettier . --write",
-    "openapi:generator": "bunx openapi-generator-cli generate && bun run prettier",
+    "build:shell": "bun x nx build shell --prod",
+    "test": "bun x nx run-many --target=test --all",
+    "lint": "bun x nx run-many --target=lint --all --exclude=open-api --verbose",
+    "prettier": "bun x prettier . --write",
+    "openapi:generator": "bun x openapi-generator-cli generate && bun run prettier",
     "prepare": "effect-tsgo patch --typescript --no-oxlint"
   },
   "private": true,

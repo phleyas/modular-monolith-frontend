@@ -11,6 +11,7 @@ FROM oven/bun:${BUN_VERSION}-alpine AS bun
 FROM node:${NODE_VERSION} AS builder
 
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+RUN ln -sf /usr/local/bin/bun /usr/local/bin/bunx
 
 # Set the working directory inside the container
 WORKDIR /app
