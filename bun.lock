@@ -90,6 +90,7 @@
     "@nx/vitest": {
       "vitest": "5.1.2",
     },
+    "domutils": "4.1.2",
     "html-react-parser": "6.1.10",
   },
   "packages": {

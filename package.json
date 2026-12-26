@@ -99,6 +99,7 @@
     "@nx/vitest": {
       "vitest": "$vitest"
     },
-    "html-react-parser": "6.1.10"
+    "html-react-parser": "6.1.10",
+    "domutils": "4.1.2"
   }
 }
