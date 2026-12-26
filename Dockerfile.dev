@@ -23,7 +23,7 @@ WORKDIR /app
 COPY package.json bun.lock ./
 
 # Install dependencies using Bun with caching to speed up subsequent builds
-RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --ignore-scripts
 
 # Copy all application source files into the container
 COPY . .

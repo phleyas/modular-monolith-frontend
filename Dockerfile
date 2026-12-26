@@ -19,7 +19,7 @@ WORKDIR /app
 COPY package.json bun.lock ./
 
 # Install project dependencies using Bun (ensures a clean, reproducible install)
-RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --ignore-scripts
 
 # Copy the rest of the application source code into the container
 COPY . .
