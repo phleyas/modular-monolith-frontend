@@ -16,8 +16,6 @@ import {
   connect,
   leads,
   merge,
-  poseOf,
-  setPose,
   type PeerMessage,
   type RelayMessage,
 } from './multiplayer';
@@ -232,7 +230,6 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       other = merge(other ?? { ...message.player }, message.player);
       otherCooldown = message.cooldown;
       peerSince = Date.now() - message.played;
-      setPose(other, message);
       if (leading()) {
         const was = snapshot(state);
         applyGuest(state, message);
@@ -293,7 +290,6 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         played: Date.now() - since,
         player: state.player,
         cooldown: state.cooldown,
-        ...poseOf(state.player),
         ...moves,
         cubes,
       });
