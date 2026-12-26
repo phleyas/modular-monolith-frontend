@@ -4,21 +4,21 @@ Nx monorepo with an React + Ionic React/Capacitor frontend for air-quality data.
 
 ## Setup & commands
 
-Tooling is managed by [mise](https://mise.jdx.dev) (`mise.toml`, Node 24); run `mise install` first.
+Tooling is managed by [mise](https://mise.jdx.dev) (`mise.toml`, Node 24 and Bun 1.5.0); run `mise install` first. Node stays the runtime; Bun is the package manager.
 
-- `mise run install` – `npm ci`
+- `mise run install` – `bun install --frozen-lockfile`
 - `mise run start` – serve the `shell` app (`nx serve shell`)
 - `mise run start:local` / `start:remote` – serve `shell` against `localhost:5000` or `api.ignaciokoestner.de` (sets `VITE_API_BASE_URL`; plain `start` defaults to local in dev)
 - `mise run build` – production build of `shell`
 - `mise run test` – all tests (Vitest via Nx)
-- `mise run mutate` – Stryker mutation tests for `hopper` (`npx nx mutate hopper`); HTML report in `reports/mutation/hopper`
+- `mise run mutate` – Stryker mutation tests for `hopper` (`bunx nx mutate hopper`); HTML report in `reports/mutation/hopper`
 - `mise run lint` – ESLint for all projects (excludes `open-api`)
 - `mise run format` – Prettier (v2) over the repo
 - `mise run openapi` – regenerate `libs/open-api` from `swagger.json`
 - `mise run mobile:build` / `android:sync` / `android:run` / `android:open` – mobile build and Android (needs the Android SDK)
 - `mise run up` – dev container via docker compose
 
-For a single project use `npx nx test <project>` / `npx nx lint <project>`.
+For a single project use `bunx nx test <project>` / `bunx nx lint <project>`. Use `bun run test`, never `bun test`.
 
 ## Layout
 

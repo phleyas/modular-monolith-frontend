@@ -43,7 +43,7 @@ export default [
   ...baseConfig,
   {
     files: ['**/*.ts', '**/*.tsx'],
-    settings: { 'import/resolver': { node: { extensions: ['.ts', '.tsx'] } } },
-    rules: { 'import/no-restricted-paths': ['error', { zones }], 'import/no-duplicates': 'error' },
+    settings: { 'import-x/resolver': { node: { extensions: ['.ts', '.tsx'] } } },
+    rules: { 'import-x/no-restricted-paths': ['error', { zones }], 'import-x/no-duplicates': 'error' },
   },
 ];

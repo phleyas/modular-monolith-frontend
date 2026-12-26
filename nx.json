@@ -16,21 +16,6 @@
     ],
     "sharedGlobals": []
   },
-  "targetDefaults": {
-    "@nx/eslint:lint": {
-      "cache": true,
-      "inputs": [
-        "default",
-        "{workspaceRoot}/.eslintrc.json",
-        "{workspaceRoot}/.eslintignore",
-        "{workspaceRoot}/eslint.config.mjs"
-      ]
-    },
-    "@nx/vitest:test": {
-      "cache": true,
-      "inputs": ["default", "^production"]
-    }
-  },
   "plugins": [
     {
       "plugin": "@nx/cypress/plugin",
@@ -38,14 +23,24 @@
         "targetName": "e2e",
         "openTargetName": "open-cypress",
         "componentTestingTargetName": "component-test",
-        "ciTargetName": "e2e-ci"
+        "ciTargetName": "e2e-ci",
+        "installBinary": false
       }
     },
     {
       "plugin": "@nx/eslint/plugin",
       "options": {
+        "cwd": "workspaceRoot",
         "targetName": "lint"
-      }
+      },
+      "include": [
+        "apps/shell/**/*",
+        "apps/shell-mobile/**/*",
+        "libs/air-quality/**/*",
+        "libs/hopper/**/*",
+        "libs/repositories/**/*",
+        "libs/shared/**/*"
+      ]
     },
     {
       "plugin": "@nx/docker",
@@ -53,6 +48,34 @@
         "buildTarget": "docker:build",
         "runTarget": "docker:run"
       }
+    },
+    {
+      "plugin": "@nx/vitest",
+      "options": {
+        "testMode": "run",
+        "cwd": "workspaceRoot",
+        "testTargetName": "test"
+      },
+      "include": [
+        "apps/shell/**/*",
+        "apps/shell-mobile/**/*",
+        "libs/air-quality/**/*",
+        "libs/hopper/**/*",
+        "libs/repositories/**/*",
+        "libs/shared/**/*"
+      ]
+    },
+    {
+      "plugin": "@nx/vite/plugin",
+      "options": {
+        "devTargetName": "dev",
+        "typecheckTargetName": "typecheck",
+        "buildTargetName": "build",
+        "serveTargetName": "serve",
+        "previewTargetName": "preview",
+        "serveStaticTargetName": "serve-static"
+      },
+      "include": ["apps/shell/**/*", "apps/shell-mobile/**/*"]
     }
   ],
   "generators": {
@@ -69,5 +92,38 @@
       "unitTestRunner": "vitest"
     }
   },
-  "analytics": false
+  "analytics": false,
+  "affected": {
+    "legacy": true
+  },
+  "targetDefaults": {
+    "build": [
+      {
+        "filter": {
+          "plugin": "@nx/vite/plugin"
+        },
+        "defaultConfiguration": "production",
+        "configurations": {
+          "development": {
+            "mode": "development"
+          },
+          "production": {
+            "mode": "production"
+          }
+        }
+      }
+    ],
+    "serve": [
+      {
+        "filter": {
+          "plugin": "@nx/vite/plugin"
+        },
+        "defaultConfiguration": "development",
+        "configurations": {
+          "development": {},
+          "production": {}
+        }
+      }
+    ]
+  }
 }
