@@ -144,15 +144,26 @@ describe('openLevel', () => {
           expect(platform.x + platform.w).toBeLessThan(LEVEL_W);
           if (i > 0) expect(platform.x).toBeGreaterThan(rest[i - 1].x + rest[i - 1].w);
         });
-        for (const gemSpot of gems)
-          expect(
-            rest.some(
-              platform => gemSpot.x >= platform.x && gemSpot.x <= platform.x + platform.w && gemSpot.y < platform.y
-            )
-          ).toBe(true);
+        for (const gemSpot of gems) expect(gemSpot.y).toBeLessThan(GROUND);
         for (const slime of slimes) expect(slime.x).toBeLessThan(LEVEL_W);
       })
     );
+  });
+
+  it('follows the cave rules: gems and slimes only on the way to the key gem and the portal, one guarding the portal', () => {
+    let guarded = 0;
+    fc.assert(
+      fc.property(seed, levelSeed => {
+        const level = openLevel(levelSeed);
+        const cubes = level.puzzle.cubes.filter(cube => cube.y < GROUND - 28).map(cube => cube.x);
+        const end = Math.max(level.key.x, level.portalX, ...cubes);
+        for (const gem of level.gems) expect(gem.x).toBeLessThan(level.key.x + 20);
+        for (const slime of level.slimes) expect(slime.x).toBeLessThan(end + CELL.w);
+        if (level.slimes.some(slime => slime.x < level.portalX)) guarded++;
+      }),
+      { numRuns: runs(200) }
+    );
+    expect(guarded).toBeGreaterThan(runs(200) * 0.8);
   });
 
   it('uses the full height: some levels rise and some drop between neighbours, all inside the level', () => {

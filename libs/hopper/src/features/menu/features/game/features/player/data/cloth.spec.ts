@@ -79,4 +79,19 @@ describe('mass-spring cloak', () => {
     const width = Math.abs(points[3].x - points[2 * 4 + 3].x);
     expect(width).toBeGreaterThan(5);
   });
+
+  it('runs steadily at 120 Hz, where every other frame draws the body between two game steps', () => {
+    const owner = {};
+    const speed = 5;
+    const offsets: number[] = [];
+    for (let frame = 0; frame < 400; frame++) {
+      const time = Math.floor(frame / 2);
+      const x = speed * (time - 1 + (frame % 2) / 2);
+      const pin = (local: Vec) => ({ x: x + local.x, y: local.y });
+      const points = stepCloth(owner, CLOAK, pin, time, 1);
+      if (frame > 200) offsets.push(hemOf(points).x - x);
+    }
+    const shake = Math.max(...offsets.slice(1).map((offset, i) => Math.abs(offset - offsets[i])));
+    expect(shake).toBeLessThan(0.5);
+  });
 });

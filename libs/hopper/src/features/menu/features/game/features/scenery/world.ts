@@ -27,7 +27,7 @@ const MAX_RENDER_W = 1600;
 const SHADOW_SPAN = { w: 1100, h: 800 };
 const SUN = new THREE.Vector3(-260, 520, 900);
 // teal haze in the hollows
-const CAVE_HAZE = new THREE.Color('#1a3238');
+const CAVE_HAZE = new THREE.Color('#2f5058');
 const SKY_HAZE = new THREE.Color('#9fc4d6');
 
 export type World = {
@@ -162,8 +162,8 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
     map: tileOf('rock'),
     bumpMap: tileOf('rock'),
     bumpScale: 3,
-    color: '#7a8280',
-    emissive: '#0f2a2c',
+    color: '#97a09d',
+    emissive: '#1d3d40',
   });
   // a brilliant cut: pointed pavilion, girdle, crown and flat table; few segments so each facet catches light
   const gemShape = new THREE.LatheGeometry(
@@ -302,9 +302,9 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
     scene.background = wall ? CAVE_HAZE : backdrop;
     fog.color.copy(wall ? CAVE_HAZE : SKY_HAZE);
     // underground the daylight fades and the player's light carries the scene
-    sky.intensity = wall ? 1.2 : 1.4;
-    moon.intensity = wall ? 1.4 : 2;
-    lantern.intensity = wall ? 900 : 150;
+    sky.intensity = wall ? 1.8 : 1.4;
+    moon.intensity = wall ? 1.8 : 2;
+    lantern.intensity = wall ? 1200 : 150;
     centre.set(cam + W / 2, -(camY + H / 2), 0);
     camera.position.set(centre.x, centre.y, DISTANCE);
     moon.target.position.copy(centre);
