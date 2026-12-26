@@ -242,5 +242,8 @@ export function stepCloth(
     cloth.pins = to;
   }
   cloth.time = time;
-  return cloth.p.map(point => ({ ...point }));
+  // drawn between two steps (above 60 Hz) the body has moved on without a step: the cloth goes along with it
+  const dx = shoulder.x - cloth.pins[0].x;
+  const dy = shoulder.y - cloth.pins[0].y;
+  return cloth.p.map(point => ({ x: point.x + dx, y: point.y + dy }));
 }
