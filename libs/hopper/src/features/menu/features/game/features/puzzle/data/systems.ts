@@ -42,7 +42,8 @@ function pickOf(sim: ecs.Sim, held: Cube[]) {
   const underfoot = cubes.find(cube => restsOn(player, cube));
   const beside = cubes.filter(cube => player.y + player.h > cube.y + 2 && overlaps(near, cube));
   const reach = underfoot && !beside.length ? [underfoot] : beside;
-  return reach.sort((a, b) => b.y - a.y)[0];
+  reach.sort((a, b) => b.y - a.y);
+  return reach[0];
 }
 
 export const grabAction = (sim: ecs.Sim) => {
@@ -60,7 +61,8 @@ function toggleGrab(sim: ecs.Sim, blocked: (box: Box) => boolean) {
     return;
   }
   if (!held.length) return;
-  const cube = held[held.length - 1];
+  const cube = held.at(-1);
+  if (!cube) return;
   const drop = {
     ...cube,
     x: player.facing > 0 ? player.x + player.w + 2 : player.x - cube.w - 2,
