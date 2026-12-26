@@ -4,9 +4,14 @@
 
 # Define the Node.js version to use (Alpine for a small footprint)
 ARG NODE_VERSION=24-alpine
+ARG BUN_VERSION=1.5.0
+
+FROM oven/bun:${BUN_VERSION}-alpine AS bun
 
 # Set the base image for development
 FROM node:${NODE_VERSION} AS dev
+
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 
 # Set environment variable to indicate development mode
 ENV NODE_ENV=development
@@ -15,13 +20,11 @@ ENV NODE_ENV=development
 WORKDIR /app
 
 # Copy only the dependency files first to optimize Docker caching
-COPY package.json package-lock.json ./
+COPY package.json bun.lock ./
 
-# Install dependencies using npm with caching to speed up subsequent builds
-RUN --mount=type=cache,target=/root/.npm npm ci
+# Install dependencies using Bun with caching to speed up subsequent builds
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
 
-# Create a safe npm cache inside the container
-RUN npm ci
 # Copy all application source files into the container
 COPY . .
 
@@ -29,7 +32,7 @@ COPY . .
 EXPOSE 4200
 
 # Start the Vite dev server and bind it to all network interfaces
-CMD ["npm", "start:shell", "--", "--host=0.0.0.0"]
+CMD ["bun", "run", "start:shell", "--", "--host=0.0.0.0"]
 
 # Add a separate stage for testing
 FROM dev AS test
@@ -43,5 +46,5 @@ RUN apk add --no-cache \
 # Set the CHROME_BIN environment variable
 ENV CHROME_BIN=/usr/bin/chromium-browser
 
-# Run tests using the npm test script
-CMD ["npm", "run", "test"]
+# Run tests using the Bun test script
+CMD ["bun", "run", "test"]

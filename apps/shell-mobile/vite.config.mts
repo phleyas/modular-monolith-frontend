@@ -2,14 +2,17 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 export default defineConfig(() => ({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/apps/shell-mobile',
   server: { port: 4201, host: 'localhost' },
   preview: { port: 4301, host: 'localhost' },
-  plugins: [react(), tailwindcss(), nxViteTsPaths()],
+  plugins: [react(), tailwindcss(), nxReadySignal()],
   build: {
     outDir: '../../dist/apps/shell-mobile',
     emptyOutDir: true,

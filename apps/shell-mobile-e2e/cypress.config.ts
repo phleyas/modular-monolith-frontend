@@ -3,13 +3,13 @@ import { defineConfig } from 'cypress';
 
 export default defineConfig({
   e2e: {
-    ...nxE2EPreset(__filename, {
+    ...nxE2EPreset(import.meta.filename, {
       cypressDir: 'src',
       webServerCommands: {
-        default: 'npx nx run shell-mobile:serve',
-        production: 'npx nx run shell-mobile:serve-static',
+        default: 'bunx nx run shell-mobile:serve',
+        production: 'bunx nx run shell-mobile:serve-static',
       },
-      ciWebServerCommand: 'npx nx run shell-mobile:serve-static',
+      ciWebServerCommand: 'bunx nx run shell-mobile:serve-static',
       ciBaseUrl: 'http://localhost:4200',
     }),
     baseUrl: 'http://localhost:4200',

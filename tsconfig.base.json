@@ -26,7 +26,12 @@
       "@frontend/open-api": ["./libs/open-api/src/index.ts"],
       "@frontend/repositories": ["./libs/repositories/src/index.ts"],
       "@frontend/shared": ["./libs/shared/src/index.ts"]
-    }
+    },
+    "strict": false,
+    "noUncheckedSideEffectImports": false,
+    "types": ["*"],
+    "esModuleInterop": false,
+    "ignoreDeprecations": "6.0"
   },
   "exclude": ["node_modules", "tmp"]
 }
