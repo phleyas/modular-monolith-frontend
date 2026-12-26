@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import { caveLevel, openLevel } from '../../../../../shared/data/generate';
 import { MOVERS } from '../../../../../shared/data/level';
 import { GROUND } from '../../../../../shared/data/constants';
@@ -18,9 +18,9 @@ const climbsIn = (state: GameState, spur: Platform) => {
     state.status = 'play';
     const toward = { right: side > 0, left: side < 0 };
     for (let frame = 0; frame < 60 && !player.cling; frame++)
-      step(state, { ...idle, ...(frame < hold + 20 ? toward : {}), jump: frame === 0 });
+      tick(state, { ...idle, ...(frame < hold + 20 ? toward : {}), jump: frame === 0 });
     if (!player.cling) continue;
-    for (let frame = 0; frame < 1200 && !player.ground; frame++) step(state, { ...idle, ...toward, jump: true });
+    for (let frame = 0; frame < 1200 && !player.ground; frame++) tick(state, { ...idle, ...toward, jump: true });
     return player.ground && player.y + player.h < GROUND - BAND;
   }
   return false;

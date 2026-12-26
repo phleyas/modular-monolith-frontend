@@ -13,6 +13,7 @@ import { drawPuzzle } from './features/puzzle/ui/draw';
 import { FALL_FRAMES } from './features/player/data/fall';
 import { drawSlimes } from './features/enemies/slimes';
 import { floorBelow, lerp } from '../../../../shared/data/rules';
+import * as ecs from '../../../../shared/ecs/world';
 import type { World } from './features/scenery/world';
 
 type View = {
@@ -45,7 +46,7 @@ export const nearView =
     x + w > cam - CULL_MARGIN && x < cam + W + CULL_MARGIN && y + h > camY - CULL_MARGIN && y < camY + H + CULL_MARGIN;
 
 const viewOf = (state: GameState) => {
-  const player = state.player;
+  const player = ecs.player(ecs.simOf(state));
   const camX = Math.max(0, Math.min(player.x - 280 + player.facing * LOOK_AHEAD, widthOf(state) - W));
   const camY = Math.max(topOf(state), Math.min(player.y + player.h / 2 - H * 0.6, LEVEL_H - H));
   const view = views.get(state) ?? {
@@ -64,7 +65,8 @@ const viewOf = (state: GameState) => {
 };
 
 export function advanceView(state: GameState) {
-  const player = state.player;
+  const sim = ecs.simOf(state);
+  const player = ecs.player(sim);
   const view = viewOf(state);
   const centred = Math.max(topOf(state), Math.min(player.y + player.h / 2 - H * 0.6, LEVEL_H - H));
   view.look += (player.facing * LOOK_AHEAD - view.look) * LOOK_EASE;
@@ -76,9 +78,9 @@ export function advanceView(state: GameState) {
   view.lastCamY = view.camY;
   view.cam += (target - view.cam) * 0.1;
   view.camY += (view.goalY - view.camY) * 0.06;
-  view.enter = state.status === 'win' ? Math.min(1, view.enter + 1 / ENTER_FRAMES) : 0;
-  view.fall = state.status === 'dead' ? view.fall + 1 : 0;
-  const banner = state.status === 'play' || (state.status === 'win' && view.enter < 1);
+  view.enter = sim.status === 'win' ? Math.min(1, view.enter + 1 / ENTER_FRAMES) : 0;
+  view.fall = sim.status === 'dead' ? view.fall + 1 : 0;
+  const banner = sim.status === 'play' || (sim.status === 'win' && view.enter < 1);
   view.end = banner ? 0 : Math.min(1, view.end + 0.05);
   if (view.enter > 0) walkGhost(state);
   return view.end > 0;
@@ -94,7 +96,8 @@ export function draw(
   other?: { player: Player; cooldown: number }
 ) {
   const world = worlds.get(ctx);
-  const player = state.player;
+  const sim = ecs.simOf(state);
+  const player = ecs.player(sim);
   const view = viewOf(state);
   const px = ctx.getTransform().a || 1;
   const cam = Math.round(lerp(view.lastCam, view.cam, alpha) * px) / px;
@@ -102,45 +105,11 @@ export function draw(
   const shakeX = Math.round((Math.random() - 0.5) * shake * 2);
   const shakeY = Math.round((Math.random() - 0.5) * shake * 2);
   ctx.save();
-  if (world) {
-    // the 3D world under this canvas draws the sky, platforms, gems and cubes; this layer keeps the rest
-    ctx.clearRect(0, 0, W, H);
-    world.render(state, cam - shakeX, camY - shakeY, time);
-  } else {
-    ctx.fillStyle = '#1b1646';
-    ctx.fillRect(0, 0, W, H);
-  }
-  ctx.translate(shakeX, shakeY);
-  if (!world) drawBackground(ctx, cam, camY, time, topOf(state));
-
+  drawBackdrop(ctx, world, state, { cam, camY, time, shakeX, shakeY });
   ctx.save();
   ctx.translate(-cam, -camY);
-  const near = nearView(cam, camY);
-  if (!world) drawPlatforms(ctx, state.platforms.filter(near), time);
-  drawHoles(ctx, state.holes ?? [], time, near);
-  if (!world) drawGems(ctx, state.coins.filter(near), time);
-  drawSlimes(ctx, state.enemies.filter(near), time);
-  drawPuzzle(ctx, state, time, !world);
-  drawPortal(ctx, time, state.key.got, state.portalX, state.portalY, view.enter);
-  if (!world) drawKeyGem(ctx, state.key, time);
-  if (other && near(other.player)) {
-    ctx.save();
-    ctx.globalAlpha = OTHER_ALPHA * hurtAlpha(other.player);
-    drawPlayer(ctx, other.player, time, other.cooldown);
-    ctx.restore();
-  }
-  if (view.enter > 0) drawEntering(ctx, state, time);
-  else {
-    drawFloorShadow(ctx, state, player);
-    if (state.status === 'dead' && player.hearts <= 0)
-      drawPlayer(ctx, player, time, state.cooldown, Math.min(view.fall - 1 + alpha, FALL_FRAMES));
-    else {
-      ctx.save();
-      ctx.globalAlpha = hurtAlpha(player);
-      drawPlayer(ctx, player, time, state.cooldown);
-      ctx.restore();
-    }
-  }
+  drawActors(ctx, sim, state, { time, cam, camY, enter: view.enter, flat: !world }, other);
+  drawHero(ctx, sim, state, player, time, alpha, view);
   drawParticles(ctx, particles);
   ctx.restore();
   ctx.restore();
@@ -152,8 +121,78 @@ export function draw(
   }
 }
 
+function drawBackdrop(
+  ctx: CanvasRenderingContext2D,
+  world: World | undefined,
+  state: GameState,
+  view: { cam: number; camY: number; time: number; shakeX: number; shakeY: number }
+) {
+  const { cam, camY, time, shakeX, shakeY } = view;
+  if (world) {
+    // the 3D world under this canvas draws the sky, platforms, gems and cubes; this layer keeps the rest
+    ctx.clearRect(0, 0, W, H);
+    world.render(state, cam - shakeX, camY - shakeY, time);
+  } else {
+    ctx.fillStyle = '#1b1646';
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.translate(shakeX, shakeY);
+  if (!world) drawBackground(ctx, cam, camY, time, topOf(state));
+}
+
+function drawActors(
+  ctx: CanvasRenderingContext2D,
+  sim: ReturnType<typeof ecs.simOf>,
+  state: GameState,
+  view: { time: number; cam: number; camY: number; enter: number; flat: boolean },
+  other?: { player: Player; cooldown: number }
+) {
+  const { time, cam, camY, enter, flat } = view;
+  const near = nearView(cam, camY);
+  if (flat) drawPlatforms(ctx, ecs.platforms(sim).filter(near), time);
+  drawHoles(ctx, ecs.holes(sim), time, near);
+  if (flat) drawGems(ctx, ecs.gems(sim).filter(near), time);
+  drawSlimes(ctx, ecs.enemies(sim).filter(near), time);
+  drawPuzzle(ctx, state, time, flat);
+  const portal = ecs.portal(sim);
+  const key = ecs.key(sim);
+  if (portal) drawPortal(ctx, time, !!key?.got, portal.x, portal.y, enter);
+  if (flat && key) drawKeyGem(ctx, key, time);
+  if (other && near(other.player)) {
+    ctx.save();
+    ctx.globalAlpha = OTHER_ALPHA * hurtAlpha(other.player);
+    drawPlayer(ctx, other.player, time, other.cooldown);
+    ctx.restore();
+  }
+}
+
+function drawHero(
+  ctx: CanvasRenderingContext2D,
+  sim: ReturnType<typeof ecs.simOf>,
+  state: GameState,
+  player: Player,
+  time: number,
+  alpha: number,
+  view: View
+) {
+  if (view.enter > 0) {
+    drawEntering(ctx, state, time);
+    return;
+  }
+  drawFloorShadow(ctx, state, player);
+  if (sim.status === 'dead' && player.hearts <= 0) {
+    drawPlayer(ctx, player, time, sim.cooldown, Math.min(view.fall - 1 + alpha, FALL_FRAMES));
+    return;
+  }
+  ctx.save();
+  ctx.globalAlpha = hurtAlpha(player);
+  drawPlayer(ctx, player, time, sim.cooldown);
+  ctx.restore();
+}
+
 function drawFloorShadow(ctx: CanvasRenderingContext2D, state: GameState, player: Player) {
-  const surfaces = [...state.platforms, state.shelf, ...state.cubes.filter(cube => !cube.held)];
+  const sim = ecs.simOf(state);
+  const surfaces = [...ecs.ledges(sim), ...ecs.freeCubes(sim)];
   const floor = floorBelow(player, surfaces);
   if (floor !== undefined) drawShadow(ctx, player.x + player.w / 2, floor, floor - player.y - player.h);
 }
@@ -161,10 +200,10 @@ function drawFloorShadow(ctx: CanvasRenderingContext2D, state: GameState, player
 const ghosts = new WeakMap<object, Player>();
 const GHOST_WALK_SPEED = 1.6;
 const GHOST_TRAIL = 40;
-const portalCenterOf = (state: GameState) => state.portalX + 30;
+const portalCenterOf = (state: GameState) => (ecs.portal(ecs.simOf(state))?.x ?? state.portalX) + 30;
 
 function ghostOf(state: GameState) {
-  const player = state.player;
+  const player = ecs.player(ecs.simOf(state));
   const dir = portalCenterOf(state) >= player.x + player.w / 2 ? 1 : -1;
   const ghost = ghosts.get(state) ?? {
     ...player,

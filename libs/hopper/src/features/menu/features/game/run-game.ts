@@ -1,7 +1,8 @@
 import { Effect } from 'effect';
-import { step } from './game';
-import { attackOf } from './features/player/data/rules';
-import { grabAction } from './features/puzzle/data/rules';
+import { tick } from './game';
+import * as ecs from '../../../../shared/ecs/world';
+import { attackOf } from './features/player/data/systems';
+import { grabAction } from './features/puzzle/data/systems';
 import { isPushing, overlaps, slideOf } from '../../../../shared/data/rules';
 import type { GameState, Input, LevelDef, Platform, Player } from '../../../../shared/data/types';
 import { ATTACK, GRAB, JUMP, LEFT, MENU, RIGHT, WAVE } from './features/controls/input';
@@ -13,12 +14,12 @@ import {
   applyGuest,
   applyWorld,
   claim,
-  connect,
   leads,
   merge,
   type PeerMessage,
   type RelayMessage,
 } from './multiplayer';
+import { HopperRelay } from './hopper-relay';
 
 const STEP_MS = 1000 / 60;
 const WORLD_EVERY = 3;
@@ -89,13 +90,10 @@ const INTERPOLATE_ABOVE_HZ = 65;
 const TELEPORT = 60;
 
 type Moved = { x: number; y: number };
-const movers = (state: GameState): Moved[] => [
-  state.player,
-  ...state.platforms,
-  state.shelf,
-  ...state.enemies,
-  ...state.cubes,
-];
+const movers = (state: GameState): Moved[] => {
+  const sim = ecs.simOf(state);
+  return [ecs.player(sim), ...ecs.ledges(sim), ...ecs.enemies(sim), ...ecs.cubes(sim)];
+};
 
 export interface Control {
   paused: boolean;
@@ -236,7 +234,8 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         shake = Math.max(shake, worldEffects(state, was, particles));
       }
     };
-    const link = yield* connect(onRelay, onPeer);
+    const relay = yield* HopperRelay;
+    const link = yield* relay.connect(onRelay, onPeer);
     const down = new Set<string>();
     const held: Partial<Input> = {};
     yield* listenToKeys((code, pressed) => {
@@ -261,7 +260,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       const before = snapshot(state);
       lastPositions = movers(state).map(body => [body, body.x, body.y]);
       const touch = control.touch ?? {};
-      step(
+      tick(
         state,
         {
           left: !!touch.left || LEFT.some(keyName => down.has(keyName)),
@@ -297,8 +296,9 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       if (leading() && time % WORLD_EVERY === 0) link.send({ _tag: 'world', level, state });
       if (time % LEVEL_EVERY === 0) link.send({ _tag: 'level', def: slot.def, opened: Date.now() - opened });
       const player = state.player;
+      const sim = ecs.simOf(state);
       const standingOn = player.ground
-        ? [...state.platforms, state.shelf].find(
+        ? ecs.ledges(sim).find(
             platform =>
               player.y + player.h === platform.y &&
               player.x < platform.x + platform.w &&
@@ -318,7 +318,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         score: state.score,
         hearts: state.player.hearts,
         ...goalOf(state),
-        grab: grabAction(state),
+        grab: grabAction(ecs.simOf(state)),
         attack: attackOf(state.player),
         hz,
         follow: peerDef,
@@ -348,7 +348,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       draw(ctx, state, time, particles, shake, alpha, other && { player: other, cooldown: otherCooldown });
       moved.forEach(([body], i) => Object.assign(body, { x: now[i][0], y: now[i][1] }));
     };
-    const tick = (now: number) =>
+    const onFrame = (now: number) =>
       Effect.sync(() => {
         const gap = now - (last ?? now - STEP_MS);
         last = now;
@@ -375,7 +375,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     }));
 
     return yield* nextFrame.pipe(
-      Effect.andThen(tick),
+      Effect.andThen(onFrame),
       Effect.andThen(
         Effect.suspend(() => {
           if (!save || borrowed) return Effect.void;

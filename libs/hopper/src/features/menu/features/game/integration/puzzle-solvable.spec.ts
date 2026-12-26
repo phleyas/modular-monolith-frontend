@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import { GROUND } from '../../../../../shared/data/constants';
 import { overlaps } from '../../../../../shared/data/rules';
 import type { Box, GameState } from '../../../../../shared/data/types';
@@ -10,14 +10,14 @@ describe('puzzle solvability', () => {
   it('every puzzle is solvable with real moves and the level can then be won', () => {
     const goTo = (state: GameState, x: number, y: number, done: () => boolean) => {
       stand(state, x, y);
-      for (let frame = 0; frame < 30 && !done(); frame++) step(state, idle);
+      for (let frame = 0; frame < 30 && !done(); frame++) tick(state, idle);
       expect(done()).toBe(true);
     };
     const stand = (state: GameState, x: number, floorY: number, facing = 1) =>
       Object.assign(state.player, { x, y: floorY - state.player.h, vx: 0, vy: 0, ground: true, facing, hang: 0 });
     const grab = (state: GameState) => {
-      step(state, { ...idle, grab: true });
-      for (let frame = 0; frame < 20; frame++) step(state, idle);
+      tick(state, { ...idle, grab: true });
+      for (let frame = 0; frame < 20; frame++) tick(state, idle);
     };
     const carry = (state: GameState, box: Box, x: number, floorY: number) => {
       stand(state, box.x + 2, box.y + box.h);
@@ -57,7 +57,7 @@ describe('puzzle solvability', () => {
           stepCube.held = false;
         }
         carry(state, stepCube, plates[0].x, plateTop);
-        for (let frame = 0; frame < 30; frame++) step(state, idle);
+        for (let frame = 0; frame < 30; frame++) tick(state, idle);
         expect(state.open).toBe(true);
         goTo(state, state.key.x, state.key.y + 40, () => state.key.got);
         goTo(state, state.portalX + 20, state.portalY, () => state.status === 'win');

@@ -1,6 +1,7 @@
 import { GROUND } from '../../../../../../../shared/data/constants';
 import type { GameState } from '../../../../../../../shared/data/types';
-import { movePlatforms } from './rules';
+import * as ecs from '../../../../../../../shared/ecs/world';
+import { platformSystem } from './systems';
 
 const world = (kind: 'moss' | 'ledge' | 'stone') => {
   const platform = { x: 500, y: 800, w: 96, h: 16, kind };
@@ -19,7 +20,7 @@ describe('platform rules', () => {
     const { state, platform } = world('moss');
     const xs = new Set<number>();
     for (let i = 0; i < 240; i++) {
-      movePlatforms(state);
+      platformSystem(ecs.simOf(state));
       xs.add(platform.x);
       expect(state.player.x - platform.x).toBe(30);
     }
@@ -30,7 +31,7 @@ describe('platform rules', () => {
     const { state, platform } = world('ledge');
     const ys = new Set<number>();
     for (let i = 0; i < 240; i++) {
-      movePlatforms(state);
+      platformSystem(ecs.simOf(state));
       ys.add(platform.y);
     }
     expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(40);
@@ -39,13 +40,13 @@ describe('platform rules', () => {
 
   it('stone never moves', () => {
     const { state, platform } = world('stone');
-    for (let i = 0; i < 240; i++) movePlatforms(state);
+    for (let i = 0; i < 240; i++) platformSystem(ecs.simOf(state));
     expect(platform).toMatchObject({ x: 500, y: 800 });
   });
 
   it('a full cycle returns the platform to where it started', () => {
     const { state, platform } = world('moss');
-    for (let i = 0; i < 240; i++) movePlatforms(state);
+    for (let i = 0; i < 240; i++) platformSystem(ecs.simOf(state));
     expect(platform.x).toBe(500);
   });
 });

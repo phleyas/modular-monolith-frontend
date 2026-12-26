@@ -1,5 +1,5 @@
 import { start, idle } from '../../../../../test-helpers';
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import { caveLevel } from '../../../../../shared/data/generate';
 import { GROUND } from '../../../../../shared/data/constants';
 import type { Platform } from '../../../../../shared/data/types';
@@ -9,7 +9,7 @@ const atWall = () => {
   const state = start({ id: 't', name: 't', platforms: [rock], gems: [], slimeXs: [] });
   Object.assign(state.player, { x: rock.x - 60, y: GROUND - 30, ground: true });
   for (let frame = 0; frame < 40 && !state.player.cling; frame++)
-    step(state, { ...idle, right: true, jump: frame === 0 });
+    tick(state, { ...idle, right: true, jump: frame === 0 });
   return state;
 };
 
@@ -19,7 +19,7 @@ describe('rock climbing', () => {
     expect(state.player.cling).toBeGreaterThan(0);
     expect(state.player.x + state.player.w).toBe(rock.x);
     const y = state.player.y;
-    for (let frame = 0; frame < 10; frame++) step(state, idle);
+    for (let frame = 0; frame < 10; frame++) tick(state, idle);
     expect(state.player.cling).toBeGreaterThan(0);
     expect(state.player.y - y).toBeGreaterThan(0);
     expect(state.player.y - y).toBeLessThan(10);
@@ -28,31 +28,31 @@ describe('rock climbing', () => {
   it('holds still on the wall while pressing toward it', () => {
     const state = atWall();
     const y = state.player.y;
-    for (let frame = 0; frame < 30; frame++) step(state, { ...idle, right: true });
+    for (let frame = 0; frame < 30; frame++) tick(state, { ...idle, right: true });
     expect(state.player.cling).toBeGreaterThan(0);
     expect(state.player.y).toBe(y);
   });
 
   it('climbs up with ↑ and pulls up onto the top', () => {
     const state = atWall();
-    for (let frame = 0; frame < 400 && !state.player.ground; frame++) step(state, { ...idle, jump: true });
+    for (let frame = 0; frame < 400 && !state.player.ground; frame++) tick(state, { ...idle, jump: true });
     expect(state.player.ground).toBe(true);
     expect(state.player.y + state.player.h).toBe(rock.y);
   });
 
   it('leaps off away from the wall', () => {
     const state = atWall();
-    step(state, { ...idle, left: true, jump: true });
+    tick(state, { ...idle, left: true, jump: true });
     expect(state.player.cling).toBe(0);
     expect(state.player.vy).toBeLessThan(-5);
-    for (let frame = 0; frame < 5; frame++) step(state, { ...idle, left: true });
+    for (let frame = 0; frame < 5; frame++) tick(state, { ...idle, left: true });
     expect(state.player.x + state.player.w).toBeLessThan(rock.x - 10);
   });
 
   it('never grips an ordinary pillar', () => {
     const state = start({ id: 't', name: 't', platforms: [{ ...rock, kind: 'pillar' }], gems: [], slimeXs: [] });
     Object.assign(state.player, { x: rock.x - 60, y: GROUND - 30, ground: true });
-    for (let frame = 0; frame < 40; frame++) step(state, { ...idle, right: true, jump: frame === 0 });
+    for (let frame = 0; frame < 40; frame++) tick(state, { ...idle, right: true, jump: frame === 0 });
     expect(state.player.cling ?? 0).toBe(0);
   });
 

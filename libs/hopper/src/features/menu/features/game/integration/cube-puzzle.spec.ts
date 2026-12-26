@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import { ZONE_W } from '../../../../../shared/data/generate';
 import { groundPieces } from '../../../../../shared/data/level';
 import { GROUND, widthOf } from '../../../../../shared/data/constants';
@@ -19,15 +19,15 @@ describe('cube puzzle', () => {
   const place = (state: GameState, x: number, facing = 1) =>
     Object.assign(state.player, { x, y: GROUND - state.player.h, vx: 0, vy: 0, ground: true, run: 0, facing });
   const press = (state: GameState, i: Partial<Input> = {}) => {
-    step(state, { ...idle, ...i });
-    step(state, idle);
+    tick(state, { ...idle, ...i });
+    tick(state, idle);
   };
   const highestJump = (state: GameState) => {
     const player = state.player;
     let top = player.y + player.h;
-    step(state, { ...idle, jump: true });
+    tick(state, { ...idle, jump: true });
     for (let frame = 0; frame < 60; frame++) {
-      step(state, idle);
+      tick(state, idle);
       top = Math.min(top, player.y + player.h);
     }
     return top;
@@ -56,7 +56,7 @@ describe('cube puzzle', () => {
         state.cubes.forEach(cube => (cube.x = state.gate.x - 470));
         place(state, state.gate.x - 100);
         for (let frame = 0; frame < 200; frame++)
-          step(state, { ...idle, right: true, jump: (frame + hold) % 60 === 0 });
+          tick(state, { ...idle, right: true, jump: (frame + hold) % 60 === 0 });
         expect(state.player.x + state.player.w).toBeLessThanOrEqual(state.gate.x);
         expect(state.open).toBe(false);
       })
@@ -72,11 +72,11 @@ describe('cube puzzle', () => {
         press(state, { grab: true });
         expect(cube.held).toBe(true);
         expect(state.cubes[1].held).toBe(false);
-        for (let frame = 0; frame < 20; frame++) step(state, { ...idle, left: true, grab: false });
+        for (let frame = 0; frame < 20; frame++) tick(state, { ...idle, left: true, grab: false });
         expect(cube.y + cube.h).toBeLessThanOrEqual(state.player.y);
         press(state, { grab: true });
         expect(cube.held).toBe(false);
-        for (let tick = 0; tick < 30; tick++) step(state, idle);
+        for (let frame = 0; frame < 30; frame++) tick(state, idle);
         expect(cube.y + cube.h).toBe(GROUND);
       })
     );
@@ -89,13 +89,13 @@ describe('cube puzzle', () => {
         const [a, b] = state.cubes;
         Object.assign(a, { x: state.plates[0].x + 4, y: state.plates[0].y - a.h });
         place(state, 50);
-        step(state, idle);
+        tick(state, idle);
         expect(state.open).toBe(false);
         Object.assign(b, { x: state.plates[1].x + 4, y: state.plates[1].y - b.h });
-        for (let frame = 0; frame < 30; frame++) step(state, idle);
+        for (let frame = 0; frame < 30; frame++) tick(state, idle);
         expect(state.open).toBe(true);
         place(state, state.gate.x - 60);
-        for (let tick = 0; tick < 60; tick++) step(state, { ...idle, right: true });
+        for (let frame = 0; frame < 60; frame++) tick(state, { ...idle, right: true });
         expect(state.player.x).toBeGreaterThan(state.gate.x + state.gate.w);
       })
     );
@@ -106,7 +106,7 @@ describe('cube puzzle', () => {
       fc.property(seed, inputs, (levelSeed, inputList) => {
         const state = room(levelSeed);
         for (const i of inputList) {
-          step(state, i);
+          tick(state, i);
           for (const cube of state.cubes) {
             expect(cube.x).toBeGreaterThanOrEqual(state.gate.x - ZONE_W - 30);
             expect(cube.x + cube.w).toBeLessThanOrEqual(widthOf(state));

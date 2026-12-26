@@ -19,7 +19,7 @@ import { GROUND, topOf, widthOf } from '../../../../../shared/data/constants';
 import type { LevelDef } from '../../../../../shared/data/types';
 import { holeColor, STYLE } from '../../../../../shared/ui/colors';
 import { saveLevel } from '../../../../../shared/data/levels';
-import { runStored } from '../../../../../shared/data/storage';
+import { runStored } from '../../../../../hopper-runtime';
 import { WIDE } from '../../../../../shared/ui/constants';
 
 const SCALE = 0.5;

@@ -2,9 +2,9 @@ import fc from 'fast-check';
 import { groundPieces } from '../../../../shared/data/level';
 import { GROUND, widthOf } from '../../../../shared/data/constants';
 import { idle, input, inputs, run, seed } from '../../../../test-helpers';
-import { initialState, step } from './game';
+import { initialState, tick } from './game';
 
-describe('step', () => {
+describe('tick', () => {
   it('never moves the player out of the level sideways and never lowers the score', () => {
     fc.assert(
       fc.property(seed, inputs, (levelSeed, inputList) =>
@@ -23,8 +23,8 @@ describe('step', () => {
         const a = initialState(levelSeed);
         const b = initialState(levelSeed);
         for (const i of inputList) {
-          step(a, i);
-          step(b, i);
+          tick(a, i);
+          tick(b, i);
         }
         expect(a).toEqual(b);
       })
@@ -35,10 +35,10 @@ describe('step', () => {
     fc.assert(
       fc.property(seed, inputs, input, (levelSeed, inputList, extra) => {
         const state = initialState(levelSeed);
-        for (const i of inputList) step(state, i);
+        for (const i of inputList) tick(state, i);
         if (state.status === 'play') return;
         const frozen = structuredClone(state);
-        step(state, extra);
+        tick(state, extra);
         expect(state).toEqual(frozen);
       })
     );
@@ -48,7 +48,7 @@ describe('step', () => {
     fc.assert(
       fc.property(seed, inputs, (levelSeed, inputList) => {
         const state = initialState(levelSeed);
-        for (const i of inputList) step(state, i);
+        for (const i of inputList) tick(state, i);
         const gems = state.coins.filter(gem => gem.got).length;
         const kills = state.enemies.filter(enemy => enemy.dead).length;
         const rest = state.score - gems * 10;
@@ -69,7 +69,7 @@ describe('step', () => {
         state.platforms = groundPieces([], widthOf(state));
         const player = state.player;
         Object.assign(player, { x: widthOf(state) - 200, y: GROUND - player.h, ground: true, vx: 0, vy: 0 });
-        for (let frame = 0; frame < 300; frame++) step(state, { ...idle, right: true });
+        for (let frame = 0; frame < 300; frame++) tick(state, { ...idle, right: true });
         expect(state.status).toBe('play');
         expect(player.x + player.w).toBe(widthOf(state));
         expect(player.y + player.h).toBe(GROUND);

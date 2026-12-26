@@ -1,7 +1,8 @@
 import { expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Layer } from 'effect';
 import { KeyValueStore } from 'effect/persistence';
 import { BUILTIN_LEVELS } from './builtin-levels';
+import { LevelCatalog } from './level-catalog';
 import { deleteLevel, listLevels, readSeeded, saveLevel } from './levels';
 import { slotKey } from './storage';
 
@@ -14,7 +15,7 @@ it.effect('adds every built-in level once, even when listed again', () =>
     expect(first.map(level => level.id).sort()).toEqual([...BUILTIN_IDS].sort());
     yield* deleteLevel(BUILTIN_IDS[0]);
     expect((yield* listLevels()).map(level => level.id)).not.toContain(BUILTIN_IDS[0]);
-  }).pipe(Effect.provide(KeyValueStore.layerMemory))
+  }).pipe(Effect.provide(LevelCatalog.layer.pipe(Layer.provideMerge(KeyValueStore.layerMemory))))
 );
 
 it.effect('replaces old versions of a built-in level and drops their saves', () =>
@@ -27,7 +28,7 @@ it.effect('replaces old versions of a built-in level and drops their saves', () 
     expect(ids).toContain('builtin-sky-tower-4');
     expect(ids).not.toContain('builtin-sky-tower');
     expect(yield* kv.get(slotKey('builtin-sky-tower'))).toBeUndefined();
-  }).pipe(Effect.provide(KeyValueStore.layerMemory))
+  }).pipe(Effect.provide(LevelCatalog.layer.pipe(Layer.provideMerge(KeyValueStore.layerMemory))))
 );
 
 it.effect('lists levels by name and skips ones that cannot be read', () =>
@@ -39,7 +40,7 @@ it.effect('lists levels by name and skips ones that cannot be read', () =>
     expect(names).toContain('Aaa mine');
     expect(names).toHaveLength(BUILTIN_IDS.length + 1);
     expect(names).toEqual([...names].sort((first, second) => first.localeCompare(second)));
-  }).pipe(Effect.provide(KeyValueStore.layerMemory))
+  }).pipe(Effect.provide(LevelCatalog.layer.pipe(Layer.provideMerge(KeyValueStore.layerMemory))))
 );
 
 it.effect('saving or deleting a level also drops its saved game', () =>
@@ -52,7 +53,7 @@ it.effect('saving or deleting a level also drops its saved game', () =>
     yield* deleteLevel(mine.id);
     expect(yield* kv.get(slotKey(mine.id))).toBeUndefined();
     expect((yield* listLevels()).map(level => level.id)).not.toContain(mine.id);
-  }).pipe(Effect.provide(KeyValueStore.layerMemory))
+  }).pipe(Effect.provide(LevelCatalog.layer.pipe(Layer.provideMerge(KeyValueStore.layerMemory))))
 );
 
 it('reads the seeded list, the old "1" flag, and treats a corrupted list as all seeded', () => {

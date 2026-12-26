@@ -15,7 +15,7 @@ import {
   startRandom,
   type Slot,
 } from '../features/game/save';
-import { runStored } from '../../../shared/data/storage';
+import { runStored } from '../../../hopper-runtime';
 import { toDef } from '../../../shared/data/level';
 import { isBuiltin } from '../../../shared/data/builtin-levels';
 import { generateLevel } from '../../../shared/data/generate';
