@@ -1,47 +1,56 @@
-import { launch, updateEnemies, type Target } from './features/enemies/movement';
-import { collect } from './features/gems/collect';
-import { throughHoles } from './features/holes/data/rules';
+import { launch, enemySystem, type Target } from './features/enemies/system';
+import { pickupSystem } from './features/gems/system';
+import { holeSystem } from './features/holes/data/systems';
 import { PORTAL_H, PORTAL_W, PUZZLE, SLIME_H } from '../../../../shared/data/level';
 import { generateLevel } from '../../../../shared/data/generate';
-import { movePlatforms } from './features/platforms/data/rules';
-import { platesPressed, updateCubes } from './features/puzzle/data/rules';
+import { platformSystem } from './features/platforms/data/systems';
+import { platesPressed, cubeSystem } from './features/puzzle/data/systems';
 import {
-  collidePlayer,
+  collisionSystem,
   MAX_HEARTS,
-  settleBody,
+  deathSystem,
   stepX,
-  swingSword,
+  combatSystem,
   updateRun,
   updateWave,
-} from './features/player/data/rules';
+} from './features/player/data/systems';
 import { GROUND, LEVEL_H, topOf, widthOf } from '../../../../shared/data/constants';
 import { overlaps } from '../../../../shared/data/rules';
 import type { Box, GameState, Input, Puzzle } from '../../../../shared/data/types';
+import * as ecs from '../../../../shared/ecs/world';
 
-export type { Target } from './features/enemies/movement';
+export type { Target } from './features/enemies/system';
 
-export function step(state: GameState, input: Input, others: Target[] = []): void {
-  if (state.status === 'dead') settleBody(state);
+const portalBox = { x: 0, y: 0, w: PORTAL_W, h: PORTAL_H };
+
+function goalSystem(sim: ecs.Sim) {
+  const player = ecs.player(sim);
+  const key = ecs.key(sim);
+  const portalAt = ecs.portal(sim);
+  if (!key || !portalAt) return;
+  portalBox.x = sim.state.portalX;
+  portalBox.y = sim.state.portalY - PORTAL_H;
+  if (key.got && player.ground && overlaps(player, portalBox)) sim.state.status = 'win';
+}
+
+export function tick(state: GameState, input: Input, others: Target[] = []): void {
+  const sim = ecs.simOf(state);
+  if (state.status === 'dead') deathSystem(sim);
   if (state.status !== 'play') return;
-  const player = state.player;
-  movePlatforms(state);
+  const player = ecs.player(sim);
+  platformSystem(sim);
   updateRun(player, input);
   stepX(player, widthOf(state));
-  updateCubes(
-    state,
-    input.grab,
-    others.map(other => other.player)
-  );
-  collidePlayer(state, input);
-  if (platesPressed(state)) state.open = true;
-  swingSword(state, input.attack);
+  cubeSystem(sim, input.grab, others.length ? others.map(other => other.player) : undefined);
+  collisionSystem(sim, input);
+  if (platesPressed(sim)) state.open = true;
+  combatSystem(sim, input.attack);
   updateWave(player, input);
-  updateEnemies(state, others);
-  throughHoles(state, launch);
-  collect(state);
+  enemySystem(sim, others);
+  holeSystem(sim, launch);
+  pickupSystem(sim);
   if (player.y > LEVEL_H + 60) state.status = 'dead';
-  const portal = { x: state.portalX, y: state.portalY - PORTAL_H, w: PORTAL_W, h: PORTAL_H };
-  if (state.key.got && player.ground && overlaps(player, portal)) state.status = 'win';
+  goalSystem(sim);
 }
 
 const plateY = (plate: Box, i: number, puzzle: Puzzle) =>

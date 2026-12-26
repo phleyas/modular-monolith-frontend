@@ -1,11 +1,5 @@
-import { Effect, Option, Schema } from 'effect';
+import { Schema } from 'effect';
 import { Cube, GameState, LevelDef, Player } from '../../../../shared/data/types';
-
-const API =
-  import.meta.env.VITE_API_BASE_URL ??
-  (import.meta.env.DEV ? 'http://localhost:5000' : 'https://api.ignaciokoestner.de');
-const CLIENT = 'hopper:client';
-const RETRY_MS = 3000;
 
 const Indices = Schema.Array(Schema.Int);
 export const PeerMessage = Schema.Union([
@@ -29,16 +23,8 @@ const RelayMessage = Schema.Union([
   Schema.TaggedStruct('peer', { here: Schema.Boolean }),
 ]);
 export type RelayMessage = typeof RelayMessage.Type;
-const decodePeer = Schema.decodeUnknownOption(Schema.fromJsonString(PeerMessage));
-const decodeRelay = Schema.decodeUnknownOption(Schema.fromJsonString(RelayMessage));
-
-const clientId = () => {
-  const saved = sessionStorage.getItem(CLIENT);
-  if (saved) return saved;
-  const id = crypto.randomUUID();
-  sessionStorage.setItem(CLIENT, id);
-  return id;
-};
+export const decodePeerMessage = Schema.decodeUnknownOption(Schema.fromJsonString(PeerMessage));
+export const decodeRelayMessage = Schema.decodeUnknownOption(Schema.fromJsonString(RelayMessage));
 
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null;
@@ -98,40 +84,3 @@ export function applyGuest(state: GameState, moves: Moves) {
 export const leads = (mySince: number, theirSince: number | undefined, relayHost: boolean) =>
   theirSince === undefined || mySince < theirSince || (mySince === theirSince && relayHost);
 
-export const connect = (onRelay: (message: RelayMessage) => void, onPeer: (message: PeerMessage) => void) =>
-  Effect.acquireRelease(
-    Effect.sync(() => {
-      let socket: WebSocket | undefined;
-      let retry: ReturnType<typeof setTimeout> | undefined;
-      let closed = false;
-      const open = () => {
-        socket = new WebSocket(`${API.replace(/^http/, 'ws')}/hopper/ws?id=${clientId()}`);
-        socket.binaryType = 'arraybuffer';
-        socket.onmessage = ({ data }) => {
-          if (typeof data === 'string') {
-            const message = decodePeer(data);
-            if (Option.isSome(message)) onPeer(message.value);
-          } else {
-            const message = decodeRelay(new TextDecoder().decode(data));
-            if (Option.isSome(message)) onRelay(message.value);
-          }
-        };
-        socket.onclose = () => {
-          onRelay({ _tag: 'role', host: true });
-          if (!closed) retry = setTimeout(open, RETRY_MS);
-        };
-      };
-      if (typeof WebSocket !== 'undefined') open();
-      return {
-        send: (message: PeerMessage) => {
-          if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
-        },
-        close: () => {
-          closed = true;
-          clearTimeout(retry);
-          socket?.close();
-        },
-      };
-    }),
-    link => Effect.sync(link.close)
-  );

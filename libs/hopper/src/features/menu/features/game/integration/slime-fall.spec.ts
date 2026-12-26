@@ -1,4 +1,4 @@
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import { customLevel, SLIME_H } from '../../../../../shared/data/level';
 import { GROUND } from '../../../../../shared/data/constants';
 
@@ -13,12 +13,12 @@ describe('slimes on platforms', () => {
     );
     const enemy = state.enemies[0];
     Object.assign(state.player, { x: 2000, y: GROUND - state.player.h, ground: true });
-    for (let i = 0; i < 20; i++) step(state, idle);
+    for (let i = 0; i < 20; i++) tick(state, idle);
     expect(enemy.y + enemy.h).toBe(platform.y);
     Object.assign(enemy, { x: platform.x + platform.w - 4, vx: 0 });
     for (let i = 0; i < 200; i++) {
       Object.assign(enemy, { mode: 'patrol', alert: 0, dir: 1, timer: 500 });
-      step(state, idle);
+      tick(state, idle);
     }
     expect(enemy.y + enemy.h).toBe(GROUND);
   });

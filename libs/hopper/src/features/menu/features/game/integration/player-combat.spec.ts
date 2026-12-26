@@ -1,7 +1,7 @@
 import fc from 'fast-check';
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import { groundPieces } from '../../../../../shared/data/level';
-import { MAX_HEARTS } from '../features/player/data/rules';
+import { MAX_HEARTS } from '../features/player/data/systems';
 import { GROUND } from '../../../../../shared/data/constants';
 import { SWING } from '../../../../../shared/data/rules';
 import { idle, seed, inputs, run } from '../../../../../test-helpers';
@@ -46,11 +46,11 @@ describe('player combat', () => {
       const start = left ? player.x - cube.w - 4 : player.x + player.w + 4;
       Object.assign(cube, { x: start, y: GROUND - cube.h, vy: 0, held: false });
       const input = { ...idle, attack: true, right: running && !left, left: running && left };
-      step(state, input);
-      for (let frame = 0; frame < 120; frame++) step(state, idle);
+      tick(state, input);
+      for (let frame = 0; frame < 120; frame++) tick(state, idle);
       expect((cube.x - start) * dir).toBeGreaterThan(25);
       const rest = cube.x;
-      step(state, idle);
+      tick(state, idle);
       expect(cube.x).toBe(rest);
     }
   });
@@ -67,7 +67,7 @@ describe('player combat', () => {
         enemy.vx = 0;
         enemy.x = left ? player.x - gap - enemy.w : player.x + player.w + gap;
         enemy.y = GROUND - enemy.h;
-        step(state, { ...idle, attack: true });
+        tick(state, { ...idle, attack: true });
         expect(enemy.dead).toBe(true);
         expect(state.status).toBe('play');
         expect(state.cooldown).toBeGreaterThan(SWING);
@@ -91,7 +91,7 @@ describe('player combat', () => {
           dead: false,
         }));
         Object.assign(player, { x: 400, y: GROUND - enemy.h - player.h - 4, ground: false, vx: 0, vy: 6, hang: 0 });
-        step(state, idle);
+        tick(state, idle);
         expect(state.enemies.every(enemy => enemy.dead)).toBe(true);
         expect(player.hearts).toBe(3);
         expect(player.hurt).toBe(0);
@@ -105,16 +105,16 @@ describe('player combat', () => {
     Object.assign(player, { x: 400, y: GROUND - player.h, ground: true });
     const enemy = state.enemies[0];
     Object.assign(enemy, { vx: 0, x: player.x, y: GROUND - enemy.h });
-    step(state, idle);
+    tick(state, idle);
     expect(player.hearts).toBe(2);
     expect(state.status).toBe('play');
     Object.assign(player, { x: 400, y: GROUND - player.h, ground: true });
-    step(state, idle);
+    tick(state, idle);
     expect(player.hearts).toBe(2);
     player.hurt = 0;
     player.hearts = 1;
     Object.assign(player, { x: 400, y: GROUND - player.h, ground: true });
-    step(state, idle);
+    tick(state, idle);
     expect(state.status).toBe('dead');
   });
 
@@ -128,7 +128,7 @@ describe('player combat', () => {
         enemy.vx = 0;
         enemy.x = player.x + dx;
         enemy.y = GROUND - enemy.h;
-        step(state, idle);
+        tick(state, idle);
         expect(state.status).toBe('dead');
       })
     );

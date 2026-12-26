@@ -1,6 +1,7 @@
 import type { GameState, Input } from '../../../../../../../../../../../shared/data/types';
 import { GROUND } from '../../../../../../../../../../../shared/data/constants';
-import { grabLedge, holdsOn, mantle } from './rules';
+import * as ecs from '../../../../../../../../../../../shared/ecs/world';
+import { grabLedge, holdsOn, mantle } from './systems';
 
 const idle: Input = { left: false, right: false, jump: false, attack: false, grab: false, wave: false };
 const falling = () =>
@@ -13,7 +14,7 @@ const falling = () =>
 describe('ledge rules', () => {
   it('grabs a ledge when falling past its top, and hangs', () => {
     const state = falling();
-    grabLedge(state, 1);
+    grabLedge(ecs.simOf(state), 1);
     expect(state.player.hang).toBe(1);
     expect(state.player.vy).toBe(0);
   });
@@ -21,20 +22,20 @@ describe('ledge rules', () => {
   it('does not grab a ledge that is too far away', () => {
     const state = falling();
     state.player.x -= 30;
-    grabLedge(state, 1);
+    grabLedge(ecs.simOf(state), 1);
     expect(state.player.hang).toBe(0);
   });
 
   it('does not grab while standing or rising', () => {
     const state = falling();
     state.player.vy = -2;
-    grabLedge(state, 1);
+    grabLedge(ecs.simOf(state), 1);
     expect(state.player.hang).toBe(0);
   });
 
   it('keeps hanging, and lets go when pushing away', () => {
     const state = falling();
-    grabLedge(state, 1);
+    grabLedge(ecs.simOf(state), 1);
     expect(holdsOn(state.player, 0)).toBe(true);
     expect(holdsOn(state.player, -1)).toBe(false);
     expect(state.player.hang).toBe(0);
@@ -42,19 +43,19 @@ describe('ledge rules', () => {
 
   it('mantles up after a moment when pushing toward the ledge', () => {
     const state = falling();
-    grabLedge(state, 1);
+    grabLedge(ecs.simOf(state), 1);
     state.player.hang = 6;
-    mantle(state, { ...idle, right: true });
+    mantle(ecs.simOf(state), { ...idle, right: true });
     expect(state.player.climb).toBeDefined();
     expect(state.player.climb?.y).toBe(200 - 40);
   });
 
   it('does not mantle too early or without pushing', () => {
     const state = falling();
-    grabLedge(state, 1);
-    mantle(state, { ...idle, right: true });
+    grabLedge(ecs.simOf(state), 1);
+    mantle(ecs.simOf(state), { ...idle, right: true });
     state.player.hang = 10;
-    mantle(state, idle);
+    mantle(ecs.simOf(state), idle);
     expect(state.player.climb).toBeUndefined();
   });
 });

@@ -1,4 +1,4 @@
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import { overlaps } from '../../../../../shared/data/rules';
 import fc from 'fast-check';
 import { customLevel, DEFAULT_PUZZLE, finaleAt, PORTAL_X, PUZZLE } from '../../../../../shared/data/level';
@@ -53,10 +53,10 @@ describe('customLevel finale', () => {
     state.enemies = [];
     state.key.got = true;
     Object.assign(state.player, { x: 1150, y: GROUND - state.player.h, ground: true });
-    step(state, idle);
+    tick(state, idle);
     expect(state.status).toBe('play');
     Object.assign(state.player, { x: 1150, y: 700 - state.player.h, ground: true });
-    step(state, idle);
+    tick(state, idle);
     expect(state.status).toBe('win');
   });
 
@@ -72,9 +72,9 @@ describe('customLevel finale', () => {
           Object.assign(cube, { x: state.plates[i].x + 4, y: state.plates[i].y - cube.h })
         );
         Object.assign(state.player, { x: state.gate.x - 60, y: GROUND - state.player.h, ground: true });
-        for (let frame = 0; frame < 30; frame++) step(state, idle);
+        for (let frame = 0; frame < 30; frame++) tick(state, idle);
         expect(state.open).toBe(true);
-        for (let tick = 0; tick < 200 && state.status === 'play'; tick++) step(state, { ...idle, right: true });
+        for (let frame = 0; frame < 200 && state.status === 'play'; frame++) tick(state, { ...idle, right: true });
         expect(state.key.got).toBe(true);
         expect(state.status).toBe('win');
       })
@@ -93,7 +93,7 @@ describe('customLevel finale', () => {
         );
         state.enemies = [];
         Object.assign(state.player, { x: 100, y: GROUND - state.player.h });
-        for (let frame = 0; frame < 150; frame++) step(state, idle);
+        for (let frame = 0; frame < 150; frame++) tick(state, idle);
         const cube = state.cubes[0];
         expect(cube.y).toBeGreaterThanOrEqual(0);
         expect(cube.y + cube.h).toBeLessThanOrEqual(GROUND);
@@ -112,7 +112,7 @@ describe('customLevel finale', () => {
         Object.assign(state.player, { x: right ? cube.x - 60 : cube.x + 60, y: GROUND - state.player.h, ground: true });
         for (let frame = 0; frame < 40; frame++) {
           const x = cube.x;
-          step(state, { ...idle, right, left: !right });
+          tick(state, { ...idle, right, left: !right });
           expect(Math.abs(cube.x - x)).toBeLessThan(12);
         }
       })
@@ -134,7 +134,7 @@ describe('customLevel finale', () => {
           vy: 0,
         });
         for (let frame = 0; frame < 120 && state.status === 'play'; frame++)
-          step(state, { ...idle, right: frame < hold + 10, jump: frame === 0 });
+          tick(state, { ...idle, right: frame < hold + 10, jump: frame === 0 });
         if (state.status === 'win') expect(state.player.y + state.player.h).toBe(GROUND);
       })
     );

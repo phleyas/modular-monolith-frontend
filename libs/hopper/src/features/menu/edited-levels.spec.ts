@@ -2,7 +2,7 @@ import { Schema } from 'effect';
 import { runs } from '../../test-runs';
 import fc from 'fast-check';
 import { clampPortal, clampPos, clampX, cubeSpot, landingSpot, PLATE_ON_SHELF } from './features/editor/data/placement';
-import { initialState, step } from './features/game/game';
+import { initialState, tick } from './features/game/game';
 import { customLevel, PORTAL_H, SLIME_H } from '../../shared/data/level';
 import { GROUND, LEVEL_W } from '../../shared/data/constants';
 import { LevelDef } from '../../shared/data/types';
@@ -98,7 +98,7 @@ describe('edited levels', () => {
       fc.property(editedDef, fc.array(input, { maxLength: 200 }), (def, inputs) => {
         const state = initialState(0, customLevel(def));
         for (const i of inputs) {
-          step(state, i);
+          tick(state, i);
           for (const enemy of state.enemies) {
             expect(Number.isFinite(enemy.x) && Number.isFinite(enemy.y)).toBe(true);
             expect(enemy.y + enemy.h).toBeLessThanOrEqual(GROUND);
@@ -113,7 +113,7 @@ describe('edited levels', () => {
     fc.assert(
       fc.property(editedDef, fc.array(input, { maxLength: 200 }), (def, inputs) => {
         const state = initialState(0, customLevel(def));
-        for (const i of inputs) step(state, i);
+        for (const i of inputs) tick(state, i);
         expect(state.shelf).toMatchObject(def.puzzle.shelf);
         expect(state.plates[1].y + state.plates[1].h).toBe(def.puzzle.shelf.y);
       }),

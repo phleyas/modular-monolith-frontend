@@ -1,5 +1,6 @@
 import { CLIMB_FRAMES, HANG_DROP, overlapsAny } from '../../../../../../../../../../../shared/data/rules';
-import type { GameState, Input, Player } from '../../../../../../../../../../../shared/data/types';
+import type { Box, Input, Player } from '../../../../../../../../../../../shared/data/types';
+import * as ecs from '../../../../../../../../../../../shared/ecs/world';
 
 const ease = (progress: number) => {
   const clamped = Math.min(1, Math.max(0, progress));
@@ -28,10 +29,13 @@ export function holdsOn(player: Player, dir: number) {
   return true;
 }
 
-export function mantle(state: GameState, input: Input) {
-  const player = state.player;
+const ledgesOf = (sim: ecs.Sim) => ecs.ledges(sim);
+
+export function mantle(sim: ecs.Sim, input: Input) {
+  const solids = ledgesOf(sim);
+  const player = ecs.player(sim);
   if (player.hang < 6 || !(input.jump || (player.facing > 0 ? input.right : input.left))) return;
-  const ledge = [...state.platforms, state.shelf].find(
+  const ledge = solids.find(
     platform =>
       player.y === platform.y + HANG_DROP &&
       Math.abs(player.facing > 0 ? platform.x - player.x - player.w : player.x - platform.x - platform.w) <= 1
@@ -43,27 +47,39 @@ export function mantle(state: GameState, input: Input) {
     w: player.w,
     h: player.h,
   };
-  if (overlapsAny(up, [...state.platforms, state.shelf])) return;
+  if (overlapsAny(up, solids)) return;
   player.climb = { x0: player.x, y0: player.y, x: up.x, y: up.y, t: 0 };
 }
 
-export function grabLedge(state: GameState, dir: number) {
-  const player = state.player;
+const inReach = (gap: number, reach: number, vy: number) => gap >= -6 && gap <= 14 && reach >= -14 && reach <= 10 + vy;
+
+const coveredTop = (solids: readonly Box[], platform: Box) => {
+  for (const other of solids)
+    if (other.y + other.h === platform.y && other.x < platform.x + platform.w && other.x + other.w > platform.x)
+      return true;
+  return false;
+};
+
+function tryHang(sim: ecs.Sim, player: Player, platform: Box, side: number, solids: readonly Box[]) {
+  const probe = sim.scratch.probe;
+  probe.x = side > 0 ? platform.x - player.w : platform.x + platform.w;
+  probe.y = platform.y + HANG_DROP;
+  probe.w = player.w;
+  probe.h = player.h;
+  if (overlapsAny(probe, solids)) return false;
+  Object.assign(player, { hang: 1, facing: side, vx: 0, vy: 0, x: probe.x, y: platform.y + HANG_DROP });
+  return true;
+}
+
+export function grabLedge(sim: ecs.Sim, dir: number) {
+  const solids = ledgesOf(sim);
+  const player = ecs.player(sim);
   if (player.ground || player.vy <= 0) return;
-  const solids = [...state.platforms, state.shelf];
   for (const platform of solids) {
     const side = dir || player.facing;
     const gap = side > 0 ? platform.x - (player.x + player.w) : player.x - (platform.x + platform.w);
     const reach = player.y - platform.y - HANG_DROP;
-    // a top covered by more solid (a rock face going on up) is no ledge to hang from
-    const covered = solids.some(
-      other => other.y + other.h === platform.y && other.x < platform.x + platform.w && other.x + other.w > platform.x
-    );
-    if (!covered && gap >= -6 && gap <= 14 && reach >= -14 && reach <= 10 + player.vy) {
-      const x = side > 0 ? platform.x - player.w : platform.x + platform.w;
-      if (overlapsAny({ x, y: platform.y + HANG_DROP, w: player.w, h: player.h }, solids)) continue;
-      Object.assign(player, { hang: 1, facing: side, vx: 0, vy: 0, x, y: platform.y + HANG_DROP });
-      return;
-    }
+    if (!inReach(gap, reach, player.vy) || coveredTop(solids, platform)) continue;
+    if (tryHang(sim, player, platform, side, solids)) return;
   }
 }

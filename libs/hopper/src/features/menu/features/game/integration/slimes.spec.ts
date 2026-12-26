@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import { groundPieces } from '../../../../../shared/data/level';
 import { GROUND } from '../../../../../shared/data/constants';
 import { idle, seed } from '../../../../../test-helpers';
@@ -13,7 +13,7 @@ describe('slimes', () => {
     state.enemies = [enemy];
     Object.assign(enemy, { x: 560, y: GROUND - enemy.h, dir: 1, vx: enemy.speed, mode: 'patrol', timer: 500 });
     Object.assign(state.player, { x: 100, y: GROUND - state.player.h, ground: true });
-    for (let frame = 0; frame < 300; frame++) step(state, idle);
+    for (let frame = 0; frame < 300; frame++) tick(state, idle);
     expect(enemy.y + enemy.h).toBe(GROUND);
     expect(enemy.x + enemy.w / 2).toBeLessThanOrEqual(600);
   });
@@ -43,7 +43,7 @@ describe('slimes', () => {
         (levelSeed, slimeDir, side, dist) => {
           const { state, e } = duel(levelSeed, slimeDir, side, dist);
           for (let i = 0; i < 200 && state.status === 'play'; i++) {
-            step(state, idle);
+            tick(state, idle);
             if (e.mode === 'patrol' || e.mode === 'chase') expect(Math.abs(e.vx)).toBeLessThan(1);
             expect(Math.abs(e.vx)).toBeLessThanOrEqual(3);
           }
@@ -56,7 +56,7 @@ describe('slimes', () => {
     fc.assert(
       fc.property(seed, fc.constantFrom(-1, 1), fc.integer({ min: 120, max: 260 }), (levelSeed, side, dist) => {
         const { state, e } = duel(levelSeed, side, side, dist);
-        step(state, idle);
+        tick(state, idle);
         expect(e.mode).toBe('patrol');
         expect(Math.sign(e.vx)).toBe(side);
       })
@@ -67,11 +67,11 @@ describe('slimes', () => {
     fc.assert(
       fc.property(seed, fc.constantFrom(-1, 1), fc.integer({ min: 120, max: 260 }), (levelSeed, side, dist) => {
         const { state, e, p } = duel(levelSeed, -side, side, dist);
-        step(state, idle);
+        tick(state, idle);
         expect(e.mode).toBe('chase');
         expect(e.alert).toBeGreaterThan(0);
         p.x = 3000;
-        for (let i = 0; i < 150; i++) step(state, { ...idle });
+        for (let i = 0; i < 150; i++) tick(state, { ...idle });
         expect(e.mode === 'patrol' || e.mode === 'recover').toBe(true);
         expect(e.alert).toBe(0);
       })
@@ -86,7 +86,7 @@ describe('slimes', () => {
         p.vy = 0;
         const before = e.alert;
         state.cooldown = 0;
-        step(state, idle);
+        tick(state, idle);
         expect(e.alert).toBeLessThanOrEqual(before);
         expect(e.mode).toBe('patrol');
       })
@@ -99,7 +99,7 @@ describe('slimes', () => {
         const { state, e } = duel(levelSeed, -side, side, 40);
         const seen: string[] = [];
         for (let i = 0; i < 200 && state.status === 'play'; i++) {
-          step(state, idle);
+          tick(state, idle);
           if (seen[seen.length - 1] !== e.mode) seen.push(e.mode);
         }
         const strike = seen.filter(mode => ['windup', 'lunge', 'recover'].includes(mode));
@@ -116,7 +116,7 @@ describe('slimes', () => {
         state.enemies = [e];
         Object.assign(e, { mode: 'recover', timer: 30, vx: 0 });
         const x = e.x;
-        step(state, idle);
+        tick(state, idle);
         expect(e.x).toBe(x);
       })
     );

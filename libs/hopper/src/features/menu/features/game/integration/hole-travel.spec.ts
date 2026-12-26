@@ -1,4 +1,4 @@
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import { groundPieces } from '../../../../../shared/data/level';
 import { GROUND } from '../../../../../shared/data/constants';
 import { overlaps } from '../../../../../shared/data/rules';
@@ -27,17 +27,17 @@ describe('holes', () => {
     const other = body(state);
     const near = (x: number) => Math.abs(other.x + other.w / 2 - (x + 24)) < 60;
     other.x = 410 - other.w / 2;
-    step(state, idle);
+    tick(state, idle);
     expect(near(1200)).toBe(true);
     expect(other.vy).toBeLessThan(0);
-    for (let frame = 0; frame < 40; frame++) step(state, idle);
+    for (let frame = 0; frame < 40; frame++) tick(state, idle);
     expect(near(1200)).toBe(true);
     expect(other.y + other.h).toBe(GROUND);
     expect(other.x).toBeGreaterThan(1200 + 48);
     other.x = 1214 - other.w / 2;
-    step(state, idle);
+    tick(state, idle);
     expect(near(400)).toBe(true);
-    for (let tick = 0; tick < 40; tick++) step(state, idle);
+    for (let frame = 0; frame < 40; frame++) tick(state, idle);
     expect(near(400)).toBe(true);
   });
 
@@ -45,7 +45,7 @@ describe('holes', () => {
     const state = holed();
     state.platforms.push({ x: 1250, y: 700, w: 32, h: GROUND - 700, kind: 'pillar' });
     state.player.x = 410 - state.player.w / 2;
-    step(state, idle);
+    tick(state, idle);
     expect(state.player.x + state.player.w).toBeLessThanOrEqual(1200);
   });
 
@@ -54,10 +54,10 @@ describe('holes', () => {
     const enemy = state.enemies[0];
     Object.assign(enemy, { x: 1212, y: GROUND - enemy.h, speed: 1 });
     Object.assign(state.player, { x: 440 - state.player.w / 2, hearts: 1 });
-    step(state, idle);
+    tick(state, idle);
     expect(enemy.vy).toBeLessThan(0);
     expect(overlaps(enemy, state.player)).toBe(false);
-    for (let frame = 0; frame < 60; frame++) step(state, idle);
+    for (let frame = 0; frame < 60; frame++) tick(state, idle);
     expect(state.status).toBe('play');
     expect(state.player.hearts).toBe(1);
     expect(enemy.y + enemy.h).toBe(GROUND);
@@ -72,7 +72,7 @@ describe('holes', () => {
     let teleports = 0;
     for (let frame = 0; frame < 900; frame++) {
       const x = enemy.x;
-      step(state, idle);
+      tick(state, idle);
       state.player.hurt = 99;
       if (Math.abs(enemy.x - x) > 60) teleports++;
     }
@@ -87,7 +87,7 @@ describe('holes', () => {
     state.holes = [{ from: { x: 400, y: GROUND }, to: { x: 1200, y: GROUND } }];
     Object.assign(state.player, { x: 412, y: GROUND - state.player.h, vy: 0, ground: true });
     state.cubes[0].held = true;
-    step(state, idle);
+    tick(state, idle);
     expect(state.cubes[0].held).toBe(true);
     expect(Math.abs(state.cubes[0].x - state.player.x)).toBeLessThan(30);
     expect(state.player.x).toBeGreaterThan(1150);

@@ -2,7 +2,7 @@ import { WAVE_FRAMES, waveOf } from '../../../../../../../../../shared/data/rule
 import type { Player } from '../../../../../../../../../shared/data/types';
 import fc from 'fast-check';
 import { idle, input } from '../../../../../../../../../test-helpers';
-import { updateWave } from './rules';
+import { updateWave } from './systems';
 
 const standing = (): Player => ({
   ...{ x: 100, y: 1020, w: 24, h: 30, vx: 0, vy: 0, ground: true, facing: 1 },

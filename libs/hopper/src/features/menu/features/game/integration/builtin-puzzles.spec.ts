@@ -1,4 +1,4 @@
-import { step } from '../game';
+import { tick } from '../game';
 import { BUILTIN_LEVELS } from '../../../../../shared/data/builtin-levels';
 import { GROUND } from '../../../../../shared/data/constants';
 import type { Box, GameState } from '../../../../../shared/data/types';
@@ -23,11 +23,11 @@ describe('Sky Tower puzzle', () => {
     expect(reach(state, step0, state.shelf)).toBe(true);
     expect(reach(state, state.shelf, stone())).toBe(true);
     for (let frame = 0; frame < 120 && !plateOf(state, 1); frame++)
-      step(state, { ...idle, left: frame < 40, right: frame >= 40 && frame < 60 });
+      tick(state, { ...idle, left: frame < 40, right: frame >= 40 && frame < 60 });
     expect(plateOf(state, 1)).toBe(true);
     hold(state, 0);
     dropAt(state, floor(0), state.plates[0].x - 26);
-    for (let tick = 0; tick < 30; tick++) step(state, idle);
+    for (let frame = 0; frame < 30; frame++) tick(state, idle);
     expect(state.open).toBe(true);
   });
 });
@@ -62,7 +62,7 @@ describe('Slime Gauntlet puzzle', () => {
     Object.assign(state.player, { x: 2820, y: GROUND - state.player.h, ground: true });
     expect(reach(state, floor(2820), pillar())).toBe(true);
     dropAt(state, pillar(), pillar().x);
-    for (let frame = 0; frame < 30; frame++) step(state, idle);
+    for (let frame = 0; frame < 30; frame++) tick(state, idle);
     expect(state.open).toBe(true);
   });
 });
@@ -74,7 +74,7 @@ describe('Wormholes puzzle', () => {
   const into = (state: GameState, hole: number) => {
     const { from } = state.holes?.[hole] ?? { from: floor(0) };
     Object.assign(state.player, { x: from.x + 12, y: from.y - state.player.h, vx: 0, vy: 0, ground: true });
-    for (let frame = 0; frame < 60; frame++) step(state, idle);
+    for (let frame = 0; frame < 60; frame++) tick(state, idle);
   };
 
   it('has no shortcut: nothing in the level reaches the top of a wall', () => {
@@ -116,7 +116,7 @@ describe('Wormholes puzzle', () => {
     expect(reach(state, floor(state.shelf.x - 40), state.shelf)).toBe(true);
     dropAt(state, state.shelf, state.plates[1].x - 26);
     expect(plateOf(state, 1)).toBe(true);
-    for (let frame = 0; frame < 30; frame++) step(state, idle);
+    for (let frame = 0; frame < 30; frame++) tick(state, idle);
     expect(state.open).toBe(true);
   });
 });
@@ -128,7 +128,7 @@ describe('Which Way puzzle', () => {
     return x < 1900 ? 'B' : 'C';
   };
   const walk = (state: GameState, dir: number, until: () => boolean) => {
-    for (let frame = 0; frame < 900 && !until(); frame++) step(state, { ...idle, right: dir > 0, left: dir < 0 });
+    for (let frame = 0; frame < 900 && !until(); frame++) tick(state, { ...idle, right: dir > 0, left: dir < 0 });
     expect(until()).toBe(true);
   };
   const standAt = (state: GameState, x: number) =>
@@ -168,7 +168,7 @@ describe('Which Way puzzle', () => {
     dropAt(state, floor(0), 1384);
     expect(state.cubes[1].x + state.cubes[1].w).toBeLessThanOrEqual(ledge.x);
     expect(reach(state, state.cubes[1], ledge)).toBe(true);
-    for (let frame = 0; frame < 5; frame++) step(state, idle);
+    for (let frame = 0; frame < 5; frame++) tick(state, idle);
     expect(state.key.got).toBe(true);
     hold(state, 1);
     standAt(state, 1400);
@@ -182,9 +182,9 @@ describe('Which Way puzzle', () => {
     expect(reach(state, floor(state.shelf.x - 40), state.shelf)).toBe(true);
     dropAt(state, state.shelf, state.plates[1].x - 26);
     expect(plateOf(state, 1)).toBe(true);
-    for (let frame = 0; frame < 30; frame++) step(state, idle);
+    for (let frame = 0; frame < 30; frame++) tick(state, idle);
     expect(state.open).toBe(true);
-    for (let tick = 0; tick < 300 && state.status === 'play'; tick++) step(state, { ...idle, right: true });
+    for (let frame = 0; frame < 300 && state.status === 'play'; frame++) tick(state, { ...idle, right: true });
     expect(state.status).toBe('win');
   });
 });

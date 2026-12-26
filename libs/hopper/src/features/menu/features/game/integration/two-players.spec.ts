@@ -1,4 +1,4 @@
-import { initialState, step } from '../game';
+import { initialState, tick } from '../game';
 import { idle } from '../../../../../test-helpers';
 
 const level = () => {
@@ -14,7 +14,7 @@ describe('two players', () => {
   it('slimes go for the other player when it is the nearer one', () => {
     const { state, slime } = level();
     const other = { ...state.player, x: slime.x - 60, y: slime.y + slime.h - state.player.h };
-    for (let i = 0; i < 5; i++) step(state, idle, [{ player: other, cooldown: 0 }]);
+    for (let i = 0; i < 5; i++) tick(state, idle, [{ player: other, cooldown: 0 }]);
     expect(slime.dir).toBe(-1);
     expect(slime.mode).not.toBe('patrol');
   });
@@ -22,14 +22,14 @@ describe('two players', () => {
   it('only hurt this player, never the other one', () => {
     const { state, slime } = level();
     const other = { ...state.player, x: slime.x, y: slime.y + slime.h - state.player.h };
-    for (let i = 0; i < 120; i++) step(state, idle, [{ player: other, cooldown: 0 }]);
+    for (let i = 0; i < 120; i++) tick(state, idle, [{ player: other, cooldown: 0 }]);
     expect(state.player.hearts).toBe(initialState(3).player.hearts);
   });
 
   it('ignore an other player with no hearts left', () => {
     const { state, slime } = level();
     const other = { ...state.player, x: slime.x - 60, y: slime.y + slime.h - state.player.h, hearts: 0 };
-    for (let i = 0; i < 5; i++) step(state, idle, [{ player: other, cooldown: 0 }]);
+    for (let i = 0; i < 5; i++) tick(state, idle, [{ player: other, cooldown: 0 }]);
     expect(slime.mode).toBe('patrol');
   });
 });

@@ -1,6 +1,7 @@
 import { GROUND, LEVEL_W } from '../../../../../../../../../shared/data/constants';
 import type { GameState, Input } from '../../../../../../../../../shared/data/types';
-import { collidePlayer, stepX, updateRun } from './rules';
+import * as ecs from '../../../../../../../../../shared/ecs/world';
+import { collisionSystem, stepX, updateRun } from './systems';
 
 const idle: Input = { left: false, right: false, jump: false, attack: false, grab: false, wave: false };
 const makeState = () =>
@@ -53,7 +54,7 @@ describe('movement rules', () => {
   it('lands on the floor and stops falling', () => {
     const state = makeState();
     Object.assign(state.player, { y: GROUND - 45, vy: 10, ground: false });
-    collidePlayer(state, idle);
+    collisionSystem(ecs.simOf(state), idle);
     expect(state.player.y + state.player.h).toBe(GROUND);
     expect(state.player.ground).toBe(true);
     expect(state.player.vy).toBe(0);
@@ -63,7 +64,7 @@ describe('movement rules', () => {
     const state = makeState();
     state.open = false;
     Object.assign(state.player, { x: 3500 - 20, vx: 5 });
-    collidePlayer(state, idle);
+    collisionSystem(ecs.simOf(state), idle);
     expect(state.player.x + state.player.w).toBeLessThanOrEqual(3500);
   });
 });
