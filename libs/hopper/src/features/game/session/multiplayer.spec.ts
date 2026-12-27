@@ -94,7 +94,8 @@ describe('applyWorld', () => {
     applyWorld(state, host);
     expect(ecs.crate(state, ecs.cratesOf(state)[0]).held).toBe(true);
     expect(ecs.body(state, ecs.cratesOf(state)[0]).x).toBe(77);
-    expect(ecs.crate(state, ecs.cratesOf(state)[1]).held).toBe(false);
+    expect(ecs.crate(state, ecs.cratesOf(state)[1]).held).toBe(true);
+    expect(ecs.crate(state, ecs.cratesOf(state)[1]).holder).toBe(ecs.REMOTE_HOLDER);
     expect(ecs.body(state, ecs.cratesOf(state)[1]).x).toBe(900);
   });
 
@@ -164,7 +165,8 @@ describe('applyGuest', () => {
       ],
     });
     expect(ecs.body(state, ecs.cratesOf(state)[0]).x).toBe(500);
-    expect(ecs.crate(state, ecs.cratesOf(state)[0]).held).toBe(false);
+    expect(ecs.crate(state, ecs.cratesOf(state)[0]).held).toBe(true);
+    expect(ecs.crate(state, ecs.cratesOf(state)[0]).holder).toBe(ecs.REMOTE_HOLDER);
     expect(ecs.crate(state, ecs.cratesOf(state)[1]).held).toBe(true);
     expect(ecs.body(state, ecs.cratesOf(state)[1]).x).toBe(
       ecs.body(initialState(3), ecs.cratesOf(initialState(3))[1]).x

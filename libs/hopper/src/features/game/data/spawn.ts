@@ -1,6 +1,6 @@
 import type { Box, Hole, Platform } from '../../../shared/level/types';
 import { W } from '../../../shared/level/constants';
-import { emptyComponents, emptyState, type Entity, type GameState, type Session } from '../components';
+import { type Entity, type GameState, type Session } from '../components';
 import { idleInput } from '../components/input/input';
 import { CLOUD_COUNT, HILL_SLOTS, STAR_COUNT, type Scenery } from '../components/scenery/scenery';
 
@@ -15,8 +15,6 @@ export const bumpIds = (state: GameState) => {
 
 export const bodyOf = (box: Box) => ({ x: box.x, y: box.y, w: box.w, h: box.h });
 
-const keyOf = (entity: Entity) => String(entity);
-
 const born = (state: GameState) => {
   const entity = id();
   state.entities.push(entity);
@@ -24,12 +22,12 @@ const born = (state: GameState) => {
 };
 
 const drawable = (state: GameState, entity: Entity) => {
-  state.components.render[keyOf(entity)] = true;
+  state.components.render[String(entity)] = true;
 };
 
 export function spawnPlayer(state: GameState, box: Box & Partial<{ vx: number; vy: number; facing: number }>): Entity {
   const entity = born(state);
-  const key = keyOf(entity);
+  const key = String(entity);
   state.components.player[key] = true;
   state.components.body[key] = bodyOf(box);
   state.components.velocity[key] = { vx: box.vx ?? 0, vy: box.vy ?? 0 };
@@ -48,7 +46,7 @@ export function spawnEnemy(
   box: Box & Partial<{ vx: number; vy: number; speed: number; dir: number; timer: number; alert: number }>
 ): Entity {
   const entity = born(state);
-  const key = keyOf(entity);
+  const key = String(entity);
   state.components.enemy[key] = {
     speed: box.speed ?? 0.5,
     dir: box.dir ?? -1,
@@ -64,7 +62,7 @@ export function spawnEnemy(
 
 export function spawnPickup(state: GameState, box: Box, kind: 'gem' | 'key'): Entity {
   const entity = born(state);
-  const key = keyOf(entity);
+  const key = String(entity);
   state.components[kind][key] = true;
   state.components.pickup[key] = { got: false };
   state.components.body[key] = bodyOf(box);
@@ -74,7 +72,7 @@ export function spawnPickup(state: GameState, box: Box, kind: 'gem' | 'key'): En
 
 export function spawnCrate(state: GameState, box: Box & Partial<{ vy: number; held: boolean }>): Entity {
   const entity = born(state);
-  const key = keyOf(entity);
+  const key = String(entity);
   state.components.crate[key] = { held: !!box.held };
   state.components.body[key] = bodyOf(box);
   state.components.velocity[key] = { vx: 0, vy: box.vy ?? 0 };
@@ -84,7 +82,7 @@ export function spawnCrate(state: GameState, box: Box & Partial<{ vy: number; he
 
 export function spawnPlatform(state: GameState, platform: Platform, shelf = false): Entity {
   const entity = born(state);
-  const key = keyOf(entity);
+  const key = String(entity);
   state.components.platform[key] = { kind: platform.kind };
   state.components.body[key] = bodyOf(platform);
   state.components.solid[key] = true;
@@ -95,7 +93,7 @@ export function spawnPlatform(state: GameState, platform: Platform, shelf = fals
 
 export function spawnPlate(state: GameState, plate: Box): Entity {
   const entity = born(state);
-  const key = keyOf(entity);
+  const key = String(entity);
   state.components.plate[key] = true;
   state.components.body[key] = bodyOf(plate);
   drawable(state, entity);
@@ -104,7 +102,7 @@ export function spawnPlate(state: GameState, plate: Box): Entity {
 
 export function spawnGate(state: GameState, gate: Box): Entity {
   const entity = born(state);
-  const key = keyOf(entity);
+  const key = String(entity);
   state.components.gate[key] = true;
   state.components.solid[key] = true;
   state.components.body[key] = bodyOf(gate);
@@ -114,14 +112,14 @@ export function spawnGate(state: GameState, gate: Box): Entity {
 
 export function spawnHole(state: GameState, hole: Hole): Entity {
   const entity = born(state);
-  state.components.hole[keyOf(entity)] = { from: { ...hole.from }, to: { ...hole.to } };
+  state.components.hole[String(entity)] = { from: { ...hole.from }, to: { ...hole.to } };
   drawable(state, entity);
   return entity;
 }
 
 export function spawnPortal(state: GameState, x: number, y: number): Entity {
   const entity = born(state);
-  const key = keyOf(entity);
+  const key = String(entity);
   state.components.portal[key] = true;
   state.components.body[key] = { x, y, w: 0, h: 0 };
   drawable(state, entity);
@@ -129,7 +127,7 @@ export function spawnPortal(state: GameState, x: number, y: number): Entity {
 }
 
 const dress = (state: GameState, entity: Entity, item: Scenery, box?: Box) => {
-  const key = keyOf(entity);
+  const key = String(entity);
   state.components.scenery[key] = item;
   if (box) state.components.body[key] = bodyOf(box);
   drawable(state, entity);
@@ -175,7 +173,7 @@ export function spawnParticle(
 
 export function spawnSession(state: GameState, init: Partial<Session> = {}): Entity {
   const entity = born(state);
-  state.components.session[keyOf(entity)] = {
+  state.components.session[String(entity)] = {
     score: init.score ?? 0,
     status: init.status ?? 'play',
     cooldown: init.cooldown ?? 0,
@@ -189,4 +187,4 @@ export function spawnSession(state: GameState, init: Partial<Session> = {}): Ent
   return entity;
 }
 
-export { emptyComponents, emptyState };
+export { emptyComponents, emptyState } from '../components';

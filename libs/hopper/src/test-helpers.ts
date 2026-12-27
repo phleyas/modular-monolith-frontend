@@ -325,7 +325,8 @@ export const surfacesOf = (state: GameState): Box[] => {
       .sort((first, second) => ecs.body(state, first).x - ecs.body(state, second).x)
       .reduce<Box[]>(
         (parts, wall) => {
-          const last = parts[parts.length - 1];
+          const last = parts.at(-1);
+          if (!last) return parts;
           return [
             ...parts.slice(0, -1),
             { ...last, w: ecs.body(state, wall).x - last.x },

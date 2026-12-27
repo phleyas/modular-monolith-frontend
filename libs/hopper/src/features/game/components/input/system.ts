@@ -4,9 +4,12 @@ import { ATTACK, GRAB, JUMP, LEFT, RIGHT, WAVE } from '../../../../shared/level/
 
 const down = new Set<string>();
 
-export const keyChanged = (code: string, pressed: boolean) => {
-  if (pressed) down.add(code);
-  else down.delete(code);
+export const pressKey = (code: string) => {
+  down.add(code);
+};
+
+export const releaseKey = (code: string) => {
+  down.delete(code);
 };
 
 export const clearKeys = () => down.clear();

@@ -19,7 +19,7 @@ export function HopperMenu({
   onEdit,
   onReset,
   onDelete,
-}: {
+}: Readonly<{
   levels: MenuRow[];
   savedRandom: Option.Option<LevelDef>;
   error: string;
@@ -31,7 +31,7 @@ export function HopperMenu({
   onEdit: (def: LevelDef) => void;
   onReset: (level: LevelDef) => void;
   onDelete: (level: LevelDef) => void;
-}) {
+}>) {
   return (
     <>
       <div className="flex flex-col md:flex-row gap-4 pb-2">

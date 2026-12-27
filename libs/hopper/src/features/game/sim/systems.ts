@@ -1,6 +1,6 @@
 import type { Input } from '../../../shared/level/types';
 import type { Sim } from '../data/world';
-import { bodySystem, fallSystem } from '../components/body/system';
+import { bodySystem } from '../components/body/system';
 import { crateSystem } from '../components/crate/system';
 import { enemySystem, launch, type Target } from '../components/enemy/system';
 import { healthSystem } from '../components/health/system';
@@ -38,7 +38,7 @@ export const systems = {
   portal: (sim: Sim) => portalSystem(sim),
 };
 
-export { fallSystem };
+export { fallSystem } from '../components/body/system';
 export { scenerySystem } from '../components/scenery/system';
 export { deadSystem } from '../components/dead/system';
 export { MAX_HEARTS } from '../components/health/system';

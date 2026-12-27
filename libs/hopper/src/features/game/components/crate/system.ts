@@ -18,9 +18,9 @@ function stackFrom(sim: ecs.Sim, crates: readonly ecs.Entity[], bottom: ecs.Enti
   }
 }
 
-const heldBy = (sim: ecs.Sim, hero: ecs.Entity) =>
+const heldBy = (sim: ecs.Sim, holder: ecs.Entity) =>
   sim.queries.crates.entities
-    .filter(crate => ecs.crate(sim.state, crate).held && ecs.crate(sim.state, crate).holder === hero)
+    .filter(crate => ecs.crate(sim.state, crate).held && ecs.crate(sim.state, crate).holder === holder)
     .sort((a, b) => ecs.body(sim.state, b).y - ecs.body(sim.state, a).y);
 
 export const MAX_HELD = 2;
@@ -130,16 +130,33 @@ function pushCube(sim: ecs.Sim, crate: ecs.Entity, blocked: (cube: Box) => boole
 const blockedBy = (box: Box, fixed: readonly Box[], others?: readonly Box[]) =>
   overlapsAny(box, fixed) || (!!others && overlapsAny(box, others));
 
+function carryStack(sim: ecs.Sim, crates: readonly ecs.Entity[], body: Box) {
+  let top = body.y - 2;
+  for (const crate of crates) {
+    const cube = ecs.body(sim.state, crate);
+    top -= cube.h;
+    cube.x = body.x + body.w / 2 - cube.w / 2;
+    cube.y = top;
+    ecs.velocity(sim.state, crate).vy = 0;
+  }
+}
+
 function carryHeld(sim: ecs.Sim, hero: ecs.Entity) {
   if (ecs.has(sim.state, hero, 'push')) ecs.removeComponent(sim, hero, 'push');
-  const heroBody = ecs.body(sim.state, hero);
-  let top = heroBody.y - 2;
-  for (const crate of heldBy(sim, hero)) {
-    const body = ecs.body(sim.state, crate);
-    top -= body.h;
-    body.x = heroBody.x + heroBody.w / 2 - body.w / 2;
-    body.y = top;
-    ecs.velocity(sim.state, crate).vy = 0;
+  carryStack(sim, heldBy(sim, hero), ecs.body(sim.state, hero));
+}
+
+function dropLoose(sim: ecs.Sim, crates: readonly ecs.Entity[], others?: Box[]) {
+  const hero = sim.queries.players.entities[0];
+  for (const crate of crates) {
+    const item = ecs.crate(sim.state, crate);
+    if (!item.held) {
+      delete item.holder;
+      continue;
+    }
+    const local = hero !== undefined && item.holder !== ecs.REMOTE_HOLDER;
+    const remote = item.holder === ecs.REMOTE_HOLDER && !!others?.length;
+    if (!local && !remote) dropCrate(sim, crate);
   }
 }
 
@@ -148,9 +165,11 @@ export function crateSystem(sim: ecs.Sim, grab: boolean, others?: Box[]) {
   const crates = sim.queries.crates.entities;
   const fixed = ecs.fixedOf(sim);
   const blocked = (box: Box) => blockedBy(box, fixed, others);
+  dropLoose(sim, crates, others);
   if (grab && !ecs.session(sim.state).grabbed) for (const hero of sim.queries.players) toggleGrab(sim, hero, blocked);
   ecs.session(sim.state).grabbed = grab;
   for (const hero of sim.queries.players) carryHeld(sim, hero);
+  if (others?.[0]) carryStack(sim, heldBy(sim, ecs.REMOTE_HOLDER), others[0]);
   for (const crate of crates) {
     if (ecs.crate(sim.state, crate).held) {
       endHop(sim, crate);

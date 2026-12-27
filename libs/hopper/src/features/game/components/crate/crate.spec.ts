@@ -34,6 +34,18 @@ describe('puzzle rules', () => {
     expect(ecs.body(state, ecs.cratesOf(state)[0]).y + ecs.body(state, ecs.cratesOf(state)[0]).h).toBe(GROUND);
   });
 
+  it('drops a cube that is not held and lets it fall', () => {
+    const state = stateWith(box(600, GROUND - 200));
+    const cube = ecs.cratesOf(state)[0];
+    ecs.crate(state, cube).held = true;
+    ecs.crate(state, cube).holder = ecs.REMOTE_HOLDER;
+    cubeSystem(ecs.simOf(state), false);
+    expect(ecs.crate(state, cube).held).toBe(false);
+    const floated = ecs.body(state, cube).y;
+    for (let i = 0; i < 20; i++) cubeSystem(ecs.simOf(state), false);
+    expect(ecs.body(state, cube).y).toBeGreaterThan(floated);
+  });
+
   it('grabbing next to a cube picks it up, grabbing again drops it in front', () => {
     const state = stateWith(box(110, GROUND - 28));
     cubeSystem(ecs.simOf(state), true);

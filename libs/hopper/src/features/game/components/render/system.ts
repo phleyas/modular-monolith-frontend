@@ -1,9 +1,9 @@
 import type { Hero } from '../../data/world';
 import * as ecs from '../../data/world';
-import { attachWorld, draw } from './draw';
+import { draw } from './draw';
 import { advanceView } from './view';
 
-export { attachWorld };
+export { attachWorld } from './draw';
 
 export type RenderFrame = {
   ctx: CanvasRenderingContext2D;

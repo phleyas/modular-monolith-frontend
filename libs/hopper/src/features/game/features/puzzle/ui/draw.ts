@@ -99,7 +99,7 @@ export function drawPuzzle(ctx: CanvasRenderingContext2D, state: GameState, time
     for (const puzzleCube of cubes.filter(shown))
       drawCube(
         ctx,
-        Object.assign({ ...ecs.body(state, puzzleCube) }, { held: ecs.crate(state, puzzleCube).held }),
+        { ...ecs.body(state, puzzleCube), held: ecs.crate(state, puzzleCube).held },
         color,
         time
       );

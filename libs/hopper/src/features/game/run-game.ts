@@ -9,7 +9,7 @@ import type { Input, LevelDef } from '../../shared/level/types';
 import type { Body, GameState, Hero, Status } from './data/world';
 import { MENU } from './features/controls/data/input';
 import { listenToKeys } from './features/controls/data/keyboard';
-import { clearKeys, keyChanged, pollInput } from './components/input/system';
+import { clearKeys, pollInput, pressKey, releaseKey } from './components/input/system';
 import { renderSystem } from './components/render/system';
 import { loadGame, saveGame, type Slot } from './session/save';
 import { burst, dust, scenerySystem } from './components/scenery/system';
@@ -40,6 +40,15 @@ export const stepsDue = (behind: number, frameMs: number) => {
   const capped = Math.min(behind + snapped, MAX_STEPS * STEP_MS);
   const steps = Math.max(0, Math.floor((capped + JITTER_MS) / STEP_MS));
   return { steps, behind: capped - steps * STEP_MS };
+};
+
+const dropLocalHolds = (state: ecs.GameState) => {
+  for (const cube of ecs.cratesOf(state)) {
+    const item = ecs.crate(state, cube);
+    if (item.holder === ecs.REMOTE_HOLDER) continue;
+    item.held = false;
+    delete item.holder;
+  }
 };
 
 const nextFrame = Effect.callback<number>(resume => {
@@ -242,7 +251,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         } else {
           const incoming = structuredClone(message.state as GameState);
           applyWorld(state, incoming, mine);
-          for (const cube of ecs.cratesOf(state)) ecs.crate(state, cube).held = false;
+          dropLocalHolds(state);
           Object.assign(ecs.session(state), { cooldown: 0, score: 0, status: 'play' as const });
           platform = undefined;
         }
@@ -262,7 +271,8 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
     const link = yield* relay.connect(onRelay, onPeer);
     const held: Partial<Input> = {};
     yield* listenToKeys((code, pressed) => {
-      keyChanged(code, pressed);
+      if (pressed) pressKey(code);
+      else releaseKey(code);
       if (pressed && MENU.includes(code)) return pause(control, !control.paused);
       if (!pressed || code !== 'Enter' || ecs.session(state).status === 'play' || control.paused) return;
       if (ecs.session(state).status === 'win' && peerDef && control.onFollow) return control.onFollow(peerDef);

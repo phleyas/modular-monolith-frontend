@@ -1,21 +1,21 @@
 import { idle, seedState } from '../../../../test-helpers';
 import * as ecs from '../../data/world';
 import { idleInput } from './input';
-import { clearKeys, inputSystem, keyChanged, pollInput } from './system';
+import { clearKeys, inputSystem, pollInput, pressKey, releaseKey } from './system';
 
 describe('input system', () => {
   afterEach(() => clearKeys());
 
   it('polls held keys and touch into a single intent', () => {
-    keyChanged('KeyD', true);
-    keyChanged('Space', true);
+    pressKey('KeyD');
+    pressKey('Space');
     expect(pollInput({ grab: true })).toEqual({
       ...idleInput(),
       right: true,
       jump: true,
       grab: true,
     });
-    keyChanged('KeyD', false);
+    releaseKey('KeyD');
     expect(pollInput().right).toBe(false);
   });
 

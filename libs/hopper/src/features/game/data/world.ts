@@ -235,7 +235,9 @@ export function removeEntity(state: GameState, entity: Entity) {
 }
 
 export function removeWhere(state: GameState, pred: (entity: Entity) => boolean) {
-  for (const entity of [...state.entities]) if (pred(entity)) removeEntity(state, entity);
+  const drop: Entity[] = [];
+  for (const entity of state.entities) if (pred(entity)) drop.push(entity);
+  for (const entity of drop) removeEntity(state, entity);
 }
 
 export function retain(state: GameState, pred: (entity: Entity) => boolean) {
@@ -327,12 +329,12 @@ function ensureComponents(state: GameState) {
   state.entities ??= [];
 }
 
-export function hydrateSim(sim: Sim) {
-  void sim;
+export function hydrateSim(_sim: Sim) {
+  // Miniplex leftover: the sim is already live on the state.
 }
 
-export function commit(sim: Sim) {
-  void sim;
+export function commit(_sim: Sim) {
+  // Miniplex leftover: component writes already land on the state.
 }
 
 export function begin(sim: Sim) {
@@ -448,13 +450,15 @@ export function spawnWorld(state: GameState): Sim {
   return sim;
 }
 
+export const REMOTE_HOLDER = 0;
+
 function bindHolders(sim: Sim) {
   const hero = sim.queries.players.entities[0];
   if (hero === undefined) return;
   for (const entity of sim.queries.crates) {
     const item = crate(sim.state, entity);
-    if (item.held) item.holder = hero;
-    else delete item.holder;
+    if (!item.held) delete item.holder;
+    else if (item.holder !== REMOTE_HOLDER) item.holder = hero;
   }
 }
 

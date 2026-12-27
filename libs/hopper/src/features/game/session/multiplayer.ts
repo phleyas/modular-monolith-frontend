@@ -169,7 +169,7 @@ const keepScenery = (state: GameState) =>
   }));
 
 const restoreScenery = (state: GameState, kept: ReturnType<typeof keepScenery>) => {
-  for (const entity of [...ecs.all(state, ['scenery'])])
+  for (const entity of ecs.all(state, ['scenery']))
     if (!kept.some(item => item.entity === entity)) ecs.removeEntity(state, entity);
   for (const item of kept) {
     if (!state.entities.includes(item.entity)) state.entities.push(item.entity);
@@ -189,11 +189,12 @@ export function applyWorld(state: GameState, world: GameState, mine = new Map<nu
   const cubes = ecs.cratesOf(state);
   const worldCubes = ecs.cratesOf(world);
   const keptCubes = cubes.map((cube, i) => {
-    if (ecs.crate(state, cube).held)
+    const item = ecs.crate(state, cube);
+    if (item.held && item.holder !== ecs.REMOTE_HOLDER)
       return structuredClone({
         body: ecs.body(state, cube),
         velocity: ecs.velocity(state, cube),
-        crate: ecs.crate(state, cube),
+        crate: item,
       });
     if (!mine.has(i) || worldCubes[i] === undefined) return undefined;
     const left = (mine.get(i) ?? 0) - 1;
@@ -253,10 +254,27 @@ export function applyWorld(state: GameState, world: GameState, mine = new Map<nu
       Object.assign(ecs.body(state, cube), kept.body);
       Object.assign(ecs.velocity(state, cube), kept.velocity);
       Object.assign(ecs.crate(state, cube), kept.crate);
-    } else ecs.crate(state, cube).held = false;
+    } else {
+      const item = ecs.crate(state, cube);
+      const remote = worldCubes[i] !== undefined && ecs.crate(world, worldCubes[i]).held;
+      item.held = remote;
+      if (remote) item.holder = ecs.REMOTE_HOLDER;
+      else delete item.holder;
+    }
   });
   ecs.resync(state);
 }
+
+const applyGuestCube = (state: GameState, cubes: number[], i: number, cube: Moves['cubes'][number]['cube']) => {
+  if (cubes[i] === undefined) return;
+  const item = ecs.crate(state, cubes[i]);
+  if (item.held && item.holder !== ecs.REMOTE_HOLDER) return;
+  Object.assign(ecs.body(state, cubes[i]), cube.body);
+  Object.assign(ecs.velocity(state, cubes[i]), cube.velocity);
+  item.held = cube.crate.held;
+  if (item.held) item.holder = ecs.REMOTE_HOLDER;
+  else delete item.holder;
+};
 
 export function applyGuest(state: GameState, moves: Moves) {
   const gems = ecs.gemsOf(state);
@@ -265,12 +283,14 @@ export function applyGuest(state: GameState, moves: Moves) {
   for (const i of moves.got) if (gems[i] !== undefined) ecs.pickup(state, gems[i]).got = true;
   if (moves.key) ecs.pickup(state, ecs.keyEntity(state)).got = true;
   for (const i of moves.killed) if (enemies[i] !== undefined) state.components.dead[String(enemies[i])] = true;
-  for (const { i, cube } of moves.cubes)
-    if (cubes[i] !== undefined && !ecs.crate(state, cubes[i]).held) {
-      Object.assign(ecs.body(state, cubes[i]), cube.body);
-      Object.assign(ecs.velocity(state, cubes[i]), cube.velocity);
-      ecs.crate(state, cubes[i]).held = false;
-    }
+  for (const { i, cube } of moves.cubes) applyGuestCube(state, cubes, i, cube);
+  const heldByGuest = new Set(moves.cubes.filter(({ cube }) => cube.crate.held).map(({ i }) => i));
+  cubes.forEach((cube, i) => {
+    const item = ecs.crate(state, cube);
+    if (item.holder !== ecs.REMOTE_HOLDER || heldByGuest.has(i)) return;
+    item.held = false;
+    delete item.holder;
+  });
   ecs.resync(state);
 }
 

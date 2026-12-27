@@ -25,7 +25,7 @@ const checkTypeMembers = (context, node) => {
 
 const checkSchemaStruct = (context, node) => {
   const [shape] = node.arguments ?? [];
-  if (!shape || shape.type !== 'ObjectExpression') return;
+  if (shape?.type !== 'ObjectExpression') return;
   for (const property of shape.properties) {
     if (property.type !== 'Property') continue;
     reportExtra(context, property, propertyName(property.key), 'schema');
