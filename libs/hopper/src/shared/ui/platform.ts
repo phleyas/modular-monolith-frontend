@@ -1,4 +1,4 @@
-import type { Platform } from '../data/types';
+import type { Platform } from '../level/types';
 import { STYLE } from './colors';
 
 export function drawPlatform(ctx: CanvasRenderingContext2D, platform: Platform, time: number) {

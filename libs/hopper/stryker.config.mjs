@@ -7,7 +7,7 @@ export default {
     '!src/**/*.spec.ts',
     '!src/test-{setup,runs}.ts',
     '!src/**/ui/**',
-    '!src/features/{enemies/slimes,game/draw,gems/gems,scenery/background}.ts',
+    '!src/features/game/{components/render/draw,components/render/scenery/background,features/enemies/ui/slimes,features/gems/ui/gems}.ts',
   ],
   reporters: ['clear-text', 'progress', 'html'],
   htmlReporter: { fileName: '../../reports/mutation/hopper/index.html' },
