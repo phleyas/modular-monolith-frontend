@@ -28,7 +28,6 @@
     "@tailwindcss/vite": "4.3.5",
     "effect": "^4.2.1",
     "ionicons": "8.1.1",
-    "miniplex": "^2.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router-dom": "7.18.7",

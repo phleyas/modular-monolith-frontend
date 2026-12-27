@@ -1,10 +1,10 @@
 import { Effect, Layer, ManagedRuntime } from 'effect';
-import { ApiConfig } from './shared/data/api-config';
-import { layerIndexedDb } from './shared/data/indexed-db';
-import { LevelCatalog } from './shared/data/level-catalog';
-import { STORAGE_ERROR } from './shared/data/storage';
-import { HopperRelay } from './features/menu/features/game/hopper-relay';
-import { HopperSave } from './features/menu/features/game/hopper-save';
+import { ApiConfig } from './shared/storage/api-config';
+import { layerIndexedDb } from './shared/storage/indexed-db';
+import { LevelCatalog } from './shared/storage/level-catalog';
+import { STORAGE_ERROR } from './shared/storage/storage';
+import { HopperRelay } from './features/game/session/hopper-relay';
+import { HopperSave } from './features/game/session/hopper-save';
 
 const hopperLayer = Layer.mergeAll(ApiConfig.layer, HopperSave.layer, LevelCatalog.layer, HopperRelay.layer).pipe(
   Layer.provideMerge(layerIndexedDb('hopper'))
