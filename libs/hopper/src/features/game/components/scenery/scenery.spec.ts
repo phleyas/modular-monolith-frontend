@@ -45,6 +45,15 @@ describe('particles', () => {
     );
   });
 
+  it('keeps querying live particles after the cap drops old ones and new ones refill the same count', () => {
+    const state = seedState({ player: { x: 50, y: 820, w: 24, h: 30 } });
+    for (const count of [40, 23, 50, 29, 26, 60, 28]) {
+      dust(state, 0, 0, count);
+      scenerySystem(ecs.simOf(state));
+      expect(particlesOf(state).length).toBeLessThanOrEqual(200);
+    }
+  });
+
   it('never keeps more than 200, never keeps a dead one, and all die out in time', () => {
     fc.assert(
       fc.property(fc.array(fc.option(spawn, { nil: undefined }), { maxLength: 120 }), frames => {

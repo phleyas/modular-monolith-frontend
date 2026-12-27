@@ -5,7 +5,7 @@ import { GROUND, widthOf } from '../../../shared/level/constants';
 import { groundPieces } from '../../../shared/level/level';
 import { overlaps } from '../../../shared/level/rules';
 import { spawnPlatform } from '../data/spawn';
-import { idle, seed, place } from '../../../test-helpers';
+import { idle, seed, place, placeCrate } from '../../../test-helpers';
 
 describe('portal and key gem', () => {
   it('the sealed portal can be walked past, and stepping into it with the key gem wins', () => {
@@ -41,6 +41,24 @@ describe('portal and key gem', () => {
         expect(ecs.session(open).status).toBe('win');
       })
     );
+  });
+
+  it('lets held cubes loose so they fall', () => {
+    const state = initialState(1);
+    ecs.removeWhere(state, entity => ecs.has(state, entity, 'enemy'));
+    const player = ecs.playerOf(state);
+    const cube = ecs.cratesOf(state)[0];
+    placeCrate(state, cube, {
+      x: ecs.body(state, player).x,
+      y: ecs.body(state, player).y - ecs.body(state, cube).h - 2,
+      held: true,
+    });
+    ecs.session(state).status = 'win';
+    tick(state, idle);
+    expect(ecs.crate(state, cube).held).toBe(false);
+    const floated = ecs.body(state, cube).y;
+    for (let i = 0; i < 20; i++) tick(state, idle);
+    expect(ecs.body(state, cube).y).toBeGreaterThan(floated);
   });
 
   it('the key gem and the portal are placed at many different spots, on the floor and up on platforms', () => {

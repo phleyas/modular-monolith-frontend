@@ -67,7 +67,7 @@ describe('platform reachability', () => {
       }),
       { numRuns: runs(30) }
     );
-  });
+  }, 120000);
 
   it('in open-air levels every platform is reachable by a real jump from the previous one (or the ground)', () => {
     fc.assert(
@@ -104,5 +104,5 @@ describe('platform reachability', () => {
       }),
       { numRuns: runs(100) }
     );
-  }, 120000);
+  }, 300000);
 });

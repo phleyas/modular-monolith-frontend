@@ -161,6 +161,18 @@ describe('simOf', () => {
     expect(ecs.cubes(grown)).toHaveLength(3);
   });
 
+  it('rebuilds when entities are replaced without changing the count', () => {
+    const game = state();
+    const first = ecs.simOf(game);
+    const enemy = ecs.enemiesOf(game)[0];
+    ecs.removeEntity(game, enemy);
+    spawnCrate(game, { x: 200, y: 1022, w: 28, h: 28 });
+    const next = ecs.simOf(game);
+    expect(next).not.toBe(first);
+    expect(ecs.enemies(next)).toHaveLength(1);
+    expect(next.queries.enemies.entities).not.toContain(enemy);
+  });
+
   it('writes sim resources through to the snapshot', () => {
     const game = state();
     const sim = ecs.simOf(game);

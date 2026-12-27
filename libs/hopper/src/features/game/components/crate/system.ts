@@ -154,7 +154,8 @@ function dropLoose(sim: ecs.Sim, crates: readonly ecs.Entity[], others?: Box[]) 
       delete item.holder;
       continue;
     }
-    const local = hero !== undefined && item.holder !== ecs.REMOTE_HOLDER;
+    const playing = ecs.session(sim.state).status === 'play';
+    const local = playing && hero !== undefined && item.holder !== ecs.REMOTE_HOLDER;
     const remote = item.holder === ecs.REMOTE_HOLDER && !!others?.length;
     if (!local && !remote) dropCrate(sim, crate);
   }

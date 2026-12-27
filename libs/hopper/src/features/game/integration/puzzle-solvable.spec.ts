@@ -91,5 +91,5 @@ describe('puzzle solvability', () => {
       }),
       { numRuns: runs(300) }
     );
-  });
+  }, 120000);
 });

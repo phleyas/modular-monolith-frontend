@@ -137,7 +137,7 @@ export type Sim = {
 type Cached = {
   sim: Sim;
   entities: Entity[];
-  entityCount: number;
+  members: Entity[];
   components: Components;
 };
 
@@ -148,14 +148,17 @@ const keyOf = (entity: Entity) => entity as unknown as string;
 const cacheOf = (sim: Sim, state: GameState): Cached => ({
   sim,
   entities: state.entities,
-  entityCount: state.entities.length,
+  members: state.entities.slice(),
   components: state.components,
 });
 
+const sameMembers = (members: Entity[], entities: Entity[]) =>
+  members.length === entities.length && members.every((entity, i) => entity === entities[i]);
+
 const sameCollections = (cached: Cached, state: GameState) =>
   cached.entities === state.entities &&
-  cached.entityCount === state.entities.length &&
-  cached.components === state.components;
+  cached.components === state.components &&
+  sameMembers(cached.members, state.entities);
 
 const required = <T>(value: T | undefined, name: string): T => {
   if (value === undefined) throw new Error(`sim is missing ${name}`);

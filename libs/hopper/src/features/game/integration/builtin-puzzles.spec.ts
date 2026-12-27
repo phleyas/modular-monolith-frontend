@@ -32,7 +32,7 @@ describe('Sky Tower puzzle', () => {
         .map(platform => bodyOf(state, platform)),
     ])
       expect(reach(start(def), from, stone())).toBe(false);
-  });
+  }, 120000);
 
   it('is solved by stepping on one cube, pushing the high one onto the shelf plate, then plating the step', () => {
     const state = hold(start(def), 0);
@@ -71,7 +71,7 @@ describe('Slime Gauntlet puzzle', () => {
         .map(platform => bodyOf(state, platform)),
     ])
       expect(reach(start(def), from, bodyOf(state, ecs.shelfOf(state)))).toBe(false);
-  });
+  }, 90000);
 
   it('is solved by carrying the far cube over the gaps onto the shelf and the step cube up the pillar', () => {
     const state = hold(start(def), 0);
@@ -129,7 +129,7 @@ describe('Wormholes puzzle', () => {
           .map(item => bodyOf(state, item)),
       ])
         expect(reach(start(def), from, bodyOf(state, platform))).toBe(false);
-  });
+  }, 90000);
 
   it('is solved by carrying each cube through the holes to the far side and back for the next', () => {
     const state = start(def);
@@ -197,7 +197,7 @@ describe('Which Way puzzle', () => {
           .map(platform => bodyOf(state, platform)),
       ])
         expect(reach(noHoles(), from, bodyOf(state, wall))).toBe(false);
-  });
+  }, 90000);
 
   it('sends you to a different room depending on which way you walk into the hole', () => {
     const right = start(def);

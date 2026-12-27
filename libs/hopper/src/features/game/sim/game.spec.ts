@@ -34,15 +34,19 @@ describe('tick', () => {
     );
   });
 
-  it('is frozen once the game is over', () => {
+  it('ignores input once the game is over', () => {
     fc.assert(
       fc.property(seed, inputs, input, (levelSeed, inputList, extra) => {
         const state = initialState(levelSeed);
         for (const i of inputList) tick(state, i);
-        if (ecs.session(state).status === 'play') return;
-        const frozen = structuredClone(state);
+        if (ecs.session(state).status === 'play') ecs.session(state).status = 'win';
+        const status = ecs.session(state).status;
+        const score = ecs.session(state).score;
+        const player = structuredClone(ecs.body(state, ecs.playerOf(state)));
         tick(state, extra);
-        expect(state).toEqual(frozen);
+        expect(ecs.session(state).status).toBe(status);
+        expect(ecs.session(state).score).toBe(score);
+        if (status === 'win') expect(ecs.body(state, ecs.playerOf(state))).toEqual(player);
       })
     );
   });

@@ -24,8 +24,9 @@ export type { Target } from './systems';
 export function tick(state: ecs.GameState, input: Input, others: Target[] = []): void {
   const sim = ecs.simOf(state);
   const owned = ecs.begin(sim);
-  if (ecs.session(state).status === 'dead') deadSystem(sim);
   if (ecs.session(state).status !== 'play') {
+    systems.crate(sim, { input: { ...input, grab: false }, others });
+    if (ecs.session(state).status === 'dead') deadSystem(sim);
     ecs.end(sim, owned);
     return;
   }
@@ -34,6 +35,7 @@ export function tick(state: ecs.GameState, input: Input, others: Target[] = []):
   for (const system of Object.values(play)) system(sim, tick);
   fallSystem(sim);
   portal(sim, tick);
+  if (ecs.session(state).status !== 'play') systems.crate(sim, { input: { ...input, grab: false }, others });
   ecs.end(sim, owned);
 }
 
