@@ -20,4 +20,5 @@ export function renderSystem(sim: ecs.Sim, frame?: RenderFrame) {
   if (!visible.length) return frame ? undefined : false;
   if (!frame) return advanceView(sim.state);
   draw(sim, frame.ctx, frame.time, frame.shake ?? 0, frame.alpha ?? 1, frame.other);
+  return undefined;
 }
