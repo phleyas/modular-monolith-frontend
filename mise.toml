@@ -44,6 +44,10 @@ run = "bunx nx mutate hopper --ignoreStatic"
 description = "Lint all projects"
 run = "bun run lint"
 
+[tasks.typecheck]
+description = "Type-check all projects"
+run = "bun run typecheck"
+
 [tasks.format]
 description = "Format with prettier"
 run = "bun run prettier"
