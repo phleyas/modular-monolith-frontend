@@ -82,10 +82,13 @@ export class HopperSave extends Context.Service<
         effect => effect.pipe(Effect.orElseSucceed(() => Option.none()))
       );
 
-      const startRandom = Effect.fn('HopperSave.startRandom')(function* (def: LevelDef) {
-        yield* levels.set(RANDOM, def);
-        yield* games.remove(`hopper:random:save`);
-      });
+      const startRandom = Effect.fn('HopperSave.startRandom')(
+        function* (def: LevelDef) {
+          yield* levels.set(RANDOM, def);
+          yield* games.remove(`hopper:random:save`);
+        },
+        effect => effect.pipe(Effect.tapError(Effect.logError), Effect.ignore)
+      );
 
       const resumableRandom = Effect.gen(function* () {
         const def = yield* levels.get(RANDOM);

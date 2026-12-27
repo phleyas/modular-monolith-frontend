@@ -5,8 +5,8 @@ import type { Box } from '../../../../../shared/level/types';
 import type { GameState } from '../../../data/world';
 import * as ecs from '../../../data/world';
 
-function drawCube(ctx: CanvasRenderingContext2D, box: Box, color: string, time: number) {
-  const y = box.y + Number((box as Box & { held?: boolean }).held) * Math.sin(time / 8) * 1.5;
+function drawCube(ctx: CanvasRenderingContext2D, box: Box & { held?: boolean }, color: string, time: number) {
+  const y = box.y + Number(box.held) * Math.sin(time / 8) * 1.5;
   ctx.fillStyle = '#4a4f57';
   ctx.fillRect(box.x, y, box.w, box.h);
   ctx.fillStyle = '#2c3036';
@@ -97,10 +97,5 @@ export function drawPuzzle(ctx: CanvasRenderingContext2D, state: GameState, time
   }
   if (solids)
     for (const puzzleCube of cubes.filter(shown))
-      drawCube(
-        ctx,
-        { ...ecs.body(state, puzzleCube), held: ecs.crate(state, puzzleCube).held },
-        color,
-        time
-      );
+      drawCube(ctx, { ...ecs.body(state, puzzleCube), held: ecs.crate(state, puzzleCube).held }, color, time);
 }
