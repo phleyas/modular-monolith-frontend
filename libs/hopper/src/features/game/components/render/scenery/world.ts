@@ -11,6 +11,11 @@ import { H, W } from '../../../../../shared/ui/constants';
 import { STYLE } from '../../../../../shared/ui/colors';
 import { drawBackground } from './background';
 import { paintCube, paintTile, TILE } from './tiles';
+import { createSlimesLayer } from '../../../features/enemies/ui/slimes-3d';
+import { createPortalLayer } from '../../../features/goal/ui/portal-3d';
+import { createHolesLayer } from '../../../features/holes/ui/holes-3d';
+import { createPuzzleLayer } from '../../../features/puzzle/ui/puzzle-3d';
+import { createParticlesLayer } from './particles-3d';
 import type { Entity, GameState } from '../../../data/world';
 import * as ecs from '../../../data/world';
 
@@ -33,7 +38,7 @@ const CAVE_HAZE = new THREE.Color('#2f5058');
 const SKY_HAZE = new THREE.Color('#9fc4d6');
 
 export type World = {
-  render: (state: GameState, cam: number, camY: number, time: number) => void;
+  render: (state: GameState, cam: number, camY: number, time: number, enter: number) => void;
   resize: (width: number, height: number) => void;
   dispose: () => void;
 };
@@ -98,6 +103,14 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
   const backdrop = new THREE.CanvasTexture(backdropCanvas);
   backdrop.colorSpace = THREE.SRGBColorSpace;
   scene.background = backdrop;
+
+  const layers = [
+    createHolesLayer(scene),
+    createPuzzleLayer(scene),
+    createSlimesLayer(scene),
+    createParticlesLayer(scene, renderer),
+  ];
+  const portal = createPortalLayer(scene);
 
   const sky = new THREE.HemisphereLight('#fff0d0', '#4a5560', 1.3);
   scene.add(sky);
@@ -303,8 +316,14 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
   };
 
   const centre = new THREE.Vector3();
-  const render = (state: GameState, cam: number, camY: number, time: number) => {
-    if (wallFor !== ecs.platformsOf(state).filter(platform => ecs.has(state, platform, 'render')).join(','))
+  const render = (state: GameState, cam: number, camY: number, time: number, enter: number) => {
+    if (
+      wallFor !==
+      ecs
+        .platformsOf(state)
+        .filter(platform => ecs.has(state, platform, 'render'))
+        .join(',')
+    )
       buildWall(state);
     if (!wall && backdropCtx) {
       drawBackground(backdropCtx, state, cam, camY, time, topOf(ecs.session(state)));
@@ -361,6 +380,8 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
         mesh.scale.set(body.w, body.h, body.w);
       }
     );
+    for (const layer of layers) layer.update(state, time, enter);
+    portal.update(state, time, enter);
     composer.render();
   };
 
@@ -397,6 +418,7 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
       composer.setSize(Math.round(width * scale), Math.round(height * scale));
     },
     dispose: () => {
+      for (const layer of [...layers, portal]) layer.dispose();
       scene.traverse(part => (part as THREE.Mesh).geometry?.dispose());
       for (const { body, cap } of looks.values()) [body, cap].forEach(material => material.dispose());
       [wallLook, teal, gold, ...cubeLooks].forEach(material => material.dispose());

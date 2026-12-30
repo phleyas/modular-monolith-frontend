@@ -10,6 +10,7 @@ import type { Body, GameState, Hero, Status } from './data/world';
 import { MENU } from './features/controls/data/input';
 import { listenToKeys } from './features/controls/data/keyboard';
 import { clearKeys, pollInput, pressKey, releaseKey } from './components/input/system';
+import type { World } from './components/render/scenery/world';
 import { renderSystem } from './components/render/system';
 import { loadGame, saveGame, type Slot } from './session/save';
 import { burst, dust, scenerySystem } from './components/scenery/system';
@@ -193,7 +194,7 @@ function effects(state: GameState, before: ReturnType<typeof snapshot>, frame: n
   return shake;
 }
 
-export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Control) =>
+export const runGame = (ctx: CanvasRenderingContext2D, world: World, slot: Slot, control: Control) =>
   Effect.gen(function* () {
     let state = yield* loadGame(slot);
     let shown = '';
@@ -296,25 +297,23 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
       moves.got.push(...indicesOf(ecs.gemsOf(state), before.got, gem => ecs.pickup(state, gem).got));
       moves.killed.push(...indicesOf(ecs.enemiesOf(state), before.dead, enemy => ecs.has(state, enemy, 'dead')));
       moves.key ||= ecs.pickup(state, ecs.keyEntity(state)).got && !before.key;
-      const cubes = ecs
-        .cratesOf(state)
-        .flatMap((cube, i) =>
-          ecs.crate(state, cube).held ||
-          before.held[i] ||
-          (ecs.body(state, cube).x !== before.cubeX[i] &&
-            (isPushing(state, ecs.playerOf(state)) || slideOf(state, cube) !== 0))
-            ? [
-                {
-                  i,
-                  cube: {
-                    body: { ...ecs.body(state, cube) },
-                    velocity: { ...ecs.velocity(state, cube) },
-                    crate: { ...ecs.crate(state, cube) },
-                  },
+      const cubes = ecs.cratesOf(state).flatMap((cube, i) =>
+        ecs.crate(state, cube).held ||
+        before.held[i] ||
+        (ecs.body(state, cube).x !== before.cubeX[i] &&
+          (isPushing(state, ecs.playerOf(state)) || slideOf(state, cube) !== 0))
+          ? [
+              {
+                i,
+                cube: {
+                  body: { ...ecs.body(state, cube) },
+                  velocity: { ...ecs.velocity(state, cube) },
+                  crate: { ...ecs.crate(state, cube) },
                 },
-              ]
-            : []
-        );
+              },
+            ]
+          : []
+      );
       for (const { i } of cubes) claim(mine, i);
       link.send({
         _tag: 'player',
@@ -382,6 +381,7 @@ export const runGame = (ctx: CanvasRenderingContext2D, slot: Slot, control: Cont
         Object.assign(body, { x: x + (body.x - x) * alpha, y: y + (body.y - y) * alpha });
       renderSystem(ecs.simOf(state), {
         ctx,
+        world,
         time,
         shake,
         alpha,

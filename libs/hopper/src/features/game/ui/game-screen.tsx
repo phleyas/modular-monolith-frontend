@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Input, LevelDef } from '../../../shared/level/types';
 import { H, W, WIDE } from '../../../shared/ui/constants';
 import { pause as pauseGame, runGame, type Control, type Hud } from '../run-game';
-import { attachWorld } from '../components/render/system';
 import { MAX_HEARTS } from '../components/health/system';
 import { resetGame, type Slot } from '../session/save';
 import { storage } from '../../../hopper-runtime';
@@ -13,30 +12,29 @@ import { createWorld, type World } from '../components/render/scenery/world';
 const TOUCH_FULLSCREEN =
   'pointer-coarse:fixed pointer-coarse:inset-0 pointer-coarse:z-[60] pointer-coarse:justify-center pointer-coarse:bg-black pointer-coarse:p-0';
 
-const fitCanvas = (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, world?: World) => {
+const fitCanvas = (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, world: World) => {
   canvas.width = Math.max(W, Math.round(canvas.clientWidth * window.devicePixelRatio));
   canvas.height = Math.round((canvas.width * H) / W);
   const scale = canvas.width / W;
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  world?.resize(canvas.width, canvas.height);
+  world.resize(canvas.width, canvas.height);
 };
 
-// the 3D world renders into the canvas just before this one; without WebGL the 2D layer draws everything
+// the 3D world renders into the canvas just before this one; this one holds the player and screen effects
 const startGame = (slot: Slot, control: Control) => (canvas: HTMLCanvasElement | null) => {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
   const under = canvas.previousElementSibling;
   const world = under instanceof HTMLCanvasElement ? createWorld(under) : undefined;
-  if (world) attachWorld(ctx, world);
+  if (!ctx || !world) return;
   fitCanvas(canvas, ctx, world);
   const resize = new ResizeObserver(() => fitCanvas(canvas, ctx, world));
   resize.observe(canvas);
-  const fiber = storage.runFork(runGame(ctx, slot, control));
+  const fiber = storage.runFork(runGame(ctx, world, slot, control));
   return () => {
     resize.disconnect();
     fiber.interruptUnsafe();
-    world?.dispose();
+    world.dispose();
   };
 };
 
