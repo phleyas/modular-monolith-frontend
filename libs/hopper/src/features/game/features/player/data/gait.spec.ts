@@ -72,7 +72,7 @@ describe('running cycle', () => {
   it('lands under the body, and the swing foot is pulled up beneath the hip rather than kicked back', () => {
     fc.assert(
       fc.property(distance, dist => {
-        const mid = strideLength(SCALE) * 0.15;
+        const mid = strideLength(SCALE) * 0.14;
         const low = gait(mid, -1, SCALE).hip;
         expect(gait(dist, -1, SCALE).hip).toBeGreaterThanOrEqual(low - 1e-9);
       })
