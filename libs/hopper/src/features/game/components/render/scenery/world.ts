@@ -11,11 +11,11 @@ import { H, W } from '../../../../../shared/ui/constants';
 import { STYLE } from '../../../../../shared/ui/colors';
 import { drawBackground } from './background';
 import { paintCube, paintTile, TILE } from './tiles';
-import { createSlimesLayer } from '../../../features/enemies/ui/slimes-3d';
-import { createPortalLayer } from '../../../features/goal/ui/portal-3d';
-import { createHolesLayer } from '../../../features/holes/ui/holes-3d';
-import { createPuzzleLayer } from '../../../features/puzzle/ui/puzzle-3d';
-import { createParticlesLayer } from './particles-3d';
+import { createSlimesLayer } from '../../../features/enemies/ui/slimes';
+import { createPortalLayer } from '../../../features/goal/ui/portal';
+import { createHolesLayer } from '../../../features/holes/ui/holes';
+import { createPuzzleLayer } from '../../../features/puzzle/ui/puzzle';
+import { createParticlesLayer } from './particles';
 import type { Entity, GameState } from '../../../data/world';
 import * as ecs from '../../../data/world';
 
