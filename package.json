@@ -7,6 +7,7 @@
     "build:shell": "bun x nx build shell --prod",
     "test": "bun x nx run-many --target=test --all",
     "lint": "bun x nx run-many --target=lint --all --exclude=open-api --verbose",
+    "typecheck": "bun x nx run-many --target=typecheck --all --exclude=open-api",
     "prettier": "bun x prettier . --write",
     "openapi:generator": "bun x openapi-generator-cli generate && bun run prettier",
     "prepare": "effect-tsgo patch --typescript --no-oxlint"

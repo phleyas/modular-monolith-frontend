@@ -34,40 +34,53 @@ export class LevelCatalog extends Context.Service<
       const kv = yield* KeyValueStore.KeyValueStore;
       const levels = KeyValueStore.toSchemaStore(kv, LevelDef);
 
-      const list = Effect.fn('LevelCatalog.list')(function* () {
-        const seeded = readSeeded(yield* kv.get(SEEDED));
-        const fresh = BUILTIN_LEVELS.filter(level => !seeded.includes(level.id));
-        if (fresh.length) {
-          yield* Effect.forEach(fresh, level =>
-            Effect.gen(function* () {
-              yield* levels.set(PREFIX + level.id, level);
-              for (const old of REPLACES[level.id] ?? [])
-                yield* Effect.forEach([PREFIX + old, slotKey(old)], storageKey => kv.remove(storageKey));
-            })
+      const list = Effect.fn('LevelCatalog.list')(
+        function* () {
+          const seeded = readSeeded(yield* kv.get(SEEDED));
+          const fresh = BUILTIN_LEVELS.filter(level => !seeded.includes(level.id));
+          if (fresh.length) {
+            yield* Effect.forEach(fresh, level =>
+              Effect.gen(function* () {
+                yield* levels.set(PREFIX + level.id, level);
+                for (const old of REPLACES[level.id] ?? [])
+                  yield* Effect.forEach([PREFIX + old, slotKey(old)], storageKey => kv.remove(storageKey));
+              })
+            );
+            yield* kv.set(SEEDED, JSON.stringify([...seeded, ...fresh.map(level => level.id)]));
+          }
+          const keys = (yield* kv.keys).filter(storageKey => storageKey.startsWith(PREFIX));
+          const found = yield* Effect.forEach(keys, storageKey =>
+            levels.get(storageKey).pipe(
+              Effect.tapError(error => Effect.logWarning(`Skipping unreadable level ${storageKey}`, error)),
+              Effect.orElseSucceed(() => Option.none())
+            )
           );
-          yield* kv.set(SEEDED, JSON.stringify([...seeded, ...fresh.map(level => level.id)]));
-        }
-        const keys = (yield* kv.keys).filter(storageKey => storageKey.startsWith(PREFIX));
-        const found = yield* Effect.forEach(keys, storageKey =>
-          levels.get(storageKey).pipe(
-            Effect.tapError(error => Effect.logWarning(`Skipping unreadable level ${storageKey}`, error)),
-            Effect.orElseSucceed(() => Option.none())
+          return found
+            .flatMap(maybeLevel => (Option.isSome(maybeLevel) ? [maybeLevel.value] : []))
+            .sort((first, second) => first.name.localeCompare(second.name));
+        },
+        effect =>
+          effect.pipe(
+            Effect.tapError(Effect.logError),
+            Effect.orElseSucceed((): LevelDef[] => [])
           )
-        );
-        return found
-          .flatMap(maybeLevel => (Option.isSome(maybeLevel) ? [maybeLevel.value] : []))
-          .sort((first, second) => first.name.localeCompare(second.name));
-      })();
+      )();
 
-      const save = Effect.fn('LevelCatalog.save')(function* (def: LevelDef) {
-        yield* levels.set(PREFIX + def.id, def);
-        yield* kv.remove(slotKey(def.id));
-      });
+      const save = Effect.fn('LevelCatalog.save')(
+        function* (def: LevelDef) {
+          yield* levels.set(PREFIX + def.id, def);
+          yield* kv.remove(slotKey(def.id));
+        },
+        effect => effect.pipe(Effect.tapError(Effect.logError), Effect.ignore)
+      );
 
-      const remove = Effect.fn('LevelCatalog.delete')(function* (id: string) {
-        yield* kv.remove(PREFIX + id);
-        yield* kv.remove(slotKey(id));
-      });
+      const remove = Effect.fn('LevelCatalog.delete')(
+        function* (id: string) {
+          yield* kv.remove(PREFIX + id);
+          yield* kv.remove(slotKey(id));
+        },
+        effect => effect.pipe(Effect.tapError(Effect.logError), Effect.ignore)
+      );
 
       return LevelCatalog.of({ list, save, delete: remove });
     })
