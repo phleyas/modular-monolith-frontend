@@ -18,6 +18,21 @@
   },
   "plugins": [
     {
+      "plugin": "@nx/js/typescript",
+      "options": {
+        "typecheck": {
+          "targetName": "typecheck"
+        }
+      },
+      "include": [
+        "libs/hopper/**/*",
+        "libs/shared/**/*",
+        "libs/air-quality/**/*",
+        "libs/repositories/**/*",
+        "apps/shell/**/*"
+      ]
+    },
+    {
       "plugin": "@nx/cypress/plugin",
       "options": {
         "targetName": "e2e",
