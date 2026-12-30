@@ -82,7 +82,7 @@ export function createHolesLayer(scene: THREE.Scene): Layer {
         live.add(entity);
         const color = holeColor(i);
         const cached = holes.get(entity);
-        const pair = cached && cached[0].color === color ? cached : ([mouth(color), mouth(color)] as [Mouth, Mouth]);
+        const pair = cached?.[0].color === color ? cached : ([mouth(color), mouth(color)] as [Mouth, Mouth]);
         if (cached && pair !== cached) cached.forEach(m => root.remove(m.group));
         holes.set(entity, pair);
         const { from, to } = ecs.hole(state, entity);
