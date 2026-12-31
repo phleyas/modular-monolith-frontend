@@ -46,7 +46,7 @@ const ease = (keys: Keys, at: number) => {
     const [[f0, v0], [f1, v1]] = [keys[i], keys[i + 1]];
     if (at <= f1) return v0 + (v1 - v0) * smooth(f0, f1, at);
   }
-  return keys[keys.length - 1][1];
+  return keys.at(-1)?.[1] ?? 0;
 };
 
 export function wavePose(frames: number) {

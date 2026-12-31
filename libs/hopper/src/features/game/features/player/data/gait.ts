@@ -17,7 +17,7 @@ const read = (values: readonly number[], frame: number) => {
 
 // the enter clip creeps in a crouch and then lunges, so its frame follows the ground covered, which keeps a planted foot planted
 const enterFrameAt = (progress: number) => {
-  const target = ENTER.x[0] + progress * (ENTER.x[ENTER.x.length - 1] - ENTER.x[0]);
+  const target = ENTER.x[0] + progress * ((ENTER.x.at(-1) ?? 0) - ENTER.x[0]);
   const i = Math.max(0, ENTER.x.findIndex(x => x > target) - 1);
   const next = ENTER.x[i + 1] - ENTER.x[i];
   return i + (next > 0 ? (target - ENTER.x[i]) / next : 0);
