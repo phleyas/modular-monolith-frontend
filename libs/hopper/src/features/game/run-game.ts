@@ -5,7 +5,7 @@ import { attackOf } from './components/kick/system';
 import { grabAction } from './components/crate/system';
 import { overlaps } from '../../shared/level/rules';
 import { isPushing, slideOf } from './data/state';
-import type { Input, LevelDef } from '../../shared/level/types';
+import type { Input, LevelDef, Realm } from '../../shared/level/types';
 import type { Body, GameState, Hero, Status } from './data/world';
 import { MENU } from './features/controls/data/input';
 import { listenToKeys } from './features/controls/data/keyboard';
@@ -65,6 +65,8 @@ const exposeForDev = (hook: () => object) =>
     () => Effect.sync(() => delete (window as { hopper?: unknown }).hopper)
   );
 
+export type Travel = { realm: Realm; x: number; pitX?: number };
+
 export type Hud = {
   status: Status;
   ended: boolean;
@@ -77,6 +79,8 @@ export type Hud = {
   attack?: 'kick' | 'slash';
   hz?: number;
   follow?: LevelDef;
+  // the partner moved on to a level of their own while this player kept playing
+  ahead?: LevelDef;
 };
 
 // each plate, the gem and the portal is a goal; the plates and the gem can be done in any order, so: how many are
@@ -125,6 +129,7 @@ export interface Control {
   onHud?: (hud: Hud) => void;
   onNext?: () => void;
   onFollow?: (def: LevelDef) => void;
+  onTravel?: (travel: Travel, state: GameState) => void;
   onPause?: (paused: boolean) => void;
   touch?: Partial<Record<keyof Input, boolean>>;
 }
@@ -194,9 +199,17 @@ function effects(state: GameState, before: ReturnType<typeof snapshot>, frame: n
   return shake;
 }
 
+// the hero just left a random level: the app opens the next one
+const leaveFor = (state: GameState, was: Status, control: Control) => {
+  const { travel } = ecs.session(state);
+  if (travel && was !== 'travel') control.onTravel?.(travel, state);
+};
+
 export const runGame = (world: World, slot: Slot, control: Control) =>
   Effect.gen(function* () {
     let state = yield* loadGame(slot);
+    // a key let go while the previous level was closing never reported its release
+    clearKeys();
     let shown = '';
     let time = 0;
     let save = false;
@@ -275,7 +288,8 @@ export const runGame = (world: World, slot: Slot, control: Control) =>
       if (pressed) pressKey(code);
       else releaseKey(code);
       if (pressed && MENU.includes(code)) return pause(control, !control.paused);
-      if (!pressed || code !== 'Enter' || ecs.session(state).status === 'play' || control.paused) return;
+      if (!pressed || code !== 'Enter' || ['play', 'travel'].includes(ecs.session(state).status) || control.paused)
+        return;
       if (ecs.session(state).status === 'win' && peerDef && control.onFollow) return control.onFollow(peerDef);
       if (ecs.session(state).status === 'win' && control.onNext) return control.onNext();
       state = slot.fresh();
@@ -294,6 +308,7 @@ export const runGame = (world: World, slot: Slot, control: Control) =>
       lastPositions = movers(state).map(body => [body, body.x, body.y]);
       tick(state, pollInput(control.touch ?? {}, held), other ? [{ player: other, cooldown: otherCooldown }] : []);
       shake = Math.max(shake, effects(state, before, time));
+      leaveFor(state, before.status, control);
       moves.got.push(...indicesOf(ecs.gemsOf(state), before.got, gem => ecs.pickup(state, gem).got));
       moves.killed.push(...indicesOf(ecs.enemiesOf(state), before.dead, enemy => ecs.has(state, enemy, 'dead')));
       moves.key ||= ecs.pickup(state, ecs.keyEntity(state)).got && !before.key;
@@ -356,6 +371,7 @@ export const runGame = (world: World, slot: Slot, control: Control) =>
         attack: attackOf(state, ecs.playerOf(state)),
         hz,
         follow: peerDef,
+        ahead: peerDef && peerDef.id !== left ? peerDef : undefined,
       };
       const hudText = JSON.stringify(hud);
       if (hudText !== shown) {

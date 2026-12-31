@@ -66,6 +66,7 @@ export type Queries = {
   readonly plates: Query;
   readonly gates: Query;
   readonly holes: Query;
+  readonly pits: Query;
   readonly portals: Query;
   readonly solids: Query;
   readonly pickups: Query;
@@ -192,6 +193,7 @@ export const brain = (state: GameState, entity: Entity) => need(state, entity, '
 export const pickup = (state: GameState, entity: Entity) => need(state, entity, 'pickup');
 export const surface = (state: GameState, entity: Entity) => need(state, entity, 'platform');
 export const hole = (state: GameState, entity: Entity) => need(state, entity, 'hole');
+export const pit = (state: GameState, entity: Entity) => need(state, entity, 'pit');
 export const intent = (state: GameState, entity: Entity) => need(state, entity, 'input');
 export const scenery = (state: GameState, entity: Entity) => need(state, entity, 'scenery');
 
@@ -216,6 +218,7 @@ export const keyEntity = (state: GameState) => one(state, 'key');
 export const cratesOf = (state: GameState) => all(state, ['crate']);
 export const platesOf = (state: GameState) => all(state, ['plate']);
 export const holeEntities = (state: GameState) => all(state, ['hole']);
+export const pitsOf = (state: GameState) => all(state, ['pit', 'body']);
 export const portalOf = (state: GameState) => maybe(state, 'portal');
 export const gateOf = (state: GameState) => one(state, 'gate');
 const sessionEntities = new WeakMap<GameState, Entity>();
@@ -300,6 +303,7 @@ const queriesOf = (sim: Sim): Queries => ({
   plates: queryOf(sim, ['plate', 'body']),
   gates: queryOf(sim, ['gate', 'body']),
   holes: queryOf(sim, ['hole']),
+  pits: queryOf(sim, ['pit', 'body']),
   portals: queryOf(sim, ['portal', 'body']),
   solids: queryOf(sim, ['solid', 'body']),
   pickups: queryOf(sim, ['pickup', 'body']),

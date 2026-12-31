@@ -164,9 +164,9 @@ export function LevelEditor({
             {(def.pits ?? []).map((pit, i) => (
               <div
                 key={`k${pit.x}`}
-                title="Pit: falling in is deadly. Double-click to fill it"
+                title={`${pit.kind === 'water' ? 'Water pit: drowns' : 'Pit: falling in is deadly'}. Double-click to fill it`}
                 onDoubleClick={() => remove({ t: 'k', i })}
-                className="absolute cursor-pointer"
+                className={`absolute cursor-pointer ${pit.kind === 'water' ? 'bg-sky-500/80 ring-2 ring-sky-200' : ''}`}
                 style={box(pit.x, GROUND, pit.w, 30)}
               />
             ))}

@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option } from 'effect';
+import { Context, Effect, Layer, Option, Schema } from 'effect';
 import { KeyValueStore } from 'effect/persistence';
 import { initialState } from '../sim/game';
 import { customLevel } from '../../../shared/level/level';
@@ -29,6 +29,13 @@ export const randomSlot = (def: LevelDef): Slot => ({
 
 const RANDOM = 'hopper:random';
 
+// a random level left behind, to come back to as it was
+const Place = Schema.Struct({ def: LevelDef, state: GameState });
+export type Place = typeof Place.Type;
+// all the levels left behind in the current run, so finishing it can drop them at once
+const Places = Schema.Record(Schema.String, Place);
+const PLACES = 'hopper:places';
+
 export class HopperSave extends Context.Service<
   HopperSave,
   {
@@ -38,6 +45,9 @@ export class HopperSave extends Context.Service<
     readonly result: (slot: Slot) => Effect.Effect<Option.Option<{ status: Status; score: number }>>;
     readonly startRandom: (def: LevelDef) => Effect.Effect<void>;
     readonly resumableRandom: Effect.Effect<Option.Option<LevelDef>>;
+    readonly stash: (key: string, place: Place) => Effect.Effect<void>;
+    readonly recall: (key: string) => Effect.Effect<Option.Option<Place>>;
+    readonly forgetPlaces: Effect.Effect<void>;
   }
 >()('@hopper/HopperSave') {
   static readonly layer = Layer.effect(
@@ -46,6 +56,7 @@ export class HopperSave extends Context.Service<
       const kv = yield* KeyValueStore.KeyValueStore;
       const games = KeyValueStore.toSchemaStore(kv, GameState);
       const levels = KeyValueStore.toSchemaStore(kv, LevelDef);
+      const places = KeyValueStore.toSchemaStore(kv, Places);
 
       const load = Effect.fn('HopperSave.load')(
         function* (slot: Slot) {
@@ -100,7 +111,25 @@ export class HopperSave extends Context.Service<
         Effect.orElseSucceed(() => Option.none<LevelDef>())
       );
 
-      return HopperSave.of({ load, save, reset, result, startRandom, resumableRandom });
+      const kept = places.get(PLACES).pipe(Effect.map(Option.getOrElse(() => ({}) as Record<string, Place>)));
+
+      const stash = Effect.fn('HopperSave.stash')(
+        function* (key: string, place: Place) {
+          yield* places.set(PLACES, { ...(yield* kept), [key]: place });
+        },
+        effect => effect.pipe(Effect.tapError(Effect.logError), Effect.ignore)
+      );
+
+      const recall = Effect.fn('HopperSave.recall')(
+        function* (key: string) {
+          return Option.fromNullishOr((yield* kept)[key]);
+        },
+        effect => effect.pipe(Effect.orElseSucceed(() => Option.none<Place>()))
+      );
+
+      const forgetPlaces = places.remove(PLACES).pipe(Effect.ignore);
+
+      return HopperSave.of({ load, save, reset, result, startRandom, resumableRandom, stash, recall, forgetPlaces });
     })
   );
 

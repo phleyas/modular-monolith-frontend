@@ -2,7 +2,7 @@ import { PUZZLE, SLIME_H } from '../../../shared/level/level';
 import { generateLevel } from '../../../shared/level/generate';
 import { GROUND, topOf } from '../../../shared/level/constants';
 import type { Box, Input, Puzzle } from '../../../shared/level/types';
-import { deadSystem, fallSystem, MAX_HEARTS, systems, type Target } from './systems';
+import { deadSystem, fallSystem, MAX_HEARTS, systems, travelSystem, type Target } from './systems';
 import {
   resetIds,
   spawnCrate,
@@ -13,6 +13,7 @@ import {
   spawnPlate,
   spawnPlayer,
   spawnHole,
+  spawnPit,
   spawnPortal,
   spawnSession,
   spawnScenery,
@@ -34,6 +35,7 @@ export function tick(state: ecs.GameState, input: Input, others: Target[] = []):
   const { portal, ...play } = systems;
   for (const system of Object.values(play)) system(sim, tick);
   fallSystem(sim);
+  travelSystem(sim);
   portal(sim);
   if (ecs.session(state).status !== 'play') systems.crate(sim, { input: { ...input, grab: false }, others });
   ecs.end(sim, owned);
@@ -42,10 +44,19 @@ export function tick(state: ecs.GameState, input: Input, others: Target[] = []):
 const plateY = (plate: Box, i: number, puzzle: Puzzle) =>
   i === 0 ? (puzzle.plateY ?? plate.y) : puzzle.shelf.y - plate.h;
 
+// out of a pit: high enough to clear the edge and land on the floor beside it
+const EMERGE_SPEED = 11;
+
 export function initialState(seed = Math.floor(Math.random() * 2 ** 32), level = generateLevel(seed)): ecs.GameState {
   resetIds();
   const state = ecs.emptyState();
-  const player = spawnPlayer(state, { x: 50, y: GROUND - 230, w: 24, h: 30 });
+  // like the default start the hero drops in from above the floor, unless they climb out of a pit
+  const player = spawnPlayer(
+    state,
+    level.emerge
+      ? { x: level.spawnX ?? 50, y: GROUND - 30, w: 24, h: 30, vy: -EMERGE_SPEED }
+      : { x: level.spawnX ?? 50, y: GROUND - 230, w: 24, h: 30 }
+  );
   ecs.health(state, player).hearts = MAX_HEARTS;
   for (const platform of level.platforms) spawnPlatform(state, platform);
   level.slimes.forEach(({ x, y }, i) =>
@@ -72,10 +83,12 @@ export function initialState(seed = Math.floor(Math.random() * 2 ** 32), level =
   spawnPlatform(state, { ...PUZZLE.shelf, ...level.puzzle.shelf }, true);
   spawnGate(state, { ...PUZZLE.gate, x: level.puzzle.gateX, y: topOf(level), h: GROUND - topOf(level) });
   for (const hole of level.holes ?? []) spawnHole(state, hole);
+  for (const pit of level.pits ?? []) spawnPit(state, pit);
   if (level.portalX !== undefined && level.portalY !== undefined) spawnPortal(state, level.portalX, level.portalY);
   spawnSession(state, {
     ...(level.w === undefined ? {} : { w: level.w }),
     ...(level.top === undefined ? {} : { top: level.top }),
+    ...(level.realm === undefined ? {} : { realm: level.realm }),
   });
   spawnScenery(state);
   return state;

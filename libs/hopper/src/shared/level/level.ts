@@ -1,6 +1,7 @@
-import type { Hole, Pit, Platform, PlatformKind, Puzzle } from './types';
+import type { Hole, Pit, Platform, PlatformKind, Puzzle, Realm } from './types';
 
 import { GROUND, LEVEL_W } from './constants';
+import { HANG_DROP } from './rules';
 export const BLOCK = 32;
 
 export const SHELF_Y = GROUND - 130;
@@ -39,6 +40,9 @@ export const PORTAL_X = 3080;
 export const PORTAL_H = 100;
 export const PORTAL_W = 60;
 export const HOLE_W = 48;
+// a water pit's surface, below the floor line: under the feet of a hero (30 tall) hanging from the pit's edge,
+// so grabbing the edge while falling in saves them
+export const DROWN_DEPTH = HANG_DROP + 30 + 8;
 export const DRIFT = 32;
 export const MOVERS: Partial<Record<PlatformKind, 'x' | 'y'>> = { moss: 'x', ledge: 'y' };
 
@@ -54,6 +58,12 @@ export interface Level {
   pits?: Pit[];
   w?: number;
   top?: number;
+  spawnX?: number;
+  realm?: Realm;
+  exitX?: number;
+  emerge?: boolean;
+  seed?: number;
+  from?: { seed: number; pitX: number };
 }
 
 export const isFloor = (platform: Platform) => platform.kind === 'ground' && platform.y === GROUND;
@@ -75,11 +85,33 @@ export const slimePoint = (slime: number | { x: number; y: number }) =>
 
 export const customLevel = (
   level: Pick<Level, 'platforms' | 'gems'> & { slimeXs: (number | { x: number; y: number })[] } & Partial<
-      Pick<Level, 'key' | 'portalX' | 'portalY' | 'puzzle' | 'holes' | 'pits' | 'w' | 'top'>
+      Pick<
+        Level,
+        | 'key'
+        | 'portalX'
+        | 'portalY'
+        | 'puzzle'
+        | 'holes'
+        | 'pits'
+        | 'w'
+        | 'top'
+        | 'spawnX'
+        | 'realm'
+        | 'exitX'
+        | 'emerge'
+        | 'seed'
+        | 'from'
+      >
     >
 ): Level => ({
   ...(level.w === undefined ? {} : { w: level.w }),
   ...(level.top === undefined ? {} : { top: level.top }),
+  ...(level.spawnX === undefined ? {} : { spawnX: level.spawnX }),
+  ...(level.realm === undefined ? {} : { realm: level.realm }),
+  ...(level.exitX === undefined ? {} : { exitX: level.exitX }),
+  ...(level.emerge === undefined ? {} : { emerge: level.emerge }),
+  ...(level.seed === undefined ? {} : { seed: level.seed }),
+  ...(level.from === undefined ? {} : { from: level.from }),
   platforms: [...groundPieces(level.pits, level.w), ...level.platforms.map(platform => ({ ...platform }))],
   gems: level.gems.map(gemSpot => ({ ...gemSpot })),
   slimes: level.slimeXs.map(slimePoint),

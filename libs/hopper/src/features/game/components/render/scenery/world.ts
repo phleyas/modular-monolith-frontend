@@ -14,6 +14,7 @@ import { paintCube, paintTile, TILE } from './tiles';
 import { createSlimesLayer } from '../../../features/enemies/ui/slimes';
 import { createPortalLayer } from '../../../features/goal/ui/portal';
 import { createHolesLayer } from '../../../features/holes/ui/holes';
+import { createPitsLayer } from '../../../features/pits/ui/pits';
 import { createPlayerLayer } from './player';
 import { createPuzzleLayer } from '../../../features/puzzle/ui/puzzle';
 import { createParticlesLayer } from './particles';
@@ -151,6 +152,7 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
 
   const layers = [
     createHolesLayer(scene),
+    createPitsLayer(scene),
     createPuzzleLayer(scene),
     createSlimesLayer(scene),
     createParticlesLayer(scene, renderer),

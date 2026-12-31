@@ -1,7 +1,18 @@
 import fc from 'fast-check';
 import { GROUND, LEVEL_H, LEVEL_W, topOf, widthOf } from './constants';
-import { CAVE_TOP, CELL, pathTo, reachable, rowTop, ROWS } from './cave';
-import { caveLevel, generateLevel, isCave, openLevel, RANDOM_SIZE } from './generate';
+import { CAVE_TOP, CELL, faceTop, OUT, pathTo, reachable, rowTop, ROWS } from './cave';
+import {
+  caveLevel,
+  caveSeed,
+  dropX,
+  generateLevel,
+  isCave,
+  LAND_TOLERANCE,
+  levelOf,
+  openLevel,
+  openReturn,
+  RANDOM_SIZE,
+} from './generate';
 import { type Level, SLIME_H } from './level';
 import { runs } from '../../test-runs';
 
@@ -25,6 +36,8 @@ const cellOn = (x: number, y: number): [number, number] => [
   y >= GROUND ? ROWS : Math.round((y - CAVE_TOP) / CELL.h) - 1,
 ];
 
+const acrossX = (a: { x: number; w: number }, b: { x: number; w: number }) => a.x < b.x + b.w && b.x < a.x + a.w;
+
 describe('generateLevel', () => {
   it('builds a level for every one of 5000 consecutive seeds', () => {
     for (let levelSeed = 0; levelSeed < runs(5000); levelSeed++)
@@ -39,6 +52,14 @@ describe('generateLevel', () => {
     const open = generateLevel(Array.from({ length: 10 }, (_, s) => s).find(s => !isCave(s)) ?? -1);
     expect(widthOf(open)).toBe(LEVEL_W);
     expect(open.platforms.some(platform => platform.kind === 'rock')).toBe(false);
+  });
+
+  it('fills cave pits with water only, while open levels get both void and water pits', () => {
+    const levels = Array.from({ length: 200 }, (_, s) => [isCave(s), generateLevel(s).pits ?? []] as const);
+    const kinds = (cave: boolean) =>
+      new Set(levels.filter(([c]) => c === cave).flatMap(([, pits]) => pits.map(pit => pit.kind)));
+    expect([...kinds(true)]).toEqual(['water']);
+    expect([...kinds(false)].sort()).toEqual(['void', 'water']);
   });
 
   it('is deterministic per seed', () => {
@@ -126,6 +147,52 @@ describe('generateLevel', () => {
   });
 });
 
+describe('the exit shaft', () => {
+  it('opens every cave from the strip to the top, climbable and reachable in front of the gate', () => {
+    fc.assert(
+      fc.property(seed, levelSeed => {
+        const level = caveLevel(levelSeed);
+        const exit = (level.exitX ?? -1) / CELL.w;
+        expect(level.realm).toBe('cave');
+        expect(Number.isInteger(exit)).toBe(true);
+        const open = caveOf(level);
+        expect(open[exit].every(Boolean)).toBe(true);
+        expect(faceTop(open, exit, exit + 1, ROWS - 1)).toBe(OUT);
+        expect(reachable(open, [0, ROWS])).toContainEqual([exit, ROWS]);
+        expect((level.exitX ?? 0) + 2 * CELL.w).toBeLessThan(level.puzzle.gateX);
+      }),
+      { numRuns: runs(300) }
+    );
+  });
+});
+
+describe('arriving in a level', () => {
+  it('stands on solid floor, clear of the gate, whatever x the player arrives at', () => {
+    fc.assert(
+      fc.property(
+        seed,
+        fc.constantFrom('cave' as const, 'open' as const),
+        fc.integer({ min: -500, max: 12000 }),
+        (levelSeed, realm, x) => {
+          const level = levelOf(realm, levelSeed, x);
+          const at = { x: level.spawnX ?? -1, w: 24 };
+          expect(at.x).toBeGreaterThanOrEqual(0);
+          expect(acrossX(at, { x: level.puzzle.gateX - 40, w: 80 + 24 })).toBe(false);
+          // arriving out of a pit starts over it, and is tested in arrival.spec
+          expect(level.pits?.some(pit => acrossX(at, pit)) ?? false).toBe(level.emerge === true);
+          // the hero drops in from GROUND - 230, so nothing may sit in that spot
+          if (!level.emerge)
+            expect(level.platforms.some(p => p.y < GROUND - 200 && p.y + p.h > GROUND - 230 && acrossX(at, p))).toBe(
+              false
+            );
+          expect(levelOf(realm, levelSeed).spawnX).toBeUndefined();
+        }
+      ),
+      { numRuns: runs(300) }
+    );
+  });
+});
+
 describe('openLevel', () => {
   it('keeps everything inside the level, above the ground and in order', () => {
     fc.assert(
@@ -193,5 +260,27 @@ describe('openLevel', () => {
         expect(GROUND - top).toBeGreaterThan(200);
       })
     );
+  });
+});
+
+describe('coming and going between levels', () => {
+  it('a pit always leads to the same cave, and that cave leads back out of the same pit in the same open level', () => {
+    for (let levelSeed = 0; levelSeed < runs(60); levelSeed++) {
+      const open = levelOf('open', levelSeed);
+      for (const pit of (open.pits ?? []).filter(({ kind }) => kind !== 'water')) {
+        const cave = levelOf('cave', caveSeed(levelSeed, pit.x, pit.w), dropX(pit.x + pit.w / 2 - 12, pit.x, pit.w));
+        expect(cave).toEqual(
+          levelOf('cave', caveSeed(levelSeed, pit.x, pit.w), dropX(pit.x + pit.w / 2 - 12, pit.x, pit.w))
+        );
+        expect(Math.abs((cave.spawnX ?? 0) - dropX(pit.x + pit.w / 2 - 12, pit.x, pit.w))).toBeLessThanOrEqual(
+          LAND_TOLERANCE
+        );
+        const back = openReturn(levelSeed, pit.x);
+        expect(back.emerge).toBe(true);
+        expect(back.platforms).toEqual(open.platforms);
+        expect(back.spawnX).toBeGreaterThanOrEqual(pit.x);
+        expect(back.spawnX).toBeLessThanOrEqual(pit.x + pit.w);
+      }
+    }
   });
 });

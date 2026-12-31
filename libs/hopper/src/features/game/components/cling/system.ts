@@ -15,6 +15,17 @@ const onFace = (sim: ecs.Sim, hero: ecs.Entity, wall: ecs.Entity) => {
   );
 };
 
+// where the hero stands after pulling up onto the top of `face`
+const topOf = (sim: ecs.Sim, hero: ecs.Entity, face: ReturnType<typeof ecs.body>) => {
+  const body = ecs.body(sim.state, hero);
+  return {
+    x: ecs.facing(sim.state, hero).value > 0 ? face.x : face.x + face.w - body.w,
+    y: face.y - body.h,
+    w: body.w,
+    h: body.h,
+  };
+};
+
 const wallBeside = (sim: ecs.Sim, hero: ecs.Entity): ecs.Entity | undefined => {
   const platforms = sim.queries.platforms.entities;
   const body = ecs.body(sim.state, hero);
@@ -29,7 +40,11 @@ const wallBeside = (sim: ecs.Sim, hero: ecs.Entity): ecs.Entity | undefined => {
         ecs.body(sim.state, rock).y + ecs.body(sim.state, rock).h === ecs.body(sim.state, top).y
     );
   for (let next = wall && above(wall); next; next = above(next)) wall = next;
-  return wall;
+  if (!wall) return undefined;
+  // a ceiling over the way up, or over the top of the face, can't be climbed out of: don't grip and hang there forever
+  const top = topOf(sim, hero, ecs.body(sim.state, wall));
+  const shaft = { x: body.x, y: top.y, w: body.w, h: body.y - top.y };
+  return overlapsAny(top, ecs.ledgeBodies(sim)) || overlapsAny(shaft, ecs.ledgeBodies(sim)) ? undefined : wall;
 };
 
 const dropCling = (sim: ecs.Sim, hero: ecs.Entity) => {
@@ -128,16 +143,7 @@ function followHero(sim: ecs.Sim, hero: ecs.Entity) {
   const face = ecs.body(sim.state, wall);
   if (body.y >= face.y + HANG_DROP) return;
   body.y = face.y + HANG_DROP;
-  const facing = ecs.facing(sim.state, hero).value;
-  const above = {
-    x: facing > 0 ? face.x : face.x + face.w - body.w,
-    y: face.y - body.h,
-    w: body.w,
-    h: body.h,
-  };
-  if (!overlapsAny(above, ecs.ledgeBodies(sim))) {
-    dropCling(sim, hero);
-    ecs.hang(sim.state, hero).frames = 1;
-    ecs.velocity(sim.state, hero).vy = 0;
-  }
+  dropCling(sim, hero);
+  ecs.hang(sim.state, hero).frames = 1;
+  ecs.velocity(sim.state, hero).vy = 0;
 }

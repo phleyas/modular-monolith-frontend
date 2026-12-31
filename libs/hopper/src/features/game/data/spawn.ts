@@ -1,5 +1,5 @@
-import type { Box, Hole, Platform } from '../../../shared/level/types';
-import { W } from '../../../shared/level/constants';
+import type { Box, Hole, Pit as LevelPit, Platform } from '../../../shared/level/types';
+import { GROUND, W } from '../../../shared/level/constants';
 import { type Entity, type GameState, type Session } from '../components';
 import { idleInput } from '../components/input/input';
 import { CLOUD_COUNT, HILL_SLOTS, STAR_COUNT, type Scenery } from '../components/scenery/scenery';
@@ -117,6 +117,15 @@ export function spawnHole(state: GameState, hole: Hole): Entity {
   return entity;
 }
 
+export function spawnPit(state: GameState, pit: LevelPit): Entity {
+  const entity = born(state);
+  const key = String(entity);
+  state.components.pit[key] = { kind: pit.kind ?? 'void' };
+  state.components.body[key] = { x: pit.x, y: GROUND, w: pit.w, h: 30 };
+  drawable(state, entity);
+  return entity;
+}
+
 export function spawnPortal(state: GameState, x: number, y: number): Entity {
   const entity = born(state);
   const key = String(entity);
@@ -183,6 +192,7 @@ export function spawnSession(state: GameState, init: Partial<Session> = {}): Ent
     input: init.input,
     w: init.w,
     top: init.top,
+    realm: init.realm,
   };
   return entity;
 }

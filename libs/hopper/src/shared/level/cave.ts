@@ -24,15 +24,19 @@ export function carve(
   random: () => number,
   cols: number,
   halves: (readonly [number, number])[],
-  noOpening: (c: number) => boolean
+  noOpening: (c: number) => boolean,
+  exit: number
 ): Cave {
   const open = Array.from({ length: cols }, () => Array.from({ length: ROWS + 1 }, (_, r) => r === ROWS));
+  // the exit shaft is open from the strip to the top, with a rock face beside it that no worm may open
+  open[exit].fill(true);
+  const canOpen = (c: number, r: number) => c !== exit + 1 && (r < ROWS - 1 || !noOpening(c));
   // a worm is kept only when it lets the player reach more of the cave, so new hollows always join the way;
   // each cave stops at its own size, so some are small and some sprawl
   const wanted = MIN_REACH + random() * (MAX_REACH - MIN_REACH);
   const doors = halves
     .flatMap(([lo, hi]) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i))
-    .filter(c => !noOpening(c))
+    .filter(c => canOpen(c, ROWS - 1))
     .map(c => [c, ROWS - 1] as const);
   let reached: Cell[] = [];
   for (let round = 0; round < MAX_WORMS && reached.length < wanted; round++) {
@@ -41,12 +45,12 @@ export function carve(
     const half = halves.find(([lo, hi]) => lo <= c && c <= hi);
     if (!half) continue;
     const before = open.map(column => [...column]);
-    dig(random, open, half, [c, r], noOpening);
+    dig(random, open, half, [c, r], canOpen);
     const now = reachable(open, [0, ROWS]).filter(([, row]) => row < ROWS);
     if (now.length > reached.length) reached = now;
     else open.splice(0, open.length, ...before);
   }
-  prune(open, [[0, ROWS]]);
+  prune(open, [[0, ROWS]], exit);
   return open;
 }
 
@@ -56,11 +60,11 @@ function dig(
   open: Cave,
   [lo, hi]: readonly [number, number],
   [c, r]: Cell,
-  noOpening: (c: number) => boolean
+  canOpen: (c: number, r: number) => boolean
 ) {
   let heading = random() < 0.5 ? 1 : -1;
   for (let step = 0; step < WORM_STEPS; step++) {
-    if (r < ROWS - 1 || !noOpening(c)) open[c][r] = true;
+    if (canOpen(c, r)) open[c][r] = true;
     const roll = random();
     if (roll < 0.12) heading = -heading;
     else if (roll < 0.62) c += heading;
@@ -84,7 +88,7 @@ export function cavePlatforms(open: Cave): Platform[] {
   const spurs = open.flatMap((column, c) =>
     column[ROWS - 1]
       ? [c - 1, c + 1]
-          .filter(n => open[n] && faceTop(open, c, n, ROWS - 1) >= 0)
+          .filter(n => open[n] && faceTop(open, c, n, ROWS - 1) > NONE)
           .map(n => ({
             x: n < c ? c * CELL.w - SPUR.w : (c + 1) * CELL.w,
             y: rowTop(ROWS),
@@ -97,23 +101,29 @@ export function cavePlatforms(open: Cave): Platform[] {
   return [...rock, ...spurs];
 }
 
+export const NONE = -2;
+export const OUT = -1;
+
 // climbing up from column c's row `from` on the face of column n: the row where the face ends in air to pull
-// up into, or -1 when there is no face or a ceiling stops the climb first
+// up into, OUT when the face runs to the top of the cave (climb out over it), or NONE when there is no face
+// or a ceiling stops the climb first
 export function faceTop(open: Cave, c: number, n: number, from: number) {
   let t = from;
-  if (!open[c][t] || open[n][t]) return -1;
+  if (!open[c][t] || open[n][t]) return NONE;
   while (t >= 0 && !open[n][t] && open[c][t]) t--;
-  return t >= 0 && open[n][t] && open[c][t] ? t : -1;
+  if (t < 0) return OUT;
+  return open[n][t] && open[c][t] ? t : NONE;
 }
 
 // fills in every floor no start can reach, until none is left: no pockets that can be seen but not entered
-function prune(open: Cave, starts: Cell[]) {
+function prune(open: Cave, starts: Cell[], exit: number) {
   for (;;) {
     const seen = new Set(starts.flatMap(start => reachable(open, start)).map(cell => id(...cell)));
     const rock = (c: number, r: number) => !open[c]?.[r];
     // a floor no one reaches, or the closed top of a shaft too narrow to climb
     const shut = open.flatMap((column, c) =>
       column.flatMap((_, r) =>
+        c !== exit &&
         r < ROWS &&
         column[r] &&
         ((standing(open, c, r) && !seen.has(id(c, r))) ||
@@ -168,5 +178,6 @@ function moves(open: Cave, c: number, r: number, n: number, blocked: (c: number)
   const walk = open[n][r] && !(r === ROWS && (blocked(n) || blocked(c))) ? [fall(open, n, r)] : [];
   // from the strip a face is only reached through an opening, by its spur
   const t = faceTop(open, c, n, r === ROWS ? ROWS - 1 : r);
+  // climbing out of the top is not a cell: the exit is checked with faceTop
   return t >= 0 ? [...walk, [n, t]] : walk;
 }

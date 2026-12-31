@@ -1,9 +1,10 @@
 import * as ecs from '../data/world';
 import fc from 'fast-check';
 import { initialState, tick } from '../sim/game';
-import { groundPieces, isFloor } from '../../../shared/level/level';
+import { DROWN_DEPTH, groundPieces, isFloor } from '../../../shared/level/level';
 import { GROUND } from '../../../shared/level/constants';
 import { idle, seed, place, placeCrate, setPlatforms } from '../../../test-helpers';
+import { spawnPit } from '../data/spawn';
 
 describe('pits', () => {
   it('cuts deadly pits into the floor: walking in kills, a running jump clears them, even carrying a cube', () => {
@@ -11,6 +12,8 @@ describe('pits', () => {
     fc.assert(
       fc.property(seed, fc.boolean(), (levelSeed, carrying) => {
         const state = initialState(levelSeed);
+        // the plain rule, as in built-in levels: random levels lead on through void pits instead (travel.spec)
+        ecs.session(state).realm = undefined;
         ecs.removeWhere(state, entity => ecs.has(state, entity, 'enemy'));
         ecs.setHoles(state, []);
         ecs.body(state, ecs.keyEntity(state)).x = -100;
@@ -62,6 +65,34 @@ describe('pits', () => {
       })
     );
     expect([...counts].sort()).toEqual([0, 1, 2, 3]);
+  });
+
+  it('a water pit drowns the player once they sink below its surface, long before the bottom of the level', () => {
+    const state = initialState(0);
+    ecs.removeWhere(state, entity => ecs.has(state, entity, 'enemy') || ecs.has(state, entity, 'pit'));
+    ecs.setHoles(state, []);
+    setPlatforms(state, groundPieces([{ x: 600, w: 120 }]));
+    spawnPit(state, { x: 600, w: 120, kind: 'water' });
+    place(state, { x: 500, y: GROUND - ecs.body(state, ecs.playerOf(state)).h, vx: 0, vy: 0, ground: true });
+    for (let frame = 0; frame < 300 && ecs.session(state).status === 'play'; frame++)
+      tick(state, { ...idle, right: true });
+    expect(ecs.session(state).status).toBe('dead');
+    expect(ecs.body(state, ecs.playerOf(state)).y).toBeLessThan(GROUND + DROWN_DEPTH);
+  });
+
+  it('a hero hanging from the edge of a water pit does not drown, and can climb out', () => {
+    const state = initialState(0);
+    ecs.removeWhere(state, entity => ecs.has(state, entity, 'enemy') || ecs.has(state, entity, 'pit'));
+    ecs.setHoles(state, []);
+    setPlatforms(state, groundPieces([{ x: 600, w: 120 }]));
+    spawnPit(state, { x: 600, w: 120, kind: 'water' });
+    place(state, { x: 720 - 24 - 3, y: GROUND + 4, vx: 0, vy: 3, ground: false, facing: 1, hang: 0 });
+    for (let frame = 0; frame < 30; frame++) tick(state, { ...idle, right: true });
+    expect(ecs.session(state).status).toBe('play');
+    expect(ecs.hang(state, ecs.playerOf(state)).frames).toBeGreaterThan(0);
+    for (let frame = 0; frame < 60; frame++) tick(state, { ...idle, right: true, jump: frame % 2 === 0 });
+    expect(ecs.session(state).status).toBe('play');
+    expect(ecs.body(state, ecs.playerOf(state)).y + ecs.body(state, ecs.playerOf(state)).h).toBeLessThanOrEqual(GROUND);
   });
 
   it('a cube dropped into a pit hops back up onto the nearer edge', () => {
