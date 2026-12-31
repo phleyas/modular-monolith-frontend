@@ -3,7 +3,7 @@ import { Option } from 'effect';
 import type { LevelDef } from '../../../shared/level/types';
 import { isBuiltin } from '../../../shared/level/builtin-levels';
 
-const RESULT = { play: 'In progress', win: 'Won', dead: 'Lost' } as const;
+const RESULT = { play: 'In progress', win: 'Won', dead: 'Lost', travel: 'Moved on' } as const;
 const over = (result: MenuRow['result']) => Option.exists(result, saved => saved.status !== 'play');
 export type MenuRow = { def: LevelDef; result: Option.Option<{ status: keyof typeof RESULT; score: number }> };
 

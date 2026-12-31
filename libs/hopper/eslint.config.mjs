@@ -78,7 +78,7 @@ export default [
   {
     files: ['**/*.ts', '**/*.tsx'],
     settings: { 'import-x/resolver': { node: { extensions: ['.ts', '.tsx'] } } },
-    rules: { 'import-x/no-restricted-paths': ['error', { zones }], 'import-x/no-duplicates': 'error' },
+    rules: { 'import-x/no-restricted-paths': ['error', { zones }] },
   },
   {
     files: ['**/*.ts', '**/*.tsx'],

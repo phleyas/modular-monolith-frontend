@@ -12,6 +12,7 @@ import { Hole } from './hole/hole';
 import { Input } from './input/input';
 import { Locomotion } from './locomotion/locomotion';
 import { Pickup } from './pickup/pickup';
+import { Pit } from './pit/pit';
 import { Surface } from './platform/platform';
 import { Render } from './render/render';
 import { Scenery } from './scenery/scenery';
@@ -32,6 +33,7 @@ export { Health } from './health/health';
 export { Input } from './input/input';
 export { Locomotion } from './locomotion/locomotion';
 export { Pickup } from './pickup/pickup';
+export { Pit } from './pit/pit';
 export { Surface } from './platform/platform';
 export { Render } from './render/render';
 export { Scenery } from './scenery/scenery';
@@ -65,6 +67,7 @@ export const Components = Schema.Struct({
   plate: table(tag),
   gate: table(tag),
   hole: table(Hole),
+  pit: table(Pit),
   portal: table(tag),
   solid: table(tag),
   session: table(Session),
@@ -100,6 +103,7 @@ export type Components = {
   plate: Table<true>;
   gate: Table<true>;
   hole: Table<Hole>;
+  pit: Table<Pit>;
   portal: Table<true>;
   solid: Table<true>;
   session: Table<Session>;
@@ -142,6 +146,7 @@ export const emptyComponents = (): Components => ({
   plate: {},
   gate: {},
   hole: {},
+  pit: {},
   portal: {},
   solid: {},
   session: {},

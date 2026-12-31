@@ -2,9 +2,10 @@ import { Button, Card } from '@frontend/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Input, LevelDef } from '../../../shared/level/types';
 import { H, W, WIDE } from '../../../shared/ui/constants';
-import { pause as pauseGame, runGame, type Control, type Hud } from '../run-game';
+import { pause as pauseGame, runGame, type Control, type Hud, type Travel } from '../run-game';
 import { MAX_HEARTS } from '../components/health/system';
 import { resetGame, type Slot } from '../session/save';
+import type { GameState } from '../data/world';
 import { storage } from '../../../hopper-runtime';
 import { swipeShowsHud, TouchPad, usePeekingHud } from '../features/controls/ui/touch-pad';
 import { KEY_HELP } from '../features/controls/data/input';
@@ -41,6 +42,7 @@ export type GameScreenProps = {
   onSave?: () => void;
   onEdit?: () => void;
   onFollow?: (def: LevelDef) => void;
+  onTravel?: (travel: Travel, state: GameState) => void;
 };
 
 const GOALS = ['Put a cube on each plate (E to grab)', 'Take the golden gem', 'Enter the portal'];
@@ -82,6 +84,7 @@ export function GameScreen({
   onSave,
   onEdit,
   onFollow,
+  onTravel,
 }: Readonly<GameScreenProps>) {
   const [run, setRun] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -120,7 +123,8 @@ export function GameScreen({
   useEffect(() => {
     control.current.onNext = onNext;
     control.current.onFollow = onFollow;
-  }, [control, onNext, onFollow]);
+    control.current.onTravel = onTravel;
+  }, [control, onNext, onFollow, onTravel]);
   const next = nextLevel(hud.follow, onFollow, onNext, nextLabel ?? (onSave ? 'New level' : 'Next level'));
   const canvas = useCallback(
     (canvas: HTMLCanvasElement | null) => startGame(slot, control.current)(canvas),
@@ -178,6 +182,9 @@ export function GameScreen({
               </Pill>
             </div>
             <div className="pointer-events-auto flex items-center gap-2">
+              {hud.status === 'play' && hud.ahead && onFollow && (
+                <Button label="Follow partner" onClick={() => hud.ahead && onFollow(hud.ahead)} />
+              )}
               <Pill>
                 <span className="sr-only">Hearts: {hud.hearts}</span>
                 {Array.from({ length: MAX_HEARTS }, (_, i) => (

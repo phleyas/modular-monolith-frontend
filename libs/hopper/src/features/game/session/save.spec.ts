@@ -16,6 +16,9 @@ import {
   resumableRandom,
   saveGame,
   startRandom,
+  stashPlace,
+  recallPlace,
+  forgetPlaces,
 } from './save';
 
 const randomSlot = draftSlot({ id: 'draft', name: '', ...toDef(generateLevel(7)) });
@@ -116,5 +119,18 @@ it.effect('a random level is resumable while in progress, and a new one replaces
     ecs.session(state).status = 'win';
     yield* saveGame(randomLevelSlot(second), state);
     expect(Option.isNone(yield* resumableRandom)).toBe(true);
+  }).pipe(Effect.provide(HopperSave.testLayer))
+);
+
+it.effect('forgetPlaces drops every stashed level', () =>
+  Effect.gen(function* () {
+    const state = yield* loadGame(randomSlot);
+    const def = { id: 'p', name: '', ...toDef(generateLevel(2)) };
+    yield* stashPlace('a', { def, state });
+    yield* stashPlace('b', { def, state });
+    expect(Option.isSome(yield* recallPlace('a'))).toBe(true);
+    yield* forgetPlaces;
+    expect(Option.isNone(yield* recallPlace('a'))).toBe(true);
+    expect(Option.isNone(yield* recallPlace('b'))).toBe(true);
   }).pipe(Effect.provide(HopperSave.testLayer))
 );

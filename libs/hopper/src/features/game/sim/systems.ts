@@ -38,7 +38,7 @@ export const systems = {
   portal: (sim: Sim) => portalSystem(sim),
 };
 
-export { fallSystem } from '../components/body/system';
+export { fallSystem, travelSystem } from '../components/body/system';
 export { scenerySystem } from '../components/scenery/system';
 export { deadSystem } from '../components/dead/system';
 export { MAX_HEARTS } from '../components/health/system';

@@ -30,11 +30,17 @@ const climbsIn = (state: GameState, spur: Platform) => {
     for (let frame = 0; frame < 60 && !ecs.cling(state, ecs.playerOf(state))?.frames; frame++)
       tick(state, { ...idle, ...(frame < hold + 20 ? toward : {}), jump: frame === 0 });
     if (!ecs.cling(state, ecs.playerOf(state))?.frames) continue;
-    for (let frame = 0; frame < 1200 && !ecs.grounded(state, ecs.playerOf(state)).on; frame++)
+    for (
+      let frame = 0;
+      frame < 1200 && !ecs.grounded(state, ecs.playerOf(state)).on && ecs.session(state).status === 'play';
+      frame++
+    )
       tick(state, { ...idle, ...toward, jump: true });
+    // the exit shaft's face runs to the top: climbing it leads out of the cave
     return (
-      ecs.grounded(state, ecs.playerOf(state)).on &&
-      ecs.body(state, ecs.playerOf(state)).y + ecs.body(state, ecs.playerOf(state)).h < GROUND - BAND
+      ecs.session(state).travel?.realm === 'open' ||
+      (ecs.grounded(state, ecs.playerOf(state)).on &&
+        ecs.body(state, ecs.playerOf(state)).y + ecs.body(state, ecs.playerOf(state)).h < GROUND - BAND)
     );
   }
   return false;

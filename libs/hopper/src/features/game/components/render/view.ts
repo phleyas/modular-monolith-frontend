@@ -101,7 +101,7 @@ export function advanceView(state: GameState) {
   view.camY += (view.goalY - view.camY) * 0.06;
   view.enter = status === 'win' ? Math.min(1, view.enter + 1 / ENTER_FRAMES) : 0;
   view.fall = status === 'dead' ? view.fall + 1 : 0;
-  const banner = status === 'play' || (status === 'win' && view.enter < 1);
+  const banner = status === 'play' || status === 'travel' || (status === 'win' && view.enter < 1);
   view.end = banner ? 0 : Math.min(1, view.end + 0.05);
   if (view.enter > 0) walkGhost(state);
   return view.end > 0;

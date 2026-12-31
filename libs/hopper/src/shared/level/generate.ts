@@ -1,5 +1,5 @@
 import { GROUND, LEVEL_W as OPEN_W } from './constants';
-import type { Hole, Pit, Platform, Puzzle } from './types';
+import type { Hole, Pit, PitKind, Platform, Puzzle, Realm } from './types';
 import {
   BLOCK,
   DRIFT,
@@ -121,10 +121,15 @@ function randomPuzzle(random: () => number): { puzzle: Puzzle; pedestal?: Platfo
   }
 }
 
+// caves hold only water; in the open every other pit is water, so a level with two pits has both kinds
+const caveKind = (): PitKind => 'water';
+const openKind = (i: number): PitKind => (i % 2 ? 'water' : 'void');
+
 function floorFeatures(
   random: () => number,
   areas: (readonly [number, number])[],
-  blocked: { x: number; w: number }[]
+  blocked: { x: number; w: number }[],
+  pitKind: (i: number) => PitKind
 ) {
   const pits: Pit[] = [];
   const blocks: Platform[] = [];
@@ -140,7 +145,7 @@ function floorFeatures(
         continue;
       }
       const rise = 40 + Math.floor(random() * 8) * 8;
-      if (pit) pits.push({ x: Math.round(x), w });
+      if (pit) pits.push({ x: Math.round(x), w, kind: pitKind(pits.length) });
       else blocks.push({ x: Math.round(x), y: GROUND - rise, w, h: rise, kind: 'ground' });
       x += w + 2 * MARGIN + random() * 300;
     }
@@ -222,7 +227,7 @@ function randomHoles(
   const holes: Hole[] = [];
   const wanted = least + Math.floor(random() * (most - least + 1));
   // a pick with no room for its far end is tried again elsewhere, a few times
-  for (let tries = 0; holes.length < wanted && tries < wanted * 4; tries++) {
+  for (let tries = 0; holes.length < wanted && tries < wanted * 16; tries++) {
     const [lo, hi] = pick(areas);
     const ground = grid(lo, hi - HOLE_W)
       .filter(x => floor.some(platform => platform.x <= x && x + HOLE_W <= platform.x + platform.w))
@@ -339,11 +344,93 @@ function floorGems(random: () => number, left: number, w: number, floor: number)
 
 // half the random levels are caves to climb through, half the open-air layout without climbing
 export const isCave = (seed: number) => seededRandom(~seed)() < 0.5;
-export const generateLevel = (seed: number): Level => (isCave(seed) ? caveLevel(seed) : openLevel(seed));
+export const generateLevel = (seed: number): Level => levelOf(isCave(seed) ? 'cave' : 'open', seed);
+export const levelOf = (realm: Realm, seed: number, arriveX?: number): Level => ({
+  ...(realm === 'cave' ? caveLevel(seed, arriveX) : openLevel(seed, arriveX)),
+  seed,
+});
+// the cave under one pit of an open level: always the same one
+// where the hero drops in: where they fell, kept inside the pit (the hero is 24 wide)
+export const dropX = (fellAtX: number, pitX: number, pitW: number) =>
+  Math.min(Math.max(fellAtX, pitX), pitX + pitW - 24);
+// how far the hero may land from where they fell: one hero width, for a pit against the rock beside the way out
+export const LAND_TOLERANCE = 24;
+// how far from where the hero lands the way out may be
+const EXIT_NEAR = 200;
+const caveSeedAt = (openSeed: number, pitX: number, attempt: number) =>
+  (Math.imul(openSeed ^ Math.round(pitX), 2654435761) + 1 + attempt * 7919) >>> 0;
+// the first of that pit's cave seeds that has room under the whole pit, so the hero can drop in wherever they fell
+// (not in the gate, a water pit or a rock)
+export function caveSeed(openSeed: number, pitX: number, pitW: number) {
+  const fits = (candidate: number) =>
+    [pitX, pitX + pitW / 2 - 12, pitX + pitW - 24].every(landX => {
+      const cave = caveLevel(candidate, landX);
+      return (
+        Math.abs((cave.spawnX ?? Infinity) - landX) <= LAND_TOLERANCE &&
+        Math.abs((cave.exitX ?? Infinity) + CELL.w / 2 - landX) <= EXIT_NEAR
+      );
+    });
+  for (let attempt = 0; attempt < 400; attempt++)
+    if (fits(caveSeedAt(openSeed, pitX, attempt))) return caveSeedAt(openSeed, pitX, attempt);
+  return caveSeedAt(openSeed, pitX, 0);
+}
+// an open level again, as the hero climbs back out of the pit they fell through
+export function openReturn(openSeed: number, pitX: number): Level {
+  const level = levelOf('open', openSeed);
+  // a pit that only exists because the hero once arrived there is rebuilt the same way
+  return level.pits?.some(({ x }) => x === pitX)
+    ? { ...level, ...emergeAt(level, pitX) }
+    : levelOf('open', openSeed, pitX);
+}
+// where the hero rises out of the pit at pitX
+export function emergeAt({ pits }: { pits?: readonly { x: number; w: number }[] }, pitX: number) {
+  const pit = pits?.find(({ x }) => x === pitX);
+  return pit ? { spawnX: pit.x + pit.w - EMERGE_OVER, emerge: true } : {};
+}
 
-export function caveLevel(seed: number): Level {
+const STAND_W = 24;
+const ARRIVAL_PIT_W = 112;
+// how far the hero starts over the pit's far edge: half in, so rising straight up they land on the floor
+const EMERGE_OVER = 12;
+
+// the void pit a hero climbs out of, nearest to `wantedX`: on bare floor in front of the puzzle, clear of everything else
+function arrivalPit(wantedX: number, to: number, taken: Spot[]) {
+  const spots = grid(SPAWN_CLEAR, to - ARRIVAL_PIT_W).filter(
+    x => !taken.some(spot => acrossX({ x: x - MARGIN / 2, w: ARRIVAL_PIT_W + MARGIN }, spot))
+  );
+  return spots.reduce<number | undefined>(
+    (best, x) => (best === undefined || Math.abs(x - wantedX) < Math.abs(best - wantedX) ? x : best),
+    undefined
+  );
+}
+const GATE_MARGIN = 100;
+// the nearest x to `wantedX` where a hero stands on the floor: clear of pits, blocks, rock and slimes, in front of the gate
+function arrival(wantedX: number | undefined, level: Level) {
+  if (wantedX === undefined) return {};
+  const { platforms, pits = [] } = level;
+  const { gateX } = level.puzzle;
+  const levelW = level.w ?? OPEN_W;
+  // the hero drops in from above, so only the spawn itself must be free (a rock below is landed on); always in front of the gate, where the way out is
+  const ok = (x: number) =>
+    x >= 0 &&
+    x + STAND_W <= levelW - 40 &&
+    x + STAND_W <= gateX - GATE_MARGIN &&
+    !pits.some(pit => acrossX({ x: x - 8, w: STAND_W + 16 }, pit)) &&
+    !platforms.some(platform => hit({ x: x - 8, y: GROUND - 230, w: STAND_W + 16, h: 30 }, platform));
+  const spots = grid(0, levelW - 40 - STAND_W).filter(ok);
+  const x = spots.reduce(
+    (best, spot) => (Math.abs(spot - wantedX) < Math.abs(best - wantedX) ? spot : best),
+    spots[0] ?? 50
+  );
+  return { spawnX: x };
+}
+
+export function caveLevel(seed: number, arriveX?: number): Level {
   const random = seededRandom(seed);
-  const dx = Math.round((SHIFT.min + random() * (SHIFT.max - SHIFT.min)) / 8) * 8;
+  // arriving from a pit, the puzzle lies beyond the landing, so there is floor for the way out beside it
+  const lowest =
+    arriveX === undefined ? SHIFT.min : Math.min(SHIFT.max, Math.max(SHIFT.min, arriveX + 400 - ZONE.from));
+  const dx = Math.round((lowest + random() * (SHIFT.max - lowest)) / 8) * 8;
   const { puzzle, pedestal } = randomPuzzle(random);
   const finale = finaleAt(dx, puzzle);
   const zone = ZONE.from + dx;
@@ -356,11 +443,19 @@ export function caveLevel(seed: number): Level {
     [1, gateCols[0] - 1],
     [gateCols[1] + 1, COLS - 2],
   ];
+  // the way out, in the front part near the spawn, up the rock face on its right
+  const exitFrom = colOf(SPAWN_CLEAR);
+  const anywhere = exitFrom + Math.floor(random() * Math.max(1, colOf(zone) - 1 - exitFrom));
+  // arriving from a pit, the way out is the column the hero lands in, or the nearest the cave allows
+  const exit =
+    arriveX === undefined
+      ? anywhere
+      : Math.min(Math.max(exitFrom, colOf(zone) - 2), Math.max(exitFrom, colOf(arriveX + 12)));
   let open: Cave;
   let front: Cell[];
   let behind: Cell[];
   for (;;) {
-    open = carve(random, COLS, halves, noOpening);
+    open = carve(random, COLS, halves, noOpening, exit);
     front = reachable(open, [0, ROWS], blocked).filter(([c, r]) => r < ROWS && c < gateCols[0]);
     behind = reachable(open, [COLS - 1, ROWS], blocked).filter(([c, r]) => r < ROWS && c > gateCols[1]);
     if (front.length && behind.length) break;
@@ -370,13 +465,21 @@ export function caveLevel(seed: number): Level {
   // reachable lists cells nearest first: the gem goes in the far half, so the trail of gems to it is long
   const far = (cells: Cell[]) => cells[Math.floor((0.5 + random() * 0.5) * cells.length)];
   const keyCell = far(keyBehind ? behind : front);
-  const portalCell = pick((keyBehind ? [...front, ...behind] : behind).filter(cell => cell !== keyCell));
+  // not up the spawn's own shaft, where no slime can stand on the way to it
+  const portalCell = pick(
+    (keyBehind ? [...front, ...behind] : behind).filter(cell => cell !== keyCell && cell[0] >= colOf(SPAWN_CLEAR))
+  );
   const key = { x: keyCell[0] * CELL.w + 24 + Math.round(random() * 64), y: floorOf(keyCell[1]) - 40 };
   const portal = { x: portalCell[0] * CELL.w + 8 + Math.round(random() * 26), y: floorOf(portalCell[1]) };
   const free = (cells: Cell[]) => cells.filter(cell => cell !== keyCell && cell !== portalCell);
   const floorsOf = (cells: Cell[]): Platform[] =>
     cells.map(([c, r]) => ({ x: c * CELL.w, y: floorOf(r), w: CELL.w, h: 0, kind: 'rock' }));
-  const gems = trailTo(random, open, keyCell).filter(gem => gem.x > SPAWN_CLEAR);
+  // a column of gems up the shaft marks the way out
+  const beacon = Array.from({ length: Math.floor(ROWS / 2) }, (_, k) => ({
+    x: (exit + 1) * CELL.w - 20,
+    y: Math.round(rowTop(ROWS - 1 - 2 * k) + CELL.h / 2),
+  }));
+  const gems = [...trailTo(random, open, keyCell).filter(gem => gem.x > SPAWN_CLEAR), ...beacon];
   const openings = open.flatMap((column, c) => (column[ROWS - 1] ? [{ x: c * CELL.w - 40, w: CELL.w + 80 }] : []));
   const { pits, blocks } = floorFeatures(
     random,
@@ -384,7 +487,8 @@ export function caveLevel(seed: number): Level {
       [SPAWN_CLEAR, zone - 40],
       [gate + 60, LEVEL_W],
     ],
-    openings
+    openings,
+    caveKind
   );
   const solid = [
     ...cavePlatforms(open),
@@ -456,7 +560,7 @@ export function caveLevel(seed: number): Level {
   const portalWay = new Set(paths[1].map(([c, r]) => c * 100 + r));
   const portalGuarded = slimes.some(slime => portalWay.has(colOf(slime.x + 12) * 100 + ROWS));
   slimes.push(...caveSlimes(random, open, paths, goals, portalGuarded));
-  return {
+  const level: Level = {
     ...RANDOM_SIZE,
     platforms: [...floor, ...solid],
     gems: clear,
@@ -468,11 +572,14 @@ export function caveLevel(seed: number): Level {
     portalY: portal.y,
     holes,
     pits,
+    realm: 'cave',
+    exitX: exit * CELL.w,
   };
+  return { ...level, ...arrival(arriveX, level) };
 }
 
 // the open-air layout: humps of floating platforms over the ground, at the built-in size
-export function openLevel(seed: number): Level {
+export function openLevel(seed: number, arriveX?: number): Level {
   const random = seededRandom(seed);
   const dx = Math.round((OPEN_SHIFT.min + random() * (OPEN_SHIFT.max - OPEN_SHIFT.min)) / 8) * 8;
   const { puzzle, pedestal } = randomPuzzle(random);
@@ -499,8 +606,19 @@ export function openLevel(seed: number): Level {
       ...solid
         .filter(platform => platform.y + platform.h > GROUND - 230)
         .map(platform => ({ x: platform.x - 40, w: platform.w + 80 })),
-    ]
+    ],
+    openKind
   );
+  const emerge =
+    arriveX === undefined
+      ? undefined
+      : arrivalPit(arriveX, zone - 40, [
+          ...pits.map(pit => ({ ...pit, y: GROUND, h: 1 })),
+          ...blocks,
+          ...solid.filter(platform => platform.y + platform.h > GROUND - 100),
+          ...(pedestal ? [{ ...pedestal, x: pedestal.x + dx }] : []),
+        ]);
+  if (emerge !== undefined) pits.push({ x: emerge, w: ARRIVAL_PIT_W, kind: 'void' });
   if (pedestal) solid.push({ ...pedestal, x: pedestal.x + dx });
   solid.push(...blocks);
   const floor = groundPieces(pits);
@@ -571,7 +689,7 @@ export function openLevel(seed: number): Level {
     floor,
     solid
   );
-  return {
+  const level: Level = {
     platforms: [...floor, ...solid],
     gems: clear,
     slimes,
@@ -582,6 +700,13 @@ export function openLevel(seed: number): Level {
     portalY: portal.y,
     holes,
     pits,
+    realm: 'open',
+  };
+  return {
+    ...level,
+    ...(emerge === undefined
+      ? arrival(arriveX, level)
+      : { spawnX: emerge + ARRIVAL_PIT_W - EMERGE_OVER, emerge: true }),
   };
 }
 
