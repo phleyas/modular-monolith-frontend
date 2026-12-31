@@ -2,7 +2,7 @@ import { SHOULDER, SLASH_LEAN, swordPose } from '../data/sword';
 import { kickPose } from '../data/kick';
 import { strideLength } from '../data/gait';
 import { fallPose } from '../data/fall';
-import { cycleOf, gaitBlend, handOf, hunchOf, impactOf, limbsOf, SCALE } from '../data/pose';
+import { cycleOf, handOf, hunchOf, impactOf, limbsOf, SCALE } from '../data/pose';
 import { CLOAK, ROBE, stepCloth, type Shape, type Vec } from '../data/cloth';
 import type { Hero } from '../../../data/world';
 import { lerp } from '../../../../../shared/level/rules';
@@ -117,17 +117,18 @@ function drawSide(
   const walk = player.grounded.on ? player.locomotion.walk : 0;
   const speed = air ? Math.min(1, Math.abs(player.velocity.vx) / 3.5) : walk;
   const breathe = Math.sin(time / 25);
-  const run = gaitBlend(player.locomotion.run);
+  const run = player.locomotion.run;
   const cycle = cycleOf(player);
-  const dist = cycle * strideLength(SCALE, run);
-  const phase = 2 * Math.PI * cycle;
-  const torsoDip = lerp(breathe * 0.35, Math.cos(2 * phase - 0.9) * lerp(-0.7, 1.3, run), walk);
-  const shoulderShift = lerp(Math.sin(time / 60) * 0.3, Math.cos(phase) * lerp(0.6, 1.3, run), walk);
-  const hunchWave = lerp(Math.sin(time / 70) * 0.015, Math.sin(2 * phase - 0.6) * 0.06, walk);
-  const headWave = lerp(Math.sin(time / 37) * 0.03, Math.sin(2 * phase - 1.5) * 0.1, walk);
-  const headDip = lerp(breathe * 0.2, Math.cos(2 * phase - 1.8) * 0.9, walk);
+  const dist = cycle * strideLength(SCALE);
+  // the captured gait carries its own bob, so these only play while standing
+  const still = 1 - walk;
+  const torsoDip = breathe * 0.35 * still;
+  const shoulderShift = Math.sin(time / 60) * 0.3 * still;
+  const hunchWave = Math.sin(time / 70) * 0.015 * still;
+  const headWave = Math.sin(time / 37) * 0.03 * still;
+  const headDip = breathe * 0.2 * still;
   const hunch =
-    lerp(hunchOf(player, air, breathe, run, walk) + hunchWave, SLASH_LEAN, swing?.lean ?? 0) + (kick?.lean ?? 0);
+    lerp(hunchOf(player, air, breathe, dist, walk) + hunchWave, SLASH_LEAN, swing?.lean ?? 0) + (kick?.lean ?? 0);
   const headTilt = 0.05 + speed * 0.1 + (air && player.velocity.vy > 0 ? 0.05 : 0) + headWave;
   const base = player.body.y + player.body.h;
 

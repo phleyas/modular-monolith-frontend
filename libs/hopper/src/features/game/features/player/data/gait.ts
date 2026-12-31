@@ -1,37 +1,49 @@
 import { BODY } from './body';
+import { ENTER, RUN, type Clip } from './sprint';
 
 export const LEG = BODY.leg;
-export const REACH = 12;
-export const HIP = 27;
 const lerp = (from: number, to: number, amount: number) => from + (to - from) * amount;
-const stage = (run: number, walk: number, jog: number, sprint: number) => {
-  if (run < 0.25) return lerp(walk, jog, run * 4);
-  if (run < 0.75) return jog;
-  return lerp(jog, sprint, (run - 0.75) * 4);
+
+// the run starts as Sprint_Enter, then loops Run_-_sprint
+const LOOP = RUN.hip.length - 1;
+const FLIGHT = 1.5;
+
+export const strideLength = (scale: number) => (RUN.x[LOOP] - RUN.x[0]) * scale;
+
+const read = (values: readonly number[], frame: number) => {
+  const i = Math.min(Math.floor(frame), values.length - 2);
+  return lerp(values[i], values[i + 1], frame - i);
 };
 
-const smooth = (amount: number) => amount * amount * (3 - 2 * amount);
+// the enter clip creeps in a crouch and then lunges, so its frame follows the ground covered, which keeps a planted foot planted
+const enterFrameAt = (progress: number) => {
+  const target = ENTER.x[0] + progress * (ENTER.x[ENTER.x.length - 1] - ENTER.x[0]);
+  const i = Math.max(0, ENTER.x.findIndex(x => x > target) - 1);
+  const next = ENTER.x[i + 1] - ENTER.x[i];
+  return i + (next > 0 ? (target - ENTER.x[i]) / next : 0);
+};
 
-const stanceAt = (run: number) => stage(run, 0.55, 0.33, 0.28);
-const reachAt = (run: number) => stage(run, 12.5, 11, REACH);
-export const strideLength = (scale: number, run = 1) => ((2 * reachAt(run)) / stanceAt(run)) * scale;
+// `run` is 0..1 through the enter clip; from 1 the loop follows the distance run
+const frameOf = (distance: number, scale: number, run: number): { clip: Clip; frame: number } => {
+  if (run < 1) return { clip: ENTER, frame: enterFrameAt(run) };
+  const frame = (distance / strideLength(scale)) * LOOP;
+  return { clip: RUN, frame: ((frame % LOOP) + LOOP) % LOOP };
+};
 
 export function gait(distance: number, side: -1 | 1, scale: number, run = 1) {
-  const stanceShare = stanceAt(run);
-  const reach = reachAt(run);
-  const strides = distance / strideLength(scale, run);
-  const phase = (((strides + (side === 1 ? 0.5 : 0)) % 1) + 1) % 1;
-  const hip = stage(run, 29, 28, HIP) + stage(run, 1.2, -1.5, -3) * Math.cos(4 * Math.PI * (strides - stanceShare / 2));
-  const stance = phase < stanceShare;
-  const phaseProgress = stance ? phase / stanceShare : (phase - stanceShare) / (1 - stanceShare);
-  const center = stage(run, -1, -3, -4);
-  const x = center + (stance ? reach - 2 * reach * phaseProgress : -reach + 2 * reach * smooth(phaseProgress));
-  const lift = stage(run, 5.5, 12, 15.5) * (stance ? 0 : Math.sin(Math.PI * Math.pow(phaseProgress, 0.75)));
-  const roll = stance
-    ? stage(run, 0.45, 0.15, -0.15) - stage(run, 0.95, 0.65, 0.35) * smooth(phaseProgress)
-    : -0.5 + 0.95 * smooth(phaseProgress);
-  return { x, y: hip - lift, hip, stance, roll };
+  const { clip, frame } = frameOf(distance, scale, run);
+  const leg = side === 1 ? clip.r : clip.l;
+  const lift = read(leg.lift, frame);
+  const hip = read(clip.hip, frame);
+  return { x: read(leg.foot, frame), y: hip - lift, hip, stance: lift < FLIGHT, roll: read(leg.roll, frame) };
 }
+
+// the mannequin tilts its torso about 0.7 rad, far past what the hero's short body can carry
+const LEAN_SHARE = 0.3;
+export const leanAt = (distance: number, scale: number, run = 1) => {
+  const { clip, frame } = frameOf(distance, scale, run);
+  return read(clip.lean, frame) * LEAN_SHARE;
+};
 
 export function solveLeg(footX: number, footY: number) {
   const reachDist = Math.min(Math.hypot(footX, footY), 2 * LEG - 0.01);
@@ -42,12 +54,8 @@ export function solveLeg(footX: number, footY: number) {
   return { knee, foot };
 }
 
-export const ARM_SWING = 1;
-
 export function armPose(distance: number, side: -1 | 1, scale: number, run = 1) {
-  const strides = distance / strideLength(scale, run);
-  const phase = strides + (side === 1 ? 0.5 : 0);
-  const upper = stage(run, 0.32, 0.6, ARM_SWING) * Math.sin(2 * Math.PI * (phase - stanceAt(run) / 2));
-  const lower = upper + stage(run, 0.35, 1.4, 1.25) + Math.max(0, upper) * 0.4;
-  return { upper, lower };
+  const { clip, frame } = frameOf(distance, scale, run);
+  const arm = side === 1 ? clip.r : clip.l;
+  return { upper: read(arm.upper, frame), lower: read(arm.lower, frame) };
 }
