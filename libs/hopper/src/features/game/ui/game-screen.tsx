@@ -12,25 +12,19 @@ import { createWorld, type World } from '../components/render/scenery/world';
 const TOUCH_FULLSCREEN =
   'pointer-coarse:fixed pointer-coarse:inset-0 pointer-coarse:z-[60] pointer-coarse:justify-center pointer-coarse:bg-black pointer-coarse:p-0';
 
-const fitCanvas = (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, world: World) => {
-  canvas.width = Math.max(W, Math.round(canvas.clientWidth * window.devicePixelRatio));
-  canvas.height = Math.round((canvas.width * H) / W);
-  const scale = canvas.width / W;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  world.resize(canvas.width, canvas.height);
+const fitCanvas = (canvas: HTMLCanvasElement, world: World) => {
+  const width = Math.max(W, Math.round(canvas.clientWidth * window.devicePixelRatio));
+  world.resize(width, Math.round((width * H) / W));
 };
 
-// the 3D world renders into the canvas just before this one; this one holds the player and screen effects
 const startGame = (slot: Slot, control: Control) => (canvas: HTMLCanvasElement | null) => {
   if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const under = canvas.previousElementSibling;
-  const world = under instanceof HTMLCanvasElement ? createWorld(under) : undefined;
-  if (!ctx || !world) return;
-  fitCanvas(canvas, ctx, world);
-  const resize = new ResizeObserver(() => fitCanvas(canvas, ctx, world));
+  const world = createWorld(canvas);
+  if (!world) return;
+  fitCanvas(canvas, world);
+  const resize = new ResizeObserver(() => fitCanvas(canvas, world));
   resize.observe(canvas);
-  const fiber = storage.runFork(runGame(ctx, world, slot, control));
+  const fiber = storage.runFork(runGame(world, slot, control));
   return () => {
     resize.disconnect();
     fiber.interruptUnsafe();
@@ -155,7 +149,6 @@ export function GameScreen({
       <div className="flex w-full items-center justify-center pointer-coarse:portrait:hidden">
         {!paused && !hud.ended && <TouchPad side="left" onInput={press} />}
         <div className={`relative min-w-0 ${WIDE} pointer-coarse:max-w-[calc(100dvh*16/9)]`}>
-          <canvas key={`world-${run}`} className="absolute inset-0 aspect-video w-full rounded-lg" />
           <canvas
             key={run}
             ref={canvas}

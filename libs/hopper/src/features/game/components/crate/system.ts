@@ -257,12 +257,10 @@ function pitEdge(sim: ecs.Sim, crate: ecs.Entity) {
     if (piece.x + piece.w <= mid && (!left || piece.x + piece.w > left.x + left.w)) left = piece;
     if (piece.x >= mid && (!right || piece.x < right.x)) right = piece;
   }
-  if (!left && !right) return undefined;
-  const leftX = left && left.x + left.w - body.w - 4;
-  const rightX = right && right.x + 4;
-  if (leftX === undefined) return rightX;
-  if (rightX === undefined) return leftX;
-  return mid - (left!.x + left!.w) <= right!.x - mid ? leftX : rightX;
+  if (!left) return right && right.x + 4;
+  const leftX = left.x + left.w - body.w - 4;
+  if (!right) return leftX;
+  return mid - (left.x + left.w) <= right.x - mid ? leftX : right.x + 4;
 }
 
 const landedOn = (sim: ecs.Sim, crate: ecs.Entity, solid: Box) => {

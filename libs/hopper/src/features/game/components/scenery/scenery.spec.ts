@@ -10,7 +10,8 @@ const spawn = fc.record({
   count: fc.integer({ min: 0, max: 60 }),
 });
 
-const particlesOf = (state: ecs.GameState) => ecs.all(state, ['scenery']).filter(entity => ecs.scenery(state, entity).kind === 'particle');
+const particlesOf = (state: ecs.GameState) =>
+  ecs.all(state, ['scenery']).filter(entity => ecs.scenery(state, entity).kind === 'particle');
 
 describe('scenery', () => {
   it('spawns sky, stars, clouds, hills, moon and vignette with the level', () => {

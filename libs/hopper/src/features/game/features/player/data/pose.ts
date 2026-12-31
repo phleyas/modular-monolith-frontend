@@ -8,12 +8,16 @@ import type { Hero } from '../../../data/world';
 
 export const SCALE = 0.92;
 
+// the run loop plays this much faster than the ground covered, for a snappier sprint at the same speed
+export const CADENCE = 1.3;
 const cycles = new WeakMap<object, { x: number; cycle: number }>();
 export function cycleOf(player: Hero) {
   const tracked = cycles.get(player) ?? { x: player.body.x, cycle: 0 };
   if (player.grounded.on)
     tracked.cycle =
-      player.locomotion.run < 1 ? 0 : tracked.cycle + Math.abs(player.body.x - tracked.x) / strideLength(SCALE);
+      player.locomotion.run < 1
+        ? 0
+        : tracked.cycle + (CADENCE * Math.abs(player.body.x - tracked.x)) / strideLength(SCALE);
   tracked.x = player.body.x;
   cycles.set(player, tracked);
   return tracked.cycle;
@@ -44,7 +48,8 @@ function groundLeg(dist: number, side: -1 | 1, run: number, walk: number, hipShi
   const step = shift * (side === 1 ? 0.8 : 0.35);
   const lift = hipShift !== null && side === 1 ? Math.sin((Math.PI * shift) / 10) * 4 : 0;
   const roll = stride.roll * walk;
-  const footX = lerp(side * 3, stride.x, walk) - shift + step;
+  // steps shortened by the cadence, so a planted foot still keeps pace with the ground
+  const footX = lerp(side * 3, stride.x / CADENCE, walk) - shift + step;
   const footY = lerp(HIP_STAND, stride.y, walk) - lift - squash * LAND_SINK - soleLift(roll);
   return { ...solveLeg(footX, footY), side, roll };
 }

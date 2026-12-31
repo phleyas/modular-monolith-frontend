@@ -6,7 +6,10 @@ import type { Box } from '../../../shared/level/types';
 import { idle, reach, floor, start, hold, dropAt, plateOf, place } from '../../../test-helpers';
 import type { GameState } from '../data/world';
 
-const bodyOf = (state: GameState, entity: number) => ecs.body(state, entity);
+const bodyOf = (state: GameState, entity: number | undefined) => {
+  if (entity === undefined) throw new Error('entity not found');
+  return ecs.body(state, entity);
+};
 
 describe('Sky Tower puzzle', () => {
   const def = BUILTIN_LEVELS[1];
@@ -15,7 +18,7 @@ describe('Sky Tower puzzle', () => {
     const platform = ecs
       .platformsOf(state)
       .find(item => bodyOf(state, item).x === 2290 && bodyOf(state, item).y === 734);
-    return bodyOf(state, platform!) as Box;
+    return bodyOf(state, platform) as Box;
   };
 
   it('has no shortcut: the shelf needs a cube to step on, and the high cube is reached only from the shelf', () => {
@@ -56,7 +59,7 @@ describe('Slime Gauntlet puzzle', () => {
   const pillar = () => {
     const state = start(def);
     const platform = ecs.platformsOf(state).find(item => bodyOf(state, item).x === 2880);
-    return bodyOf(state, platform!) as Box;
+    return bodyOf(state, platform) as Box;
   };
 
   it('has no shortcut: the shelf needs a cube to step on', () => {
@@ -79,7 +82,7 @@ describe('Slime Gauntlet puzzle', () => {
     const at = (x: number) =>
       bodyOf(
         state,
-        platforms.find(platform => bodyOf(state, platform).x === x)!
+        platforms.find(platform => bodyOf(state, platform).x === x)
       ) as Box;
     const path = [at(1600), ...[1800, 1960, 2130, 2280].map(at), floor(2400)];
     place(state, { x: 1640, y: 720 - bodyOf(state, ecs.playerOf(state)).h, ground: true });
@@ -105,7 +108,7 @@ describe('Wormholes puzzle', () => {
   const platformAt = (state: GameState, x: number) =>
     bodyOf(
       state,
-      ecs.platformsOf(state).find(platform => bodyOf(state, platform).x === x)!
+      ecs.platformsOf(state).find(platform => bodyOf(state, platform).x === x)
     ) as Box;
   const into = (state: GameState, hole: number) => {
     const { from } = (ecs.holeEntities(state)[hole] === undefined
@@ -214,7 +217,7 @@ describe('Which Way puzzle', () => {
     const state = start(def);
     const ledge = bodyOf(
       state,
-      ecs.platformsOf(state).find(platform => bodyOf(state, platform).x === 1440)!
+      ecs.platformsOf(state).find(platform => bodyOf(state, platform).x === 1440)
     ) as Box;
     for (const x of [1340, 1380, 1560, 1600]) expect(reach(start(def), floor(x), ledge)).toBe(false);
   });
@@ -223,7 +226,7 @@ describe('Which Way puzzle', () => {
     const state = start(def);
     const ledge = bodyOf(
       state,
-      ecs.platformsOf(state).find(platform => bodyOf(state, platform).x === 1440)!
+      ecs.platformsOf(state).find(platform => bodyOf(state, platform).x === 1440)
     ) as Box;
     walk(
       state,

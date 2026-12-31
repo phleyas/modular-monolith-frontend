@@ -194,7 +194,7 @@ function effects(state: GameState, before: ReturnType<typeof snapshot>, frame: n
   return shake;
 }
 
-export const runGame = (ctx: CanvasRenderingContext2D, world: World, slot: Slot, control: Control) =>
+export const runGame = (world: World, slot: Slot, control: Control) =>
   Effect.gen(function* () {
     let state = yield* loadGame(slot);
     let shown = '';
@@ -380,7 +380,6 @@ export const runGame = (ctx: CanvasRenderingContext2D, world: World, slot: Slot,
       for (const [body, x, y] of moved)
         Object.assign(body, { x: x + (body.x - x) * alpha, y: y + (body.y - y) * alpha });
       renderSystem(ecs.simOf(state), {
-        ctx,
         world,
         time,
         shake,

@@ -13,18 +13,45 @@ export const WAVE = {
   elbow: [6.7, 4.1, 5.4] as const,
   hand: [5.1, -4.4, 10] as const,
   rise: 40,
-  sway: 0.4,
+  sway: 0.55,
   hz: 1.1,
 };
 
-const TURN = { head: [0, 22], near: [4, 22], body: [6, 34], far: [18, 38] } as const;
-const TURN_BACK = 40;
-const STEP_LIFT = 2.6;
+// the first 90° of Quaternius UAL Turn180_R (CC0, via kinemiq.app) at 60 game frames per second: [frame, share of the turn].
+// The near foot steps out first, the body (head and hood with it) follows, and the far foot closes last; each foot lifts ~1.6.
+type Keys = readonly (readonly [number, number])[];
+const TURN = {
+  near: [
+    [0, 0],
+    [20, 0.62],
+    [40, 0.62],
+    [52, 1],
+  ],
+  body: [
+    [0, 0],
+    [50, 1],
+  ],
+  far: [
+    [0, 0],
+    [26, 0],
+    [46, 1],
+  ],
+} as const satisfies Record<string, Keys>;
+const STEPS = { near: [4, 20], far: [26, 46] } as const;
+const TURN_BACK = 52;
+const STEP_LIFT = 1.6;
+
+const ease = (keys: Keys, at: number) => {
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [[f0, v0], [f1, v1]] = [keys[i], keys[i + 1]];
+    if (at <= f1) return v0 + (v1 - v0) * smooth(f0, f1, at);
+  }
+  return keys[keys.length - 1][1];
+};
 
 export function wavePose(frames: number) {
   const back = WAVE_FRAMES - TURN_BACK;
-  const toward = ([start, end]: readonly [number, number]) =>
-    smooth(start, end, frames) * (1 - smooth(back + start, back + end, frames));
+  const toward = (keys: Keys) => ease(keys, frames) * (1 - ease(keys, frames - back));
   const yawOf = (progress: number) => (Math.PI / 2) * (1 - progress);
   const lift = ([start, end]: readonly [number, number]) =>
     STEP_LIFT *
@@ -33,14 +60,13 @@ export function wavePose(frames: number) {
   const raise = smooth(20, WAVE.rise + 8, frames) * (1 - smooth(back - 22, back + 4, frames));
   const phase = (2 * Math.PI * WAVE.hz * (frames - WAVE.rise)) / 60;
   const sway = Math.sin(phase) * WAVE.sway * raise;
-  const steps = [lift(TURN.near), lift(TURN.far)] as const;
+  const steps = [lift(STEPS.near), lift(STEPS.far)] as const;
   return {
     turn,
     raise,
     sway,
     elbowSway: Math.sin(phase - 0.8) * 0.12 * raise,
     yaw: yawOf(turn),
-    head: yawOf(toward(TURN.head)),
     feet: [yawOf(toward(TURN.near)), yawOf(toward(TURN.far))] as const,
     steps,
     dip: 0.35 * (steps[0] + steps[1]),

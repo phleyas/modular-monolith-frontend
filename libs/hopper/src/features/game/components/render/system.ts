@@ -5,7 +5,6 @@ import { draw } from './draw';
 import { advanceView } from './view';
 
 export type RenderFrame = {
-  ctx: CanvasRenderingContext2D;
   world: World;
   time: number;
   shake?: number;
@@ -19,6 +18,6 @@ export function renderSystem(sim: ecs.Sim, frame?: RenderFrame) {
   const visible = sim.queries.renderables.entities;
   if (!visible.length) return frame ? undefined : false;
   if (!frame) return advanceView(sim.state);
-  draw(sim, frame.ctx, frame.world, frame.time, frame.shake ?? 0, frame.alpha ?? 1, frame.other);
+  draw(sim, frame.world, frame.time, frame.shake ?? 0, frame.alpha ?? 1, frame.other);
   return undefined;
 }
