@@ -202,7 +202,8 @@ const matches = (state: GameState, entity: Entity, withComponents: Component[], 
 export const all = (state: GameState, withComponents: Component[], without: Component[] = []): Entity[] =>
   state.entities.filter(entity => matches(state, entity, withComponents, without));
 
-export const maybe = (state: GameState, ...components: Component[]) => all(state, components)[0];
+export const maybe = (state: GameState, ...components: Component[]) =>
+  state.entities.find(entity => matches(state, entity, components));
 export const one = (state: GameState, ...components: Component[]) =>
   required(maybe(state, ...components), components.join(','));
 
@@ -217,7 +218,14 @@ export const platesOf = (state: GameState) => all(state, ['plate']);
 export const holeEntities = (state: GameState) => all(state, ['hole']);
 export const portalOf = (state: GameState) => maybe(state, 'portal');
 export const gateOf = (state: GameState) => one(state, 'gate');
-export const sessionEntity = (state: GameState) => one(state, 'session');
+const sessionEntities = new WeakMap<GameState, Entity>();
+export const sessionEntity = (state: GameState) => {
+  const known = sessionEntities.get(state);
+  if (known !== undefined && has(state, known, 'session')) return known;
+  const found = one(state, 'session');
+  sessionEntities.set(state, found);
+  return found;
+};
 
 export const session = (state: GameState) => need(state, sessionEntity(state), 'session');
 export const portalX = (state: GameState) => {
@@ -259,8 +267,8 @@ const queryKey = (withComponents: Component[], without: Component[]) =>
   `${withComponents.join(',')}|${without.join(',')}`;
 
 const queryOf = (sim: Sim, withComponents: Component[], without: Component[] = [], cached = true): Query => {
+  const key = queryKey(withComponents, without);
   const entities = () => {
-    const key = queryKey(withComponents, without);
     if (cached) {
       const hit = sim.queryCache.get(key);
       if (hit) return hit;
@@ -273,8 +281,8 @@ const queryOf = (sim: Sim, withComponents: Component[], without: Component[] = [
     get entities() {
       return entities();
     },
-    *[Symbol.iterator]() {
-      yield* entities();
+    [Symbol.iterator]() {
+      return entities()[Symbol.iterator]();
     },
   };
 };

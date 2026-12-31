@@ -4,6 +4,11 @@ import { seedState } from '../../../test-helpers';
 import { spawnCrate } from './spawn';
 import * as ecs from './world';
 
+const must = <T>(value: T | undefined): T => {
+  if (value === undefined) throw new Error('missing');
+  return value;
+};
+
 const state = () =>
   seedState({
     player: {
@@ -88,10 +93,10 @@ describe('spawnWorld', () => {
     expect(ecs.cubes(sim).map(cube => ecs.crate(game, cube).held)).toEqual([false, true]);
     expect(ecs.plates(sim)).toEqual(ecs.platesOf(game).map(plate => ecs.body(game, plate)));
     expect(ecs.holes(sim)).toEqual(ecs.holeList(game));
-    expect(ecs.body(game, ecs.shelf(sim)!)).toMatchObject({ x: 220 });
-    expect(ecs.surface(game, ecs.shelf(sim)!).kind).toBe('slab');
-    expect(ecs.body(game, ecs.key(sim)!)).toMatchObject({ x: 360 });
-    expect(ecs.pickup(game, ecs.key(sim)!).got).toBe(false);
+    expect(ecs.body(game, must(ecs.shelf(sim)))).toMatchObject({ x: 220 });
+    expect(ecs.surface(game, must(ecs.shelf(sim))).kind).toBe('slab');
+    expect(ecs.body(game, must(ecs.key(sim)))).toMatchObject({ x: 360 });
+    expect(ecs.pickup(game, must(ecs.key(sim))).got).toBe(false);
     expect(ecs.portal(sim)).toEqual({ x: 4000, y: 1050 });
   });
 
@@ -111,8 +116,8 @@ describe('spawnWorld', () => {
     const sim = ecs.spawnWorld(game);
     const portal = ecs.portal(sim);
     expect(portal).toBeDefined();
-    ecs.body(game, ecs.portalOf(game)!).x = 1234;
-    ecs.body(game, ecs.portalOf(game)!).y = 88;
+    ecs.body(game, must(ecs.portalOf(game))).x = 1234;
+    ecs.body(game, must(ecs.portalOf(game))).y = 88;
     ecs.simOf(game);
     expect(ecs.portal(ecs.simOf(game))).toEqual({ x: 1234, y: 88 });
     const live = ecs.portal(sim);

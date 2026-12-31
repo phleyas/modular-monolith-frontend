@@ -87,17 +87,15 @@ describe.each(BUILTIN_LEVELS)('built-in level $name', def => {
     const gap = (platform: Box) =>
       platform.y - ecs.body(state, ecs.keyEntity(state)).y - ecs.body(state, ecs.keyEntity(state)).h;
     expect(
-      ecs
-        .platformsOf(state)
-        .some(
-          platform =>
-            gap(ecs.body(state, platform)) >= 0 &&
-            gap(ecs.body(state, platform)) <= 30 &&
-            overlaps(ecs.body(state, ecs.keyEntity(state)), {
-              ...ecs.body(state, platform),
-              y: ecs.body(state, ecs.keyEntity(state)).y,
-            })
-        )
+      ecs.platformsOf(state).some(
+        platform =>
+          gap(ecs.body(state, platform)) >= 0 &&
+          gap(ecs.body(state, platform)) <= 30 &&
+          overlaps(ecs.body(state, ecs.keyEntity(state)), {
+            ...ecs.body(state, platform),
+            y: ecs.body(state, ecs.keyEntity(state)).y,
+          })
+      )
     ).toBe(true);
   });
 

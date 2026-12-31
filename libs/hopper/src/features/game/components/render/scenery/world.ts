@@ -9,9 +9,15 @@ import { GROUND, topOf } from '../../../../../shared/level/constants';
 import type { Box, PlatformKind } from '../../../../../shared/level/types';
 import { H, W } from '../../../../../shared/ui/constants';
 import { STYLE } from '../../../../../shared/ui/colors';
-import { drawBackground } from './background';
+import { drawBackground, ofKind } from './background';
 import { paintCube, paintTile, TILE } from './tiles';
-import type { Entity, GameState } from '../../../data/world';
+import { createSlimesLayer } from '../../../features/enemies/ui/slimes';
+import { createPortalLayer } from '../../../features/goal/ui/portal';
+import { createHolesLayer } from '../../../features/holes/ui/holes';
+import { createPlayerLayer } from './player';
+import { createPuzzleLayer } from '../../../features/puzzle/ui/puzzle';
+import { createParticlesLayer } from './particles';
+import type { Entity, GameState, Hero } from '../../../data/world';
 import * as ecs from '../../../data/world';
 
 // the play plane is z = 0 and the camera sits where that plane fills exactly W×H, so the 2D layer drawn on top
@@ -33,7 +39,14 @@ const CAVE_HAZE = new THREE.Color('#2f5058');
 const SKY_HAZE = new THREE.Color('#9fc4d6');
 
 export type World = {
-  render: (state: GameState, cam: number, camY: number, time: number) => void;
+  render: (
+    state: GameState,
+    cam: number,
+    camY: number,
+    time: number,
+    enter: number,
+    other?: { player: Hero; cooldown: number }
+  ) => void;
   resize: (width: number, height: number) => void;
   dispose: () => void;
 };
@@ -75,6 +88,8 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
   renderer.shadowMap.enabled = true;
+  // the walk-in ghost is cut off at the portal by a clipping plane
+  renderer.localClippingEnabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, W / H, 100, DISTANCE + 2000);
@@ -98,6 +113,50 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
   const backdrop = new THREE.CanvasTexture(backdropCanvas);
   backdrop.colorSpace = THREE.SRGBColorSpace;
   scene.background = backdrop;
+
+  const overlayGeometry = new THREE.PlaneGeometry(2, 2);
+  const overlayScene = new THREE.Scene();
+  // the screen vignette and the hurt flash, drawn over the finished frame
+  const vignetteMaterial = new THREE.ShaderMaterial({
+    transparent: true,
+    depthTest: false,
+    uniforms: {
+      size: { value: new THREE.Vector2(W, H) },
+      inner: { value: H / 3 },
+      outer: { value: W / 1.5 },
+    },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `uniform vec2 size;
+      uniform float inner;
+      uniform float outer;
+      varying vec2 vUv;
+      void main() {
+        float d = distance(vUv * size, size * 0.5);
+        float t = clamp((d - inner) / (outer - inner), 0.0, 1.0);
+        gl_FragColor = vec4(0.0, 0.0, 0.0, 0.35 * t);
+      }`,
+  });
+  const flashMaterial = new THREE.MeshBasicMaterial({
+    color: '#ff2846',
+    transparent: true,
+    depthTest: false,
+    toneMapped: false,
+  });
+  const vignette = new THREE.Mesh(overlayGeometry, vignetteMaterial);
+  const flash = new THREE.Mesh(overlayGeometry, flashMaterial);
+  vignette.renderOrder = 1;
+  flash.renderOrder = 2;
+  overlayScene.add(vignette, flash);
+  const overlayCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
+
+  const layers = [
+    createHolesLayer(scene),
+    createPuzzleLayer(scene),
+    createSlimesLayer(scene),
+    createParticlesLayer(scene, renderer),
+  ];
+  const player = createPlayerLayer(scene);
+  const portal = createPortalLayer(scene);
 
   const sky = new THREE.HemisphereLight('#fff0d0', '#4a5560', 1.3);
   scene.add(sky);
@@ -303,8 +362,21 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
   };
 
   const centre = new THREE.Vector3();
-  const render = (state: GameState, cam: number, camY: number, time: number) => {
-    if (wallFor !== ecs.platformsOf(state).filter(platform => ecs.has(state, platform, 'render')).join(','))
+  const render = (
+    state: GameState,
+    cam: number,
+    camY: number,
+    time: number,
+    enter: number,
+    other?: { player: Hero; cooldown: number }
+  ) => {
+    if (
+      wallFor !==
+      ecs
+        .platformsOf(state)
+        .filter(platform => ecs.has(state, platform, 'render'))
+        .join(',')
+    )
       buildWall(state);
     if (!wall && backdropCtx) {
       drawBackground(backdropCtx, state, cam, camY, time, topOf(ecs.session(state)));
@@ -357,11 +429,23 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
         const body = ecs.body(state, cube);
         mesh.material = cubeLooks[Number(ecs.session(state).open)];
         const lift = Number(ecs.crate(state, cube).held) * Math.sin(time / 8) * 1.5;
-        mesh.position.set(body.x + body.w / 2, -(body.y + body.h / 2 + lift), -body.w / 2);
+        // fully behind the player's depth (~±10), so a cube beside or under the player never swallows half of them
+        mesh.position.set(body.x + body.w / 2, -(body.y + body.h / 2 + lift), -body.w / 2 - 12);
         mesh.scale.set(body.w, body.h, body.w);
       }
     );
+    for (const layer of layers) layer.update(state, time, enter);
+    player.setOther(other);
+    player.update(state, time, enter);
+    portal.update(state, time, enter);
     composer.render();
+    const hurt = ecs.heroOf(state, ecs.playerOf(state)).health.hurt;
+    vignette.visible = ofKind(state, 'vignette').length > 0;
+    flash.visible = hurt > 75;
+    flashMaterial.opacity = ((hurt - 75) / 15) * 0.3;
+    renderer.autoClear = false;
+    renderer.render(overlayScene, overlayCamera);
+    renderer.autoClear = true;
   };
 
   // keeps one mesh per item of the current state, dropping those of items that are gone (a restarted level)
@@ -393,10 +477,12 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
     render,
     resize: (width, height) => {
       const scale = Math.min(1, MAX_RENDER_W / width);
-      renderer.setSize(Math.round(width * scale), Math.round(height * scale), false);
-      composer.setSize(Math.round(width * scale), Math.round(height * scale));
+      const [pixelsW, pixelsH] = [Math.round(width * scale), Math.round(height * scale)];
+      renderer.setSize(pixelsW, pixelsH, false);
+      composer.setSize(pixelsW, pixelsH);
     },
     dispose: () => {
+      for (const layer of [...layers, player, portal]) layer.dispose();
       scene.traverse(part => (part as THREE.Mesh).geometry?.dispose());
       for (const { body, cap } of looks.values()) [body, cap].forEach(material => material.dispose());
       [wallLook, teal, gold, ...cubeLooks].forEach(material => material.dispose());
@@ -404,6 +490,9 @@ export function createWorld(canvas: HTMLCanvasElement): World | undefined {
       [...tiles.values(), backdrop, bands, sparkle, haloMap, ...cubeLooks.map(look => look.map)].forEach(map =>
         map?.dispose()
       );
+      overlayGeometry.dispose();
+      vignetteMaterial.dispose();
+      flashMaterial.dispose();
       pmrem.dispose();
       composer.dispose();
       renderer.dispose();

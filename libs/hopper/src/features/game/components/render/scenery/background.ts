@@ -15,7 +15,7 @@ const PUFFS = [
   [8, 0, 18],
 ];
 
-const ofKind = (state: GameState, kind: ecs.Scenery['kind']) =>
+export const ofKind = (state: GameState, kind: ecs.Scenery['kind']) =>
   ecs
     .all(state, ['scenery'])
     .filter(entity => ecs.scenery(state, entity).kind === kind && ecs.has(state, entity, 'render'));
@@ -114,12 +114,3 @@ function drawCloud(
 }
 
 const mod = (value: number, by: number) => ((value % by) + by) % by;
-
-export function drawVignette(ctx: CanvasRenderingContext2D, state: GameState) {
-  if (!ofKind(state, 'vignette').length) return;
-  const vignette = ctx.createRadialGradient(W / 2, H / 2, H / 3, W / 2, H / 2, W / 1.5);
-  vignette.addColorStop(0, 'rgba(0,0,0,0)');
-  vignette.addColorStop(1, 'rgba(0,0,0,0.35)');
-  ctx.fillStyle = vignette;
-  ctx.fillRect(0, 0, W, H);
-}

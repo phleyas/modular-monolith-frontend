@@ -13,13 +13,12 @@ describe('wavePose', () => {
     expect(wavePose(WAVE_FRAMES)).toMatchObject({ turn: 0, raise: 0 });
   });
 
-  it('pivots in steps: the head leads, the near foot steps, the body follows, the far foot closes', () => {
+  it('pivots in steps like Turn180_R: the near foot steps out, the body follows, the far foot closes', () => {
     const at = wavePose(14);
-    expect(at.head).toBeLessThan(at.feet[0]);
     expect(at.feet[0]).toBeLessThan(at.yaw);
     expect(at.yaw).toBeLessThan(at.feet[1]);
-    expect(wavePose(13).steps[0]).toBeGreaterThan(1);
-    expect(wavePose(28).steps[1]).toBeGreaterThan(1);
+    expect(wavePose(12).steps[0]).toBeGreaterThan(1);
+    expect(wavePose(36).steps[1]).toBeGreaterThan(1);
     const still = wavePose(60);
     for (const value of [...still.steps, still.dip]) expect(value).toBeCloseTo(0);
   });

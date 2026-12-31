@@ -128,7 +128,7 @@ describe('multiplayer moving platforms and cubes', () => {
     const start = ecs.body(guest, ecs.playerOf(guest)).x;
     const other = { player: ecs.heroOf(host, ecs.playerOf(host)), cooldown: 0 };
     for (let frame = 0; frame < 12; frame++) tick(guest, { ...idle, right: true }, [other]);
-    expect(ecs.body(guest, ecs.playerOf(guest)).x).toBeGreaterThan(start + 20);
+    expect(ecs.body(guest, ecs.playerOf(guest)).x).toBeGreaterThan(start + 12);
     expect(ecs.crate(guest, guestCube).held).toBe(true);
     expect(ecs.crate(guest, guestCube).holder).not.toBe(ecs.playerOf(guest));
     applyGuest(guest, {

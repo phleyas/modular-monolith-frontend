@@ -15,14 +15,12 @@ describe('cube puzzle', () => {
     setPlatforms(state, groundPieces([], widthOf(ecs.session(state))));
     ecs.setHoles(state, []);
     ecs.body(state, ecs.platesOf(state)[0]).y = GROUND - ecs.body(state, ecs.platesOf(state)[0]).h;
-    ecs
-      .cratesOf(state)
-      .forEach((cube, i) =>
-        placeCrate(state, cube, {
-          x: ecs.body(state, ecs.gateOf(state)).x - 470 + i * 60,
-          y: GROUND - ecs.body(state, cube).h,
-        })
-      );
+    ecs.cratesOf(state).forEach((cube, i) =>
+      placeCrate(state, cube, {
+        x: ecs.body(state, ecs.gateOf(state)).x - 470 + i * 60,
+        y: GROUND - ecs.body(state, cube).h,
+      })
+    );
     return state;
   };
   const stand = (state: GameState, x: number, facing = 1) =>

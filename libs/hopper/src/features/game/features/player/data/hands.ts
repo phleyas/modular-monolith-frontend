@@ -9,7 +9,8 @@ const smooth = (start: number, end: number, progress: number) => {
 
 export const REST_OPEN = 0.3;
 
-export type HandPose = { open: number; fist?: number; turn?: number; flat?: number };
+// twist turns the palm about the fingers, so a raised hand can show its palm to the camera
+export type HandPose = { open: number; fist?: number; turn?: number; flat?: number; twist?: number };
 
 export function swordHands(cooldown: number): { front: HandPose; back: HandPose } {
   const progress = clamp01(1 - cooldown / (2 * SWING));

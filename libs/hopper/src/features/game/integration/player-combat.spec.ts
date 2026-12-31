@@ -8,6 +8,10 @@ import { SWING } from '../../../shared/level/rules';
 import { spawnEnemy } from '../data/spawn';
 import { idle, seed, inputs, run, place, placeCrate, placeEnemy, setPlatforms } from '../../../test-helpers';
 
+// some generated levels have no slimes, so a property test brings its own when needed
+const slimeOf = (state: ecs.GameState) =>
+  ecs.enemiesOf(state)[0] ?? spawnEnemy(state, { x: 0, y: GROUND - 24, w: 24, h: 24, speed: 0.5 });
+
 describe('player combat', () => {
   it('hearts stay between 0 and the max and never grow; the game ends dead exactly when they run out', () => {
     fc.assert(
@@ -79,7 +83,7 @@ describe('player combat', () => {
           ground: true,
           facing: left ? -1 : 1,
         });
-        const enemy = ecs.enemiesOf(state)[0];
+        const enemy = slimeOf(state);
         ecs.removeWhere(state, entity => ecs.has(state, entity, 'enemy') && entity !== enemy);
         ecs.velocity(state, enemy).vx = 0;
         ecs.body(state, enemy).x = left
@@ -100,7 +104,7 @@ describe('player combat', () => {
         const state = initialState(levelSeed);
         setPlatforms(state, groundPieces());
         ecs.setHoles(state, []);
-        const sample = ecs.enemiesOf(state)[0];
+        const sample = slimeOf(state);
         const slime = ecs.body(state, sample);
         const speed = ecs.brain(state, sample).speed;
         const next = Array.from({ length: count }, (_, i) =>
@@ -157,7 +161,7 @@ describe('player combat', () => {
       fc.property(seed, fc.integer({ min: 0, max: 20 }), (levelSeed, dx) => {
         const state = initialState(levelSeed);
         place(state, { x: 400, y: GROUND - ecs.body(state, ecs.playerOf(state)).h, ground: true, hearts: 1 });
-        const enemy = ecs.enemiesOf(state)[0];
+        const enemy = slimeOf(state);
         ecs.velocity(state, enemy).vx = 0;
         ecs.body(state, enemy).x = ecs.body(state, ecs.playerOf(state)).x + dx;
         ecs.body(state, enemy).y = GROUND - ecs.body(state, enemy).h;

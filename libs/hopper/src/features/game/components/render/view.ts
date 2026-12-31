@@ -61,7 +61,7 @@ export function ghostOf(state: GameState) {
     body: { ...player.body },
     velocity: { vx: dir * GHOST_WALK_SPEED, vy: 0 },
     facing: { value: dir },
-    locomotion: { walk: 1, run: 0 },
+    locomotion: { walk: 1, run: 1 },
     grounded: { on: true },
     hang: { frames: 0 },
     health: { ...player.health },

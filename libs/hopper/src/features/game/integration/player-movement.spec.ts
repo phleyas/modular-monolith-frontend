@@ -89,7 +89,7 @@ describe('player movement', () => {
     const state = initialState(1);
     ecs.removeWhere(state, entity => ecs.has(state, entity, 'enemy'));
     place(state, { x: 40, y: GROUND - ecs.body(state, ecs.playerOf(state)).h, ground: true });
-    for (let i = 0; i < 20; i++) tick(state, { ...idle, right: true });
+    for (let i = 0; i < 80; i++) tick(state, { ...idle, right: true });
     const hero = ecs.player(ecs.simOf(state));
     const before = cycleOf(hero);
     for (let i = 0; i < 10; i++) tick(state, { ...idle, right: true });

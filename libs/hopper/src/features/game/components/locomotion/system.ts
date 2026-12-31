@@ -3,6 +3,9 @@ import * as ecs from '../../data/world';
 import { holdsOn } from '../hang/system';
 import { holdsWall } from '../cling/system';
 
+// the ground the player covers while the sprint's enter animation plays (Sprint_Enter's travel at the hero's scale)
+const ENTER_DISTANCE = 68;
+
 const idle: Input = { left: false, right: false, jump: false, attack: false, grab: false, wave: false };
 
 export function locomotionSystem(sim: ecs.Sim) {
@@ -27,7 +30,7 @@ export function updateRun(sim: ecs.Sim, hero: ecs.Entity, input: Input) {
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   if (hang.frames && holdsOn(sim, hero, dir)) return;
   if (cling?.frames && holdsWall(sim, hero, input)) return;
-  if (dir) locomotion.run += (1 - locomotion.run) * 0.05;
+  if (dir) locomotion.run = Math.min(1, locomotion.run + Math.abs(velocity.vx) / ENTER_DISTANCE);
   else if (grounded.on) locomotion.run = 0;
   velocity.vx = dir * 3.5 * (0.3 + 0.7 * locomotion.run);
   if (velocity.vx) facing.value = Math.sign(velocity.vx);

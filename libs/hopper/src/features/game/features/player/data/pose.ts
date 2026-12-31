@@ -1,6 +1,6 @@
 import { BODY, SOLE } from './body';
 import { SHOULDER, solveArm } from './sword';
-import { armPose, gait, solveLeg, strideLength } from './gait';
+import { armPose, gait, leanAt, solveLeg, strideLength } from './gait';
 import type { KickPose } from './kick';
 import { climbHands, REST_OPEN, type HandPose } from './hands';
 import { CLIMB_FRAMES, lerp } from '../../../../../shared/level/rules';
@@ -8,13 +8,16 @@ import type { Hero } from '../../../data/world';
 
 export const SCALE = 0.92;
 
-export const gaitBlend = (run: number) => Math.min(1, Math.max(0, (run - 0.2) / 0.75));
-
+// the run loop plays this much faster than the ground covered, for a snappier sprint at the same speed
+export const CADENCE = 1.3;
 const cycles = new WeakMap<object, { x: number; cycle: number }>();
 export function cycleOf(player: Hero) {
   const tracked = cycles.get(player) ?? { x: player.body.x, cycle: 0 };
   if (player.grounded.on)
-    tracked.cycle += Math.abs(player.body.x - tracked.x) / strideLength(SCALE, gaitBlend(player.locomotion.run));
+    tracked.cycle =
+      player.locomotion.run < 1
+        ? 0
+        : tracked.cycle + (CADENCE * Math.abs(player.body.x - tracked.x)) / strideLength(SCALE);
   tracked.x = player.body.x;
   cycles.set(player, tracked);
   return tracked.cycle;
@@ -45,7 +48,8 @@ function groundLeg(dist: number, side: -1 | 1, run: number, walk: number, hipShi
   const step = shift * (side === 1 ? 0.8 : 0.35);
   const lift = hipShift !== null && side === 1 ? Math.sin((Math.PI * shift) / 10) * 4 : 0;
   const roll = stride.roll * walk;
-  const footX = lerp(side * 3, stride.x, walk) - shift + step;
+  // steps shortened by the cadence, so a planted foot still keeps pace with the ground
+  const footX = lerp(side * 3, stride.x / CADENCE, walk) - shift + step;
   const footY = lerp(HIP_STAND, stride.y, walk) - lift - squash * LAND_SINK - soleLift(roll);
   return { ...solveLeg(footX, footY), side, roll };
 }
@@ -129,9 +133,9 @@ const wallLeg = (player: Hero, side: -1 | 1) => ({
 const PUSH_ARM = { upper: 0.8, lower: 1.8 };
 const PUSH_LEAN = 0.35;
 
-function baseHunch(air: boolean, vy: number, breathe: number, run: number, walk: number) {
+function baseHunch(air: boolean, vy: number, breathe: number, lean: number, walk: number) {
   if (air) return vy < 0 ? 0.2 : 0.16;
-  return lerp(0.05 + breathe * 0.015, 0.2 * run * run, walk);
+  return lerp(0.05 + breathe * 0.015, lean, walk);
 }
 
 function walkArm(time: number, dist: number, side: -1 | 1, run: number, walk: number) {
@@ -141,10 +145,13 @@ function walkArm(time: number, dist: number, side: -1 | 1, run: number, walk: nu
   return { upper: lerp(idle.upper, swung.upper, walk), lower: lerp(idle.lower, swung.lower, walk) };
 }
 
-export function hunchOf(player: Hero, air: boolean, breathe: number, run: number, walk: number) {
+export function hunchOf(player: Hero, air: boolean, breathe: number, dist: number, walk: number) {
   if (player.hang.frames) return (climbOf(player) ?? 0) * 0.5;
   if (player.cling?.frames) return 0.25;
-  return baseHunch(air, player.velocity.vy, breathe, run, walk) + (!air && player.push ? PUSH_LEAN : 0);
+  return (
+    baseHunch(air, player.velocity.vy, breathe, leanAt(dist, SCALE, player.locomotion.run), walk) +
+    (!air && player.push ? PUSH_LEAN : 0)
+  );
 }
 
 type Extra = { squash?: number; kick?: KickPose };
@@ -254,7 +261,7 @@ export const handOf = (player: Hero, air: boolean): HandPose => {
   if (player.hang.frames || player.cling?.frames) return climbHands(climbOf(player));
   if (air) return { open: 1 };
   if (player.push) return { open: 1 };
-  const fist = player.velocity.vx ? gaitBlend(player.locomotion.run) : 0;
+  const fist = player.velocity.vx ? player.locomotion.run : 0;
   return { open: REST_OPEN * (1 - fist), fist };
 };
 export type LegPose = ReturnType<typeof airLeg>;
