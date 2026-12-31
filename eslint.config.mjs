@@ -26,6 +26,7 @@ export default [
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
     rules: {
+      'import-x/no-duplicates': 'error',
       '@nx/enforce-module-boundaries': [
         'error',
         {
