@@ -15,6 +15,7 @@ export default [
       'tmp/**',
       'libs/open-api/src/**',
       '**/android',
+      'apps/bevy-game/target/**',
       '**/vite.config.*.timestamp*',
       '**/vitest.config.*.timestamp*',
     ],

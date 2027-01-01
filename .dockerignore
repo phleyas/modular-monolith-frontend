@@ -1,0 +1,8 @@
+.git
+.nx
+node_modules
+dist
+coverage
+reports
+apps/bevy-game/target
+apps/bevy-game/.linklibs

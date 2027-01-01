@@ -1,0 +1,64 @@
+{
+  "name": "bevy-game",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/bevy-game/src",
+  "tags": ["scope:bevy-game", "lang:rust"],
+  "namedInputs": {
+    "default": ["{projectRoot}/**/*", "!{projectRoot}/target/**/*", "!{projectRoot}/.linklibs/**/*"]
+  },
+  "targets": {
+    "serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "LIBRARY_PATH=\"$PWD/.linklibs${LIBRARY_PATH:+:$LIBRARY_PATH}\" PKG_CONFIG_PATH=\"${PKG_CONFIG_PATH:+$PKG_CONFIG_PATH:}$PWD/.linklibs/pkgconfig\" cargo run"
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default"],
+      "outputs": ["{projectRoot}/target/debug/bevy_game"],
+      "defaultConfiguration": "development",
+      "configurations": {
+        "development": {
+          "command": "LIBRARY_PATH=\"$PWD/.linklibs${LIBRARY_PATH:+:$LIBRARY_PATH}\" PKG_CONFIG_PATH=\"${PKG_CONFIG_PATH:+$PKG_CONFIG_PATH:}$PWD/.linklibs/pkgconfig\" cargo build"
+        },
+        "production": {
+          "command": "LIBRARY_PATH=\"$PWD/.linklibs${LIBRARY_PATH:+:$LIBRARY_PATH}\" PKG_CONFIG_PATH=\"${PKG_CONFIG_PATH:+$PKG_CONFIG_PATH:}$PWD/.linklibs/pkgconfig\" cargo build --release"
+        }
+      },
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "LIBRARY_PATH=\"$PWD/.linklibs${LIBRARY_PATH:+:$LIBRARY_PATH}\" PKG_CONFIG_PATH=\"${PKG_CONFIG_PATH:+$PKG_CONFIG_PATH:}$PWD/.linklibs/pkgconfig\" cargo test --all-targets"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "LIBRARY_PATH=\"$PWD/.linklibs${LIBRARY_PATH:+:$LIBRARY_PATH}\" PKG_CONFIG_PATH=\"${PKG_CONFIG_PATH:+$PKG_CONFIG_PATH:}$PWD/.linklibs/pkgconfig\" cargo check --all-targets"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "LIBRARY_PATH=\"$PWD/.linklibs${LIBRARY_PATH:+:$LIBRARY_PATH}\" PKG_CONFIG_PATH=\"${PKG_CONFIG_PATH:+$PKG_CONFIG_PATH:}$PWD/.linklibs/pkgconfig\" cargo clippy --all-targets -- -D warnings"
+      }
+    }
+  }
+}

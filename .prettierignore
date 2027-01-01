@@ -4,3 +4,6 @@
 /.nx/cache
 /.nx/workspace-data
 .angular
+/apps/bevy-game/target
+/apps/bevy-game/.linklibs
+/apps/bevy-game/Cargo.lock

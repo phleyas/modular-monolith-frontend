@@ -22,7 +22,7 @@ For a single project use `bunx nx test <project>` / `bunx nx lint <project>`. Us
 
 ## Layout
 
-- `apps/shell` – main web app; `apps/shell-mobile` – Capacitor/Android wrapper; `*-e2e` – Cypress
+- `apps/shell` – main web app; `apps/shell-mobile` – Capacitor/Android wrapper; `apps/bevy-game` – Rust/Bevy 3D desert puzzle game (`Sunward`); `*-e2e` – Cypress
 - `libs/air-quality` – air-quality feature (routes, `data`, `state`, `ui`)
 - `libs/repositories` – repositories feature (`data`, `ui`)
 - `libs/shared` – shared UI components and directives

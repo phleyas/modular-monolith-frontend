@@ -86,3 +86,15 @@ description = "Open the Android project in Android Studio"
 depends = ["android:sync"]
 dir = "apps/shell-mobile"
 run = "bunx cap open android"
+
+[tasks."bevy:start"]
+description = "Run the Bevy 3D game (apps/bevy-game)"
+run = "bunx nx serve bevy-game"
+
+[tasks."bevy:build"]
+description = "Build the Bevy 3D game (apps/bevy-game)"
+run = "bunx nx build bevy-game"
+
+[tasks."bevy:test"]
+description = "Run Rust tests for apps/bevy-game"
+run = "bunx nx test bevy-game"
