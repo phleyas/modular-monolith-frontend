@@ -29,6 +29,8 @@ const STEP_MS = 1000 / 60;
 const WORLD_EVERY = 3;
 // the level the other player was last heard on, kept across levels
 let peerLevel: string | undefined;
+// the levels this player has been on: the partner still being on one of them is no reason to go back
+const visited = new Set<string>();
 const LEVEL_EVERY = 60;
 const indicesOf = <T>(items: T[], was: boolean[], now: (item: T) => boolean) =>
   items.flatMap((item, i) => (now(item) && !was[i] ? [i] : []));
@@ -79,8 +81,6 @@ export type Hud = {
   attack?: 'kick' | 'slash';
   hz?: number;
   follow?: LevelDef;
-  // the partner moved on to a level of their own while this player kept playing
-  ahead?: LevelDef;
 };
 
 // each plate, the gem and the portal is a goal; the plates and the gem can be done in any order, so: how many are
@@ -226,6 +226,8 @@ export const runGame = (world: World, slot: Slot, control: Control) =>
     const opened = Date.now();
     // the other player's level when this one opened: if they stay on it (say, retrying), this player doesn't go back
     const left = peerLevel;
+    const passed = new Set(visited);
+    visited.add(level);
     let followed = false;
     let other: Hero | undefined;
     let otherCooldown = 0;
@@ -236,10 +238,14 @@ export const runGame = (world: World, slot: Slot, control: Control) =>
       other = undefined;
       peerSince = undefined;
       if (message._tag === 'role') relayHost = message.host;
-      else if (!message.here) peerDef = peerLevel = undefined;
+      else if (!message.here) {
+        peerDef = peerLevel = undefined;
+        visited.clear();
+        visited.add(level);
+      }
     };
     const onLevel = (message: Extract<PeerMessage, { _tag: 'level' }>) => {
-      peerDef = message.def.id === level ? undefined : message.def;
+      peerDef = message.def.id === level || passed.has(message.def.id) ? undefined : message.def;
       // both moved on, or just met: whoever opened their level last goes to the other's
       const moved = peerDef && peerDef.id !== left;
       if (moved && !followed && control.onFollow && !leads(opened, Date.now() - message.opened, relayHost)) {
@@ -371,7 +377,6 @@ export const runGame = (world: World, slot: Slot, control: Control) =>
         attack: attackOf(state, ecs.playerOf(state)),
         hz,
         follow: peerDef,
-        ahead: peerDef && peerDef.id !== left ? peerDef : undefined,
       };
       const hudText = JSON.stringify(hud);
       if (hudText !== shown) {

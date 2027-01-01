@@ -182,9 +182,6 @@ export function GameScreen({
               </Pill>
             </div>
             <div className="pointer-events-auto flex items-center gap-2">
-              {hud.status === 'play' && hud.ahead && onFollow && (
-                <Button label="Follow partner" onClick={() => hud.ahead && onFollow(hud.ahead)} />
-              )}
               <Pill>
                 <span className="sr-only">Hearts: {hud.hearts}</span>
                 {Array.from({ length: MAX_HEARTS }, (_, i) => (

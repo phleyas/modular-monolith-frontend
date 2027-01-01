@@ -344,6 +344,8 @@ function floorGems(random: () => number, left: number, w: number, floor: number)
 
 // half the random levels are caves to climb through, half the open-air layout without climbing
 export const isCave = (seed: number) => seededRandom(~seed)() < 0.5;
+// the level after this one: every player who reaches the portal of a level gets the same next one
+export const nextSeed = (seed: number) => (Math.imul(seed, 1664525) + 1013904223) >>> 0;
 export const generateLevel = (seed: number): Level => levelOf(isCave(seed) ? 'cave' : 'open', seed);
 export const levelOf = (realm: Realm, seed: number, arriveX?: number): Level => ({
   ...(realm === 'cave' ? caveLevel(seed, arriveX) : openLevel(seed, arriveX)),
