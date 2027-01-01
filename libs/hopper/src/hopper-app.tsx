@@ -24,7 +24,7 @@ import { runStored } from './hopper-runtime';
 import { customLevel, type Level, toDef } from './shared/level/level';
 import { initialState } from './features/game/sim/game';
 import type { GameState } from './features/game/data/world';
-import { caveSeed, dropX, generateLevel, levelOf, openReturn } from './shared/level/generate';
+import { caveSeed, dropX, generateLevel, levelOf, nextSeed, openReturn } from './shared/level/generate';
 import type { LevelDef, Realm } from './shared/level/types';
 import type { Travel } from './features/game/run-game';
 import { deleteLevel, listLevels, saveLevel } from './shared/storage/levels';
@@ -40,6 +40,12 @@ const settled = ({
   ...def
 }: LevelDef): LevelDef => def;
 const blank = (): LevelDef => ({ id: crypto.randomUUID(), name: '', platforms: [], gems: [], slimeXs: [] });
+// a generated level has an id made from what it is, so two players who reach it separately find each other there
+const randomDef = (level: Level): LevelDef => ({
+  ...blank(),
+  ...toDef(level),
+  ...(level.seed === undefined ? {} : { id: `random:${level.realm}:${level.seed}` }),
+});
 const loadRows = Effect.fn('Hopper.loadRows')(function* () {
   const defs = yield* listLevels();
   return yield* Effect.forEach(defs, def =>
@@ -94,12 +100,16 @@ export function HopperApp() {
   // a new run (the portal, or the menu) leaves the levels of the last one behind for good
   const startNew = async (level: Level) => {
     await runStored(forgetPlaces, setError);
-    const draft = { ...blank(), ...toDef(level) };
+    const draft = randomDef(level);
     if ((await runStored(startRandom(draft), setError)).ok) resumeRandom(draft);
   };
   const playRandom = () => startNew(generateLevel(randomSeed()));
   // the portal leads on to a new level of the same kind; random levels saved before kinds had none
-  const nextRandom = (realm?: Realm) => (realm ? startNew(levelOf(realm, randomSeed())) : playRandom());
+  // and the same one for everyone who finishes this level
+  const nextRandom = (realm?: Realm, seed?: number) => {
+    if (!realm) return playRandom();
+    return startNew(levelOf(realm, seed === undefined ? randomSeed() : nextSeed(seed)));
+  };
   // a pit always leads down to its own cave, and that cave's exit back up out of the same pit; each level is kept
   // as it was left (gems, slimes, cubes) and found again on the way back
   const travel = async ({ realm, x: fellAtX, pitX: fellPitX }: Travel, def: LevelDef, state: GameState) => {
@@ -111,7 +121,7 @@ export function HopperApp() {
       realm === 'cave'
         ? { ...levelOf('cave', caveSeed(seed, pitX, pitW), dropX(fellAtX, pitX, pitW)), from: { seed, pitX } }
         : back;
-    const next = { ...blank(), ...toDef(target) };
+    const next = randomDef(target);
     const kept = await runStored(
       Effect.gen(function* () {
         if (def.seed !== undefined) yield* stashPlace(placeKey(def), { def, state: letGo(state) });
@@ -149,7 +159,7 @@ export function HopperApp() {
         name={levelName(screen, levels)}
         slot={screen.slot}
         onMenu={menu}
-        onNext={random ? () => nextRandom(draft?.realm) : onNext}
+        onNext={random ? () => nextRandom(draft?.realm, draft?.seed) : onNext}
         onTravel={random && draft ? (t, state) => travel(t, draft, state) : undefined}
         nextLabel={lastLevel ? 'Random level' : undefined}
         onSave={draft && (() => keep(draft))}
