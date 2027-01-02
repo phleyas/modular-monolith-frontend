@@ -102,6 +102,17 @@ pub struct WindWisp {
     pub height_offset: f32,
 }
 
+struct WorldMaterials {
+    rock: Handle<StandardMaterial>,
+    rock_dark: Handle<StandardMaterial>,
+    sietch: Handle<StandardMaterial>,
+    sandstone: Handle<StandardMaterial>,
+    banner_cloth: Handle<StandardMaterial>,
+    wood_pole: Handle<StandardMaterial>,
+    glyph_gold: Handle<StandardMaterial>,
+    ink: Handle<StandardMaterial>,
+}
+
 pub fn spawn_world(
     mut commands: Commands,
     session: &Session,
@@ -187,6 +198,17 @@ pub fn spawn_world(
         Transform::from_xyz(0.0, -4.0, 0.0),
     ));
 
+    let mats = WorldMaterials {
+        rock: rock.clone(),
+        rock_dark: rock_dark.clone(),
+        sietch: sietch.clone(),
+        sandstone: sandstone.clone(),
+        banner_cloth,
+        wood_pole,
+        glyph_gold,
+        ink: ink.clone(),
+    };
+
     // Sculpted layered desert mesas & rock cover formations.
     for (idx, rock_def) in map.rocks.iter().enumerate() {
         spawn_rock_formation(
@@ -194,39 +216,17 @@ pub fn spawn_world(
             xyz(rock_def.center),
             Vec3::new(rock_def.size.x, rock_def.size.y, rock_def.size.z),
             idx,
-            rock.clone(),
-            rock_dark.clone(),
-            ink.clone(),
+            &mats,
             meshes,
         );
     }
 
     // Courtyard flagstones, perimeter obelisks, and sietch archway entrance.
-    spawn_courtyard_and_sietch(
-        &mut commands,
-        map,
-        sietch.clone(),
-        sandstone.clone(),
-        glyph_gold.clone(),
-        ink.clone(),
-        meshes,
-    );
+    spawn_courtyard_and_sietch(&mut commands, map, &mats, meshes);
 
     // Procedural desert ruins, monoliths, wind banners, and mesa spires across the dunes.
     for (idx, landmark) in map.landmarks.iter().enumerate() {
-        spawn_landmark(
-            &mut commands,
-            landmark,
-            idx,
-            sietch.clone(),
-            rock_dark.clone(),
-            sandstone.clone(),
-            banner_cloth.clone(),
-            wood_pole.clone(),
-            glyph_gold.clone(),
-            ink.clone(),
-            meshes,
-        );
+        spawn_landmark(&mut commands, landmark, idx, &mats, meshes);
     }
 
     // Drifting golden desert wind streaks / dust motes.
@@ -674,9 +674,7 @@ fn spawn_rock_formation(
     center: Vec3,
     size: Vec3,
     idx: usize,
-    material: Handle<StandardMaterial>,
-    dark_mat: Handle<StandardMaterial>,
-    ink: Handle<StandardMaterial>,
+    mats: &WorldMaterials,
     meshes: &mut Assets<Mesh>,
 ) {
     // Keep the exact physics cuboid collider for safe-ground rock cover.
@@ -700,7 +698,7 @@ fn spawn_rock_formation(
                 radius_bottom: base_r * 1.18,
                 height: size.y * 0.78,
             })),
-            MeshMaterial3d(dark_mat.clone()),
+            MeshMaterial3d(mats.rock_dark.clone()),
             Transform::from_xyz(0.0, -size.y * 0.14, 0.0),
         ));
         rock.spawn((
@@ -710,27 +708,27 @@ fn spawn_rock_formation(
                 radius_bottom: base_r * 1.18 + 0.08,
                 height: size.y * 0.8,
             })),
-            MeshMaterial3d(ink.clone()),
+            MeshMaterial3d(mats.ink.clone()),
             Transform::from_xyz(0.0, -size.y * 0.14, 0.0),
         ));
 
         // Main stepped sandstone block
         rock.spawn((
             Mesh3d(meshes.add(Cuboid::new(size.x * 0.96, size.y * 0.92, size.z * 0.96))),
-            MeshMaterial3d(material.clone()),
+            MeshMaterial3d(mats.rock.clone()),
             Transform::from_xyz(0.0, -size.y * 0.02, 0.0).with_rotation(Quat::from_rotation_y(tilt)),
         ));
         rock.spawn((
             OutlineOf,
             Mesh3d(meshes.add(Cuboid::new(size.x * 0.96 + 0.1, size.y * 0.92 + 0.1, size.z * 0.96 + 0.1))),
-            MeshMaterial3d(ink.clone()),
+            MeshMaterial3d(mats.ink.clone()),
             Transform::from_xyz(0.0, -size.y * 0.02, 0.0).with_rotation(Quat::from_rotation_y(tilt)),
         ));
 
         // Sun-bleached cap slab + flanking boulder
         rock.spawn((
             Mesh3d(meshes.add(Cuboid::new(size.x * 0.72, size.y * 0.24, size.z * 0.72))),
-            MeshMaterial3d(material.clone()),
+            MeshMaterial3d(mats.rock.clone()),
             Transform::from_xyz(size.x * 0.08, size.y * 0.44, -size.z * 0.06)
                 .with_rotation(Quat::from_rotation_y(-tilt * 1.6)),
         ));
@@ -740,7 +738,7 @@ fn spawn_rock_formation(
                 radius_bottom: size.x * 0.3,
                 height: size.y * 0.46,
             })),
-            MeshMaterial3d(dark_mat),
+            MeshMaterial3d(mats.rock_dark.clone()),
             Transform::from_xyz(-size.x * 0.42, -size.y * 0.3, size.z * 0.28),
         ));
     });
@@ -749,10 +747,7 @@ fn spawn_rock_formation(
 fn spawn_courtyard_and_sietch(
     commands: &mut Commands,
     map: &MapDef,
-    sietch: Handle<StandardMaterial>,
-    sandstone: Handle<StandardMaterial>,
-    glyph_gold: Handle<StandardMaterial>,
-    ink: Handle<StandardMaterial>,
+    mats: &WorldMaterials,
     meshes: &mut Assets<Mesh>,
 ) {
     // Sunken sandstone walkway flagstones from spawn toward the sealed gate
@@ -763,7 +758,7 @@ fn spawn_courtyard_and_sietch(
         commands.spawn((
             WorldPiece,
             Mesh3d(meshes.add(Cuboid::new(width, 0.08, 1.5))),
-            MeshMaterial3d(sandstone.clone()),
+            MeshMaterial3d(mats.sandstone.clone()),
             Transform::from_xyz(0.0, y, z),
         ));
     }
@@ -780,9 +775,9 @@ fn spawn_courtyard_and_sietch(
             commands,
             Vec3::new(x, y, z),
             h,
-            sietch.clone(),
-            glyph_gold.clone(),
-            ink.clone(),
+            mats.sietch.clone(),
+            mats.glyph_gold.clone(),
+            mats.ink.clone(),
             meshes,
         );
     }
@@ -793,8 +788,8 @@ fn spawn_courtyard_and_sietch(
             commands,
             Vec3::new(side, map.courtyard_y + 2.3, map.gate.z),
             Vec3::new(1.3, 4.6, 1.4),
-            sietch.clone(),
-            ink.clone(),
+            mats.sietch.clone(),
+            mats.ink.clone(),
             meshes,
             true,
         );
@@ -803,15 +798,15 @@ fn spawn_courtyard_and_sietch(
         commands,
         Vec3::new(0.0, map.courtyard_y + 4.8, map.gate.z),
         Vec3::new(7.4, 1.0, 1.6),
-        sietch.clone(),
-        ink.clone(),
+        mats.sietch.clone(),
+        mats.ink.clone(),
         meshes,
         true,
     );
     commands.spawn((
         WorldPiece,
         Mesh3d(meshes.add(Cuboid::new(4.2, 0.18, 1.68))),
-        MeshMaterial3d(glyph_gold),
+        MeshMaterial3d(mats.glyph_gold.clone()),
         Transform::from_xyz(0.0, map.courtyard_y + 4.78, map.gate.z),
     ));
 
@@ -820,8 +815,8 @@ fn spawn_courtyard_and_sietch(
         commands,
         Vec3::new(0.0, map.cave_y - 0.2, -22.0),
         Vec3::new(16.0, 0.4, 16.0),
-        sietch.clone(),
-        ink.clone(),
+        mats.sietch.clone(),
+        mats.ink.clone(),
         meshes,
         true,
     );
@@ -829,8 +824,8 @@ fn spawn_courtyard_and_sietch(
         commands,
         Vec3::new(-7.6, map.cave_y + 2.4, -22.0),
         Vec3::new(0.8, 5.0, 16.0),
-        sietch.clone(),
-        ink.clone(),
+        mats.sietch.clone(),
+        mats.ink.clone(),
         meshes,
         true,
     );
@@ -838,8 +833,8 @@ fn spawn_courtyard_and_sietch(
         commands,
         Vec3::new(7.6, map.cave_y + 2.4, -22.0),
         Vec3::new(0.8, 5.0, 16.0),
-        sietch.clone(),
-        ink.clone(),
+        mats.sietch.clone(),
+        mats.ink.clone(),
         meshes,
         true,
     );
@@ -895,18 +890,11 @@ fn spawn_obelisk(
         });
 }
 
-#[allow(clippy::too_many_arguments)]
 fn spawn_landmark(
     commands: &mut Commands,
     landmark: &Landmark,
     idx: usize,
-    sietch: Handle<StandardMaterial>,
-    rock_dark: Handle<StandardMaterial>,
-    sandstone: Handle<StandardMaterial>,
-    banner_cloth: Handle<StandardMaterial>,
-    wood_pole: Handle<StandardMaterial>,
-    glyph_gold: Handle<StandardMaterial>,
-    ink: Handle<StandardMaterial>,
+    mats: &WorldMaterials,
     meshes: &mut Assets<Mesh>,
 ) {
     let pos = xyz(landmark.center);
@@ -924,7 +912,7 @@ fn spawn_landmark(
                     for (side, tilt) in [(-1.8 * s, 0.06_f32), (1.8 * s, -0.09)] {
                         arch.spawn((
                             Mesh3d(meshes.add(Cuboid::new(0.95 * s, 4.2 * s, 0.95 * s))),
-                            MeshMaterial3d(sietch.clone()),
+                            MeshMaterial3d(mats.sietch.clone()),
                             Transform::from_xyz(side, 1.8 * s, 0.0)
                                 .with_rotation(Quat::from_rotation_z(tilt)),
                         ));
@@ -935,14 +923,14 @@ fn spawn_landmark(
                                 4.2 * s + 0.09,
                                 0.95 * s + 0.09,
                             ))),
-                            MeshMaterial3d(ink.clone()),
+                            MeshMaterial3d(mats.ink.clone()),
                             Transform::from_xyz(side, 1.8 * s, 0.0)
                                 .with_rotation(Quat::from_rotation_z(tilt)),
                         ));
                     }
                     arch.spawn((
                         Mesh3d(meshes.add(Cuboid::new(5.1 * s, 0.85 * s, 1.15 * s))),
-                        MeshMaterial3d(sandstone),
+                        MeshMaterial3d(mats.sandstone.clone()),
                         Transform::from_xyz(0.0, 4.0 * s, 0.0)
                             .with_rotation(Quat::from_rotation_z(-0.04)),
                     ));
@@ -953,9 +941,9 @@ fn spawn_landmark(
                 commands,
                 pos - Vec3::Y * 0.25,
                 4.8 * s,
-                sietch,
-                glyph_gold,
-                ink,
+                mats.sietch.clone(),
+                mats.glyph_gold.clone(),
+                mats.ink.clone(),
                 meshes,
             );
         }
@@ -971,12 +959,12 @@ fn spawn_landmark(
                 .with_children(|pole| {
                     pole.spawn((
                         Mesh3d(meshes.add(Cylinder::new(0.09 * s, h))),
-                        MeshMaterial3d(wood_pole),
+                        MeshMaterial3d(mats.wood_pole.clone()),
                         Transform::from_xyz(0.0, h * 0.5, 0.0),
                     ));
                     pole.spawn((
                         Mesh3d(meshes.add(Sphere::new(0.18 * s))),
-                        MeshMaterial3d(glyph_gold),
+                        MeshMaterial3d(mats.glyph_gold.clone()),
                         Transform::from_xyz(0.0, h + 0.1 * s, 0.0),
                     ));
                     pole.spawn((
@@ -984,7 +972,7 @@ fn spawn_landmark(
                             phase: idx as f32 * 1.13,
                         },
                         Mesh3d(meshes.add(Cuboid::new(0.05, 1.55 * s, 0.9 * s))),
-                        MeshMaterial3d(banner_cloth),
+                        MeshMaterial3d(mats.banner_cloth.clone()),
                         Transform::from_xyz(0.0, h - 0.85 * s, 0.5 * s),
                     ));
                 });
@@ -1007,7 +995,7 @@ fn spawn_landmark(
                             radius_bottom: 1.45 * s,
                             height: h,
                         })),
-                        MeshMaterial3d(rock_dark),
+                        MeshMaterial3d(mats.rock_dark.clone()),
                         Transform::from_xyz(0.0, h * 0.45, 0.0),
                     ));
                     spire.spawn((
@@ -1017,7 +1005,7 @@ fn spawn_landmark(
                             radius_bottom: 1.52 * s,
                             height: h + 0.08,
                         })),
-                        MeshMaterial3d(ink),
+                        MeshMaterial3d(mats.ink.clone()),
                         Transform::from_xyz(0.0, h * 0.45, 0.0),
                     ));
                 });

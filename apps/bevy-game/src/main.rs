@@ -1,6 +1,6 @@
-#![allow(clippy::type_complexity, clippy::too_many_arguments)]
+#![allow(clippy::type_complexity)]
 
-use bevy::prelude::*;
+use bevy::{ecs::system::SystemParam, prelude::*};
 use bevy_rapier3d::prelude::*;
 
 mod assets;
@@ -94,15 +94,20 @@ fn main() {
         .run();
 }
 
+#[derive(SystemParam)]
+struct SpawnContext<'w, 's> {
+    meshes: ResMut<'w, Assets<Mesh>>,
+    std_mats: ResMut<'w, Assets<StandardMaterial>>,
+    world: Query<'w, 's, Entity, With<WorldPiece>>,
+    heroes: Query<'w, 's, Entity, With<LocalPlayer>>,
+}
+
 fn setup(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     mut images: ResMut<Assets<Image>>,
     session: Res<Session>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut std_mats: ResMut<Assets<StandardMaterial>>,
-    world: Query<Entity, With<WorldPiece>>,
-    heroes: Query<Entity, With<LocalPlayer>>,
+    mut ctx: SpawnContext,
 ) {
     let textures = load_or_paint(&asset_server, &mut images);
     spawn_camera(commands.reborrow());
@@ -111,17 +116,17 @@ fn setup(
         commands.reborrow(),
         &session,
         &textures,
-        &mut meshes,
-        &mut std_mats,
-        &world,
+        &mut ctx.meshes,
+        &mut ctx.std_mats,
+        &ctx.world,
     );
     spawn_heroes(
         commands.reborrow(),
         &session,
         &textures,
-        &mut meshes,
-        &mut std_mats,
-        &heroes,
+        &mut ctx.meshes,
+        &mut ctx.std_mats,
+        &ctx.heroes,
     );
     commands.insert_resource(textures);
 }
@@ -131,10 +136,7 @@ fn regenerate_on_r(
     mut session: ResMut<Session>,
     mut commands: Commands,
     textures: Res<GameTextures>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut std_mats: ResMut<Assets<StandardMaterial>>,
-    world: Query<Entity, With<WorldPiece>>,
-    heroes: Query<Entity, With<LocalPlayer>>,
+    mut ctx: SpawnContext,
 ) {
     if !input.regenerate_just_pressed {
         return;
@@ -145,16 +147,16 @@ fn regenerate_on_r(
         commands.reborrow(),
         &session,
         &textures,
-        &mut meshes,
-        &mut std_mats,
-        &world,
+        &mut ctx.meshes,
+        &mut ctx.std_mats,
+        &ctx.world,
     );
     spawn_heroes(
         commands,
         &session,
         &textures,
-        &mut meshes,
-        &mut std_mats,
-        &heroes,
+        &mut ctx.meshes,
+        &mut ctx.std_mats,
+        &ctx.heroes,
     );
 }

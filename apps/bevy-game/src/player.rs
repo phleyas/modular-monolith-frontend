@@ -4,7 +4,7 @@ use crate::input::PlayerInput;
 use crate::session::{Session, WorldPiece};
 use crate::toon::{outline_material, painted};
 use crate::world::{CrateBody, Plate, TerrainGround};
-use bevy::prelude::*;
+use bevy::{ecs::system::SystemParam, prelude::*};
 use bevy_rapier3d::prelude::*;
 use std::f32::consts::PI;
 
@@ -473,13 +473,301 @@ fn detect_ledge(
     })
 }
 
+#[derive(SystemParam)]
+pub struct PlayerMoveEnv<'w, 's> {
+    time: Res<'w, Time>,
+    input: Res<'w, PlayerInput>,
+    session: Res<'w, Session>,
+    rapier_context: ReadRapierContext<'w, 's>,
+    terrain_query: Query<'w, 's, Entity, With<TerrainGround>>,
+}
+
+struct PlanarMove {
+    dir: Vec3,
+    mag: f32,
+}
+
+fn compute_planar_move(move_in: Vec2, cam: &FollowCam) -> PlanarMove {
+    let mag = move_in.length().min(1.0);
+    if mag <= 0.0 {
+        return PlanarMove {
+            dir: Vec3::ZERO,
+            mag: 0.0,
+        };
+    }
+    let dir = (cam.forward_xz() * move_in.y + cam.right_xz() * move_in.x).normalize_or_zero();
+    PlanarMove { dir, mag }
+}
+
+struct MoveFrame<'a> {
+    entity: Entity,
+    pos: Vec3,
+    terrain_here: f32,
+    planar: PlanarMove,
+    carrying: bool,
+    dt: f32,
+    input: &'a PlayerInput,
+    session: &'a Session,
+}
+
+fn step_ledge_mantle(
+    commands: &mut Commands,
+    transform: &mut Transform,
+    hero: &mut Hero,
+    grab: &mut LedgeGrab,
+    frame: &MoveFrame<'_>,
+) {
+    let Some(progress) = grab.climb_progress.as_mut() else {
+        return;
+    };
+    *progress = (*progress + frame.dt / LEDGE_MANTLE_DURATION).min(1.0);
+    let p = *progress;
+    let top_edge = Vec3::new(grab.climb_start.x, grab.stand_pos.y, grab.climb_start.z);
+    let (from, to, u) = if p < 0.55 {
+        (grab.climb_start, top_edge, p / 0.55)
+    } else {
+        (top_edge, grab.stand_pos, (p - 0.55) / 0.45)
+    };
+    let ease = u * u * (3.0 - 2.0 * u);
+    transform.translation = from.lerp(to, ease);
+
+    if p >= 1.0 {
+        transform.translation = grab.stand_pos;
+        hero.grounded = true;
+        hero.coyote_timer = COYOTE_TIME;
+        hero.ledge_cooldown = LEDGE_COOLDOWN;
+        hero.squash = 0.14;
+        commands.entity(frame.entity).remove::<LedgeGrab>();
+    }
+}
+
+fn step_ledge_hang(
+    commands: &mut Commands,
+    transform: &mut Transform,
+    hero: &mut Hero,
+    grab: &mut LedgeGrab,
+    frame: &MoveFrame<'_>,
+) {
+    transform.translation = transform
+        .translation
+        .lerp(grab.hang_pos, (18.0 * frame.dt).min(1.0));
+    let push_into_wall = if frame.planar.mag > 0.2 {
+        frame.planar.dir.dot(-grab.wall_normal)
+    } else {
+        0.0
+    };
+    if frame.input.jump_just_pressed || push_into_wall > 0.45 {
+        grab.climb_start = transform.translation;
+        grab.climb_progress = Some(0.0);
+        hero.squash = -0.14;
+    } else if push_into_wall < -0.45 || frame.input.interact_just_pressed {
+        hero.ledge_cooldown = LEDGE_COOLDOWN;
+        hero.vel_xz = Vec2::new(grab.wall_normal.x, grab.wall_normal.z) * 2.2;
+        hero.vy = -1.2;
+        commands.entity(frame.entity).remove::<LedgeGrab>();
+    }
+}
+
+fn step_active_ledge(
+    commands: &mut Commands,
+    transform: &mut Transform,
+    hero: &mut Hero,
+    controller: &mut KinematicCharacterController,
+    grab: &mut LedgeGrab,
+    frame: &MoveFrame<'_>,
+) {
+    hero.grounded = false;
+    hero.sliding = false;
+    hero.gliding = false;
+    hero.vy = 0.0;
+    hero.vel_xz = Vec2::ZERO;
+    hero.turn_rate = 0.0;
+    hero.yaw = grab.wall_yaw;
+    hero.target_yaw = grab.wall_yaw;
+    hero.squash += (0.0 - hero.squash) * (12.0 * frame.dt).min(1.0);
+    controller.translation = None;
+
+    if grab.climb_progress.is_some() {
+        step_ledge_mantle(commands, transform, hero, grab, frame);
+    } else {
+        step_ledge_hang(commands, transform, hero, grab, frame);
+    }
+}
+
+fn update_ground_and_jump(
+    hero: &mut Hero,
+    output: Option<&KinematicCharacterControllerOutput>,
+    frame: &MoveFrame<'_>,
+) -> bool {
+    let was_grounded = hero.grounded;
+    let on_surface = match output {
+        Some(out) => out.grounded,
+        None => frame.pos.y <= frame.terrain_here + CAPSULE_REST_HEIGHT + 0.08,
+    };
+    hero.grounded = on_surface && hero.vy <= 0.05;
+
+    if hero.grounded {
+        if !was_grounded && hero.vy < -2.5 {
+            hero.squash = (-hero.vy * 0.025).clamp(0.1, 0.28);
+        }
+        hero.vy = 0.0;
+        hero.air_time = 0.0;
+        hero.coyote_timer = COYOTE_TIME;
+    } else {
+        hero.air_time += frame.dt;
+        hero.coyote_timer = (hero.coyote_timer - frame.dt).max(0.0);
+    }
+
+    hero.jump_buffer = if frame.input.jump_just_pressed {
+        JUMP_BUFFER_TIME
+    } else {
+        (hero.jump_buffer - frame.dt).max(0.0)
+    };
+
+    if hero.jump_buffer > 0.0 && hero.coyote_timer > 0.0 {
+        hero.vy = JUMP_SPEED;
+        hero.grounded = false;
+        hero.air_time = 0.08;
+        hero.coyote_timer = 0.0;
+        hero.jump_buffer = 0.0;
+        hero.squash = -0.22;
+    }
+    was_grounded
+}
+
+fn try_start_ledge_grab(
+    commands: &mut Commands,
+    env: &PlayerMoveEnv<'_, '_>,
+    hero: &mut Hero,
+    controller: &mut KinematicCharacterController,
+    frame: &MoveFrame<'_>,
+) -> bool {
+    if hero.grounded
+        || hero.air_time < 0.08
+        || frame.carrying
+        || hero.ledge_cooldown > 0.0
+        || hero.vy > 3.5
+    {
+        return false;
+    }
+    let Ok(rapier) = env.rapier_context.single() else {
+        return false;
+    };
+    let probe_dir = if frame.planar.mag > 0.15 {
+        frame.planar.dir
+    } else {
+        Vec3::new(-hero.yaw.sin(), 0.0, -hero.yaw.cos())
+    };
+    let terrain_entities: Vec<Entity> = env.terrain_query.iter().collect();
+    let Some(grab) = detect_ledge(
+        &rapier,
+        frame.entity,
+        &terrain_entities,
+        frame.pos,
+        probe_dir,
+    ) else {
+        return false;
+    };
+    hero.yaw = grab.wall_yaw;
+    hero.target_yaw = grab.wall_yaw;
+    hero.vy = 0.0;
+    hero.vel_xz = Vec2::ZERO;
+    hero.gliding = false;
+    hero.squash = 0.12;
+    controller.translation = None;
+    commands.entity(frame.entity).insert(grab);
+    true
+}
+
+fn update_planar_velocity(hero: &mut Hero, frame: &MoveFrame<'_>) -> Vec3 {
+    let prev_yaw = hero.yaw;
+    let turn_speed = if hero.grounded { 14.0 } else { 7.5 };
+    hero.yaw += shortest_angle_diff(hero.yaw, hero.target_yaw) * (turn_speed * frame.dt).min(1.0);
+    hero.turn_rate = if frame.dt > 0.0 {
+        shortest_angle_diff(prev_yaw, hero.yaw) / frame.dt
+    } else {
+        0.0
+    };
+
+    let mut max_speed = if frame.input.sprint_pressed {
+        SPRINT_SPEED
+    } else {
+        WALK_SPEED
+    };
+    if frame.carrying {
+        max_speed *= 0.82;
+    }
+
+    let near_sand = (frame.pos.y - (frame.terrain_here + CAPSULE_REST_HEIGHT)).abs() < 0.35;
+    let ahead = frame.pos + frame.planar.dir * 1.4;
+    let downhill = frame.session.map.height_at(ahead.x, ahead.z) + 0.22 < frame.terrain_here;
+    hero.sliding = hero.grounded && near_sand && frame.planar.mag > 0.45 && downhill;
+    if hero.sliding {
+        max_speed *= SLIDE_MULTIPLIER;
+    }
+
+    let target_vel = Vec2::new(frame.planar.dir.x, frame.planar.dir.z) * (max_speed * frame.planar.mag);
+    let rate = match (hero.grounded, frame.planar.mag > 0.0) {
+        (true, true) => GROUND_ACCEL,
+        (true, false) => GROUND_DECEL,
+        (false, true) => AIR_ACCEL,
+        (false, false) => AIR_DECEL,
+    };
+    let delta_vel = target_vel - hero.vel_xz;
+    let max_delta = rate * frame.dt;
+    hero.vel_xz = if delta_vel.length() <= max_delta {
+        target_vel
+    } else {
+        hero.vel_xz + delta_vel.normalize_or_zero() * max_delta
+    };
+    Vec3::new(hero.vel_xz.x * frame.dt, 0.0, hero.vel_xz.y * frame.dt)
+}
+
+fn update_vertical_lift(
+    hero: &mut Hero,
+    step: Vec3,
+    was_grounded: bool,
+    frame: &MoveFrame<'_>,
+) -> f32 {
+    hero.gliding = false;
+    if !hero.grounded {
+        let gravity_scale = if hero.vy > 3.5 && !frame.input.jump_pressed {
+            1.75
+        } else {
+            1.0
+        };
+        hero.vy -= GRAVITY * gravity_scale * frame.dt;
+        if hero.vy < 0.0 && frame.input.jump_pressed && !frame.carrying {
+            hero.vy = hero.vy.max(GLIDE_MAX_FALL);
+            hero.gliding = true;
+        }
+    }
+
+    let mut lift = if hero.grounded {
+        0.0
+    } else {
+        hero.vy * frame.dt
+    };
+    let next_terrain = frame
+        .session
+        .map
+        .height_at(frame.pos.x + step.x, frame.pos.z + step.z);
+    let safety_floor = next_terrain + CAPSULE_REST_HEIGHT - 0.45;
+    if hero.vy <= 0.0 && frame.pos.y + lift < safety_floor {
+        if !was_grounded && hero.vy < -2.5 {
+            hero.squash = (-hero.vy * 0.025).clamp(0.1, 0.28);
+        }
+        lift = (next_terrain + CAPSULE_REST_HEIGHT) - frame.pos.y;
+        hero.vy = 0.0;
+        hero.grounded = true;
+        hero.coyote_timer = COYOTE_TIME;
+    }
+    lift
+}
+
 pub fn move_local_player(
     mut commands: Commands,
-    time: Res<Time>,
-    input: Res<PlayerInput>,
-    session: Res<Session>,
-    rapier_context: ReadRapierContext,
-    terrain_query: Query<Entity, With<TerrainGround>>,
+    env: PlayerMoveEnv,
     camera: Query<&FollowCam>,
     mut player: Query<
         (
@@ -502,237 +790,50 @@ pub fn move_local_player(
     let Ok(cam) = camera.single() else {
         return;
     };
-    let dt = time.delta_secs().min(0.05);
+    let dt = env.time.delta_secs().min(0.05);
     hero.ledge_cooldown = (hero.ledge_cooldown - dt).max(0.0);
 
-    let move_in = input.move_vec;
-    let move_mag = move_in.length().min(1.0);
-    let mut planar = Vec3::ZERO;
-    if move_mag > 0.0 {
-        let forward = cam.forward_xz();
-        let right = cam.right_xz();
-        planar = (forward * move_in.y + right * move_in.x).normalize_or_zero();
-    }
+    let pos = transform.translation;
+    let frame = MoveFrame {
+        entity: player_entity,
+        pos,
+        terrain_here: env.session.map.height_at(pos.x, pos.z),
+        planar: compute_planar_move(env.input.move_vec, cam),
+        carrying: holding.is_some(),
+        dt,
+        input: &env.input,
+        session: &env.session,
+    };
 
-    // Handle active ledge hang / mantle state.
     if let Some(mut grab) = ledge {
-        hero.grounded = false;
-        hero.sliding = false;
-        hero.gliding = false;
-        hero.vy = 0.0;
-        hero.vel_xz = Vec2::ZERO;
-        hero.turn_rate = 0.0;
-        hero.yaw = grab.wall_yaw;
-        hero.target_yaw = grab.wall_yaw;
-        hero.squash += (0.0 - hero.squash) * (12.0 * dt).min(1.0);
-        controller.translation = None;
-
-        if let Some(progress) = grab.climb_progress.as_mut() {
-            *progress = (*progress + dt / LEDGE_MANTLE_DURATION).min(1.0);
-            let p = *progress;
-            if p < 0.55 {
-                let u = p / 0.55;
-                let ease = u * u * (3.0 - 2.0 * u);
-                let top_edge = Vec3::new(grab.climb_start.x, grab.stand_pos.y, grab.climb_start.z);
-                transform.translation = grab.climb_start.lerp(top_edge, ease);
-            } else {
-                let u = (p - 0.55) / 0.45;
-                let ease = u * u * (3.0 - 2.0 * u);
-                let top_edge = Vec3::new(grab.climb_start.x, grab.stand_pos.y, grab.climb_start.z);
-                transform.translation = top_edge.lerp(grab.stand_pos, ease);
-            }
-            if p >= 1.0 {
-                transform.translation = grab.stand_pos;
-                hero.grounded = true;
-                hero.coyote_timer = COYOTE_TIME;
-                hero.ledge_cooldown = LEDGE_COOLDOWN;
-                hero.squash = 0.14;
-                commands.entity(player_entity).remove::<LedgeGrab>();
-            }
-        } else {
-            transform.translation = transform
-                .translation
-                .lerp(grab.hang_pos, (18.0 * dt).min(1.0));
-            let inward = -grab.wall_normal;
-            let push_into_wall = if move_mag > 0.2 {
-                planar.dot(inward)
-            } else {
-                0.0
-            };
-            if input.jump_just_pressed || push_into_wall > 0.45 {
-                grab.climb_start = transform.translation;
-                grab.climb_progress = Some(0.0);
-                hero.squash = -0.14;
-            } else if push_into_wall < -0.45 || input.interact_just_pressed {
-                hero.ledge_cooldown = LEDGE_COOLDOWN;
-                hero.vel_xz = Vec2::new(grab.wall_normal.x, grab.wall_normal.z) * 2.2;
-                hero.vy = -1.2;
-                commands.entity(player_entity).remove::<LedgeGrab>();
-            }
-        }
+        step_active_ledge(
+            &mut commands,
+            &mut transform,
+            &mut hero,
+            &mut controller,
+            &mut grab,
+            &frame,
+        );
         return;
     }
 
-    let was_grounded = hero.grounded;
-
-    let terrain_here = session.map.height_at(transform.translation.x, transform.translation.z);
-    let on_surface = match output {
-        Some(out) => out.grounded,
-        None => transform.translation.y <= terrain_here + CAPSULE_REST_HEIGHT + 0.08,
-    };
-    hero.grounded = on_surface && hero.vy <= 0.05;
-
-    if hero.grounded {
-        if !was_grounded && hero.vy < -2.5 {
-            hero.squash = (-hero.vy * 0.025).clamp(0.1, 0.28);
-        }
-        hero.vy = 0.0;
-        hero.air_time = 0.0;
-        hero.coyote_timer = COYOTE_TIME;
-    } else {
-        hero.air_time += dt;
-        hero.coyote_timer = (hero.coyote_timer - dt).max(0.0);
+    let was_grounded = update_ground_and_jump(&mut hero, output, &frame);
+    if frame.planar.mag > 0.0 {
+        hero.target_yaw = hero_yaw_for_dir(frame.planar.dir);
     }
 
-    if input.jump_just_pressed {
-        hero.jump_buffer = JUMP_BUFFER_TIME;
-    } else {
-        hero.jump_buffer = (hero.jump_buffer - dt).max(0.0);
+    if try_start_ledge_grab(&mut commands, &env, &mut hero, &mut controller, &frame) {
+        return;
     }
 
-    if hero.jump_buffer > 0.0 && hero.coyote_timer > 0.0 {
-        hero.vy = JUMP_SPEED;
-        hero.grounded = false;
-        hero.air_time = 0.08;
-        hero.coyote_timer = 0.0;
-        hero.jump_buffer = 0.0;
-        hero.squash = -0.22;
-    }
-
-    if move_mag > 0.0 {
-        hero.target_yaw = hero_yaw_for_dir(planar);
-    }
-
-    // Attempt ledge grab only when genuinely airborne near a climbable structure lip.
-    if !hero.grounded
-        && hero.air_time >= 0.08
-        && holding.is_none()
-        && hero.ledge_cooldown <= 0.0
-        && hero.vy <= 3.5
-    {
-        let probe_dir = if move_mag > 0.15 {
-            planar
-        } else {
-            Vec3::new(-hero.yaw.sin(), 0.0, -hero.yaw.cos())
-        };
-        if let Ok(rapier) = rapier_context.single() {
-            let terrain_entities: Vec<Entity> = terrain_query.iter().collect();
-            if let Some(grab) = detect_ledge(
-                &rapier,
-                player_entity,
-                &terrain_entities,
-                transform.translation,
-                probe_dir,
-            ) {
-                hero.yaw = grab.wall_yaw;
-                hero.target_yaw = grab.wall_yaw;
-                hero.vy = 0.0;
-                hero.vel_xz = Vec2::ZERO;
-                hero.gliding = false;
-                hero.squash = 0.12;
-                controller.translation = None;
-                commands.entity(player_entity).insert(grab);
-                return;
-            }
-        }
-    }
-
-    let prev_yaw = hero.yaw;
-    let turn_speed = if hero.grounded { 14.0 } else { 7.5 };
-    let yaw_diff = shortest_angle_diff(hero.yaw, hero.target_yaw);
-    hero.yaw += yaw_diff * (turn_speed * dt).min(1.0);
-    hero.turn_rate = if dt > 0.0 {
-        shortest_angle_diff(prev_yaw, hero.yaw) / dt
-    } else {
-        0.0
-    };
-
-    let mut max_speed = if input.sprint_pressed {
-        SPRINT_SPEED
-    } else {
-        WALK_SPEED
-    };
-    if holding.is_some() {
-        max_speed *= 0.82;
-    }
-
-    hero.sliding = false;
-    let near_sand_surface =
-        (transform.translation.y - (terrain_here + CAPSULE_REST_HEIGHT)).abs() < 0.35;
-    if hero.grounded && near_sand_surface && move_mag > 0.45 {
-        let ahead = transform.translation + planar * 1.4;
-        let next = session.map.height_at(ahead.x, ahead.z);
-        if next + 0.22 < terrain_here {
-            max_speed *= SLIDE_MULTIPLIER;
-            hero.sliding = true;
-        }
-    }
-
-    let target_vel = Vec2::new(planar.x, planar.z) * (max_speed * move_mag);
-    let rate = match (hero.grounded, move_mag > 0.0) {
-        (true, true) => GROUND_ACCEL,
-        (true, false) => GROUND_DECEL,
-        (false, true) => AIR_ACCEL,
-        (false, false) => AIR_DECEL,
-    };
-    let delta_vel = target_vel - hero.vel_xz;
-    let max_delta = rate * dt;
-    if delta_vel.length() <= max_delta {
-        hero.vel_xz = target_vel;
-    } else {
-        hero.vel_xz += delta_vel.normalize_or_zero() * max_delta;
-    }
-
-    let step = Vec3::new(hero.vel_xz.x * dt, 0.0, hero.vel_xz.y * dt);
-
-    hero.gliding = false;
-    if !hero.grounded {
-        let gravity_scale = if hero.vy > 3.5 && !input.jump_pressed {
-            1.75
-        } else {
-            1.0
-        };
-        hero.vy -= GRAVITY * gravity_scale * dt;
-        if hero.vy < 0.0 && input.jump_pressed && holding.is_none() {
-            hero.vy = hero.vy.max(GLIDE_MAX_FALL);
-            hero.gliding = true;
-        }
-    }
-
-    // Let Rapier's KinematicCharacterController handle slope climbing & snap_to_ground natively.
-    // Only clamp as an emergency safety floor well below the capsule's resting height.
-    let mut lift = if hero.grounded { 0.0 } else { hero.vy * dt };
-    let next_terrain =
-        session
-            .map
-            .height_at(transform.translation.x + step.x, transform.translation.z + step.z);
-    let safety_floor = next_terrain + CAPSULE_REST_HEIGHT - 0.45;
-    if hero.vy <= 0.0 && transform.translation.y + lift < safety_floor {
-        if !was_grounded && hero.vy < -2.5 {
-            hero.squash = (-hero.vy * 0.025).clamp(0.1, 0.28);
-        }
-        lift = (next_terrain + CAPSULE_REST_HEIGHT) - transform.translation.y;
-        hero.vy = 0.0;
-        hero.grounded = true;
-        hero.coyote_timer = COYOTE_TIME;
-    }
+    let step = update_planar_velocity(&mut hero, &frame);
+    let lift = update_vertical_lift(&mut hero, step, was_grounded, &frame);
 
     let speed = hero.vel_xz.length();
     if hero.grounded && !hero.sliding && speed > 0.25 {
         hero.stride_phase = (hero.stride_phase + dt * (5.0 + speed * 0.95)) % (2.0 * PI);
     }
     hero.squash += (0.0 - hero.squash) * (12.0 * dt).min(1.0);
-
     controller.translation = Some(Vec3::new(step.x, lift, step.z));
 }
 
@@ -740,6 +841,133 @@ pub fn face_hero(mut query: Query<(&Hero, &mut Transform), With<LocalPlayer>>) {
     for (hero, mut transform) in &mut query {
         transform.rotation = Quat::from_rotation_y(hero.yaw);
     }
+}
+
+struct HeroAnimContext {
+    t: f32,
+    speed: f32,
+    run_blend: f32,
+    stride: f32,
+    bounce: f32,
+    on_ledge: bool,
+    climb_p: Option<f32>,
+    carrying: bool,
+}
+
+fn animate_visual_root(tf: &mut Transform, hero: &Hero, ctx: &HeroAnimContext) {
+    let bob = if ctx.on_ledge {
+        (ctx.t * 2.8).sin() * 0.025
+    } else if hero.sliding {
+        -0.08
+    } else if !hero.grounded {
+        0.0
+    } else if ctx.speed > 0.3 {
+        ctx.bounce.abs() * 0.065 * ctx.run_blend.min(1.0)
+    } else {
+        (ctx.t * 2.2).sin() * 0.018
+    };
+
+    let pitch = if let Some(p) = ctx.climb_p {
+        -0.42 * (p * PI).sin()
+    } else if ctx.on_ledge {
+        -0.08
+    } else if hero.sliding {
+        0.18
+    } else if hero.gliding {
+        -0.22
+    } else if !hero.grounded {
+        (-hero.vy * 0.025).clamp(-0.22, 0.16)
+    } else {
+        -0.14 * ctx.run_blend
+    };
+
+    let bank = (hero.turn_rate * 0.045).clamp(-0.22, 0.22);
+    let sxz = 1.0 + hero.squash * 0.45;
+    let sy = (1.0 - hero.squash * 0.65).clamp(0.75, 1.25);
+
+    tf.translation = Vec3::new(0.0, bob - hero.squash * 0.18, 0.0);
+    tf.rotation = Quat::from_euler(EulerRot::YXZ, 0.0, pitch, bank);
+    tf.scale = Vec3::new(sxz, sy, sxz);
+}
+
+fn animate_head_part(tf: &mut Transform, hero: &Hero, ctx: &HeroAnimContext) {
+    let look_nod = if ctx.on_ledge {
+        0.28
+    } else if hero.gliding {
+        0.14
+    } else if hero.sliding {
+        -0.08
+    } else {
+        (ctx.t * 2.2).sin() * 0.025
+    };
+    let look_yaw = (hero.turn_rate * 0.06).clamp(-0.28, 0.28);
+    tf.rotation = Quat::from_euler(EulerRot::YXZ, look_yaw, look_nod, 0.0);
+}
+
+fn animate_cloak_part(tf: &mut Transform, hero: &Hero, ctx: &HeroAnimContext) {
+    let sway = if ctx.on_ledge {
+        0.14 + (ctx.t * 3.0).sin() * 0.04
+    } else if hero.gliding {
+        0.34 + (ctx.t * 8.0).sin() * 0.06
+    } else if hero.sliding {
+        0.28
+    } else {
+        0.06 + ctx.run_blend * 0.14 + (ctx.t * 3.4).sin() * 0.03
+    };
+    let flare = if hero.gliding {
+        1.18
+    } else {
+        1.0 + ctx.run_blend * 0.05
+    };
+    tf.rotation = Quat::from_euler(
+        EulerRot::YXZ,
+        0.0,
+        sway,
+        (-hero.turn_rate * 0.04).clamp(-0.2, 0.2),
+    );
+    tf.scale = Vec3::new(flare, 1.0, flare);
+}
+
+fn arm_rotation(sign: f32, hero: &Hero, ctx: &HeroAnimContext) -> Quat {
+    if let Some(p) = ctx.climb_p {
+        return Quat::from_euler(EulerRot::YXZ, 0.0, 2.75 - p * 1.9, -sign * 0.2);
+    }
+    if ctx.on_ledge {
+        return Quat::from_euler(EulerRot::YXZ, 0.0, 2.78, -sign * 0.18);
+    }
+    if ctx.carrying {
+        return Quat::from_euler(EulerRot::YXZ, -sign * 0.18, 1.28, -sign * 0.12);
+    }
+    if hero.gliding {
+        return Quat::from_euler(EulerRot::YXZ, 0.0, 0.35, -sign * 0.95);
+    }
+    if hero.sliding {
+        return Quat::from_euler(EulerRot::YXZ, 0.0, -0.35, -sign * 0.55);
+    }
+    if !hero.grounded {
+        return Quat::from_euler(EulerRot::YXZ, 0.0, 0.45, -sign * 0.42);
+    }
+    let swing = -ctx.stride * sign * 0.65 * ctx.run_blend.min(1.0);
+    let rest_out = -sign * (0.1 + 0.04 * ctx.run_blend.min(1.0));
+    Quat::from_euler(EulerRot::YXZ, 0.0, swing, rest_out)
+}
+
+fn leg_rotation(is_left: bool, hero: &Hero, ctx: &HeroAnimContext) -> Quat {
+    let sign = if is_left { 1.0 } else { -1.0 };
+    if let Some(p) = ctx.climb_p {
+        return Quat::from_rotation_x(0.35 + (p * PI).sin() * 0.75 * sign);
+    }
+    if ctx.on_ledge {
+        let base = if is_left { 0.28 } else { -0.12 };
+        return Quat::from_rotation_x(base + (ctx.t * 2.5 + sign).sin() * 0.05);
+    }
+    if hero.sliding {
+        return Quat::from_rotation_x(if is_left { 0.38 } else { -0.28 });
+    }
+    if !hero.grounded {
+        return Quat::from_rotation_x(if hero.gliding { -0.25 } else { 0.35 * sign });
+    }
+    Quat::from_rotation_x(ctx.stride * sign * 0.72 * ctx.run_blend.min(1.0))
 }
 
 pub fn animate_hero(
@@ -780,144 +1008,34 @@ pub fn animate_hero(
     let Ok((hero, holding, ledge)) = hero_query.single() else {
         return;
     };
-    let t = time.elapsed_secs();
     let speed = hero.vel_xz.length();
-    let run_blend = (speed / WALK_SPEED).clamp(0.0, 1.35);
-    let stride = hero.stride_phase.sin();
-    let bounce = (hero.stride_phase * 2.0).sin();
-    let on_ledge = ledge.is_some();
-    let climb_p = ledge.and_then(|g| g.climb_progress);
+    let ctx = HeroAnimContext {
+        t: time.elapsed_secs(),
+        speed,
+        run_blend: (speed / WALK_SPEED).clamp(0.0, 1.35),
+        stride: hero.stride_phase.sin(),
+        bounce: (hero.stride_phase * 2.0).sin(),
+        on_ledge: ledge.is_some(),
+        climb_p: ledge.and_then(|g| g.climb_progress),
+        carrying: holding.is_some(),
+    };
 
     if let Ok(mut tf) = visual.single_mut() {
-        let bob = if on_ledge {
-            (t * 2.8).sin() * 0.025
-        } else if hero.grounded && !hero.sliding {
-            if speed > 0.3 {
-                bounce.abs() * 0.065 * run_blend.min(1.0)
-            } else {
-                (t * 2.2).sin() * 0.018
-            }
-        } else if hero.sliding {
-            -0.08
-        } else {
-            0.0
-        };
-        let pitch = if let Some(p) = climb_p {
-            -0.42 * (p * PI).sin()
-        } else if on_ledge {
-            -0.08
-        } else if hero.sliding {
-            0.18
-        } else if hero.gliding {
-            -0.22
-        } else if !hero.grounded {
-            (-hero.vy * 0.025).clamp(-0.22, 0.16)
-        } else {
-            -0.14 * run_blend
-        };
-        let bank = (hero.turn_rate * 0.045).clamp(-0.22, 0.22);
-        let sxz = 1.0 + hero.squash * 0.45;
-        let sy = (1.0 - hero.squash * 0.65).clamp(0.75, 1.25);
-
-        tf.translation = Vec3::new(0.0, bob - hero.squash * 0.18, 0.0);
-        tf.rotation = Quat::from_euler(EulerRot::YXZ, 0.0, pitch, bank);
-        tf.scale = Vec3::new(sxz, sy, sxz);
+        animate_visual_root(&mut tf, hero, &ctx);
     }
-
     if let Ok(mut tf) = head.single_mut() {
-        let look_nod = if on_ledge {
-            0.28
-        } else if hero.gliding {
-            0.14
-        } else if hero.sliding {
-            -0.08
-        } else {
-            (t * 2.2).sin() * 0.025
-        };
-        let look_yaw = (hero.turn_rate * 0.06).clamp(-0.28, 0.28);
-        tf.rotation = Quat::from_euler(EulerRot::YXZ, look_yaw, look_nod, 0.0);
+        animate_head_part(&mut tf, hero, &ctx);
     }
-
     if let Ok(mut tf) = cloak.single_mut() {
-        let sway = if on_ledge {
-            0.14 + (t * 3.0).sin() * 0.04
-        } else if hero.gliding {
-            0.34 + (t * 8.0).sin() * 0.06
-        } else if hero.sliding {
-            0.28
-        } else {
-            0.06 + run_blend * 0.14 + (t * 3.4).sin() * 0.03
-        };
-        let flare = if hero.gliding { 1.18 } else { 1.0 + run_blend * 0.05 };
-        tf.rotation = Quat::from_euler(
-            EulerRot::YXZ,
-            0.0,
-            sway,
-            (-hero.turn_rate * 0.04).clamp(-0.2, 0.2),
-        );
-        tf.scale = Vec3::new(flare, 1.0, flare);
+        animate_cloak_part(&mut tf, hero, &ctx);
     }
-
-    let carrying = holding.is_some();
     for (limb, mut tf) in &mut limbs {
-        match limb.kind {
-            LimbKind::LeftArm | LimbKind::RightArm => {
-                let sign = if limb.kind == LimbKind::LeftArm {
-                    1.0
-                } else {
-                    -1.0
-                };
-                if let Some(p) = climb_p {
-                    let pull = 2.75 - p * 1.9;
-                    tf.rotation = Quat::from_euler(EulerRot::YXZ, 0.0, pull, -sign * 0.2);
-                } else if on_ledge {
-                    tf.rotation = Quat::from_euler(EulerRot::YXZ, 0.0, 2.78, -sign * 0.18);
-                } else if carrying {
-                    tf.rotation = Quat::from_euler(EulerRot::YXZ, -sign * 0.18, 1.28, -sign * 0.12);
-                } else if hero.gliding {
-                    tf.rotation = Quat::from_euler(EulerRot::YXZ, 0.0, 0.35, -sign * 0.95);
-                } else if hero.sliding {
-                    tf.rotation = Quat::from_euler(EulerRot::YXZ, 0.0, -0.35, -sign * 0.55);
-                } else if !hero.grounded {
-                    tf.rotation = Quat::from_euler(EulerRot::YXZ, 0.0, 0.45, -sign * 0.42);
-                } else {
-                    let swing = -stride * sign * 0.65 * run_blend.min(1.0);
-                    let rest_out = -sign * (0.1 + 0.04 * run_blend.min(1.0));
-                    tf.rotation = Quat::from_euler(EulerRot::YXZ, 0.0, swing, rest_out);
-                }
-            }
-            LimbKind::LeftLeg | LimbKind::RightLeg => {
-                let sign = if limb.kind == LimbKind::LeftLeg {
-                    1.0
-                } else {
-                    -1.0
-                };
-                if let Some(p) = climb_p {
-                    let step_up = (p * PI).sin() * 0.75 * sign;
-                    tf.rotation = Quat::from_rotation_x(0.35 + step_up);
-                } else if on_ledge {
-                    let dangle = if limb.kind == LimbKind::LeftLeg {
-                        0.28
-                    } else {
-                        -0.12
-                    } + (t * 2.5 + sign).sin() * 0.05;
-                    tf.rotation = Quat::from_rotation_x(dangle);
-                } else if hero.sliding {
-                    let pitch = if limb.kind == LimbKind::LeftLeg {
-                        0.38
-                    } else {
-                        -0.28
-                    };
-                    tf.rotation = Quat::from_rotation_x(pitch);
-                } else if !hero.grounded {
-                    let tuck = if hero.gliding { -0.25 } else { 0.35 * sign };
-                    tf.rotation = Quat::from_rotation_x(tuck);
-                } else {
-                    let swing = stride * sign * 0.72 * run_blend.min(1.0);
-                    tf.rotation = Quat::from_rotation_x(swing);
-                }
-            }
-        }
+        tf.rotation = match limb.kind {
+            LimbKind::LeftArm => arm_rotation(1.0, hero, &ctx),
+            LimbKind::RightArm => arm_rotation(-1.0, hero, &ctx),
+            LimbKind::LeftLeg => leg_rotation(true, hero, &ctx),
+            LimbKind::RightLeg => leg_rotation(false, hero, &ctx),
+        };
     }
 }
 
